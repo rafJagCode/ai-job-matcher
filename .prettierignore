@@ -4,6 +4,10 @@ out/
 next-env.d.ts
 pnpm-lock.yaml
 .cache/
+coverage/
+test-results/
+playwright-report/
+playwright/.cache/
 
 README.md
 AGENTS.md
