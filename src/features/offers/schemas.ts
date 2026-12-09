@@ -78,3 +78,32 @@ export const UnifiedOfferSchema = z.object({
   updatedAt: z.iso.datetime().nullable(),
   scrapedAt: z.iso.datetime(),
 });
+
+export const OfferSortFieldSchema = z.enum([
+  "publishedAt",
+  "salary",
+  "title",
+  "company",
+  "matchScore",
+]);
+export const SortDirectionSchema = z.enum(["asc", "desc"]);
+
+export const OfferFiltersSchema = z.object({
+  search: z.string().default(""),
+  sources: z.array(JobSourceSchema).default([]),
+  workModes: z.array(WorkModeSchema).default([]),
+  experienceLevels: z.array(ExperienceLevelSchema).default([]),
+  employmentTypes: z.array(EmploymentTypeSchema).default([]),
+  skills: z.array(z.string().min(1)).default([]),
+  locations: z.array(z.string().min(1)).default([]),
+  salaryMin: z.number().nonnegative().nullable().default(null),
+  salaryMax: z.number().nonnegative().nullable().default(null),
+  onlyWithSalary: z.boolean().default(false),
+});
+
+export const OfferQuerySchema = OfferFiltersSchema.extend({
+  sortBy: OfferSortFieldSchema.default("publishedAt"),
+  sortDir: SortDirectionSchema.default("desc"),
+  page: z.number().int().min(1).default(1),
+  pageSize: z.number().int().min(1).max(100).default(20),
+});
