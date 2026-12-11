@@ -1,7 +1,7 @@
 "use client";
 
 import { Database } from "lucide-react";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { AppHeader } from "@/components/layout/app-header";
 import { OffersTableSkeleton } from "@/components/shared/loading-skeleton";
@@ -22,6 +22,8 @@ import type { OfferKey } from "@/features/offers/types";
 
 function Workspace() {
   const [configurationOpen, setConfigurationOpen] = useState(false);
+  const returnToQueue = useRef(false);
+  const returnToOfferKey = useRef<OfferKey | null>(null);
   const { apiKey, hasApiKey, setApiKey, clearApiKey } = useApiKey();
   const {
     mode,
@@ -95,9 +97,40 @@ function Workspace() {
     status,
   } = useAnalysisRunner();
 
+  useEffect(() => {
+    if (selectedOfferKey === null) {
+      if (returnToQueue.current) {
+        returnToQueue.current = false;
+        setQueueOpen(true);
+      }
+    } else if (useAnalysisStore.getState().isQueueOpen) {
+      // Browser history can restore an offer while the queue is open.
+      returnToOfferKey.current = null;
+      setQueueOpen(false);
+    }
+  }, [selectedOfferKey, setQueueOpen]);
+
   function inspectQueuedOffer(key: OfferKey) {
+    returnToQueue.current = true;
+    returnToOfferKey.current = null;
     setQueueOpen(false);
     setSelectedOfferKey(key);
+  }
+
+  function openQueueFromOffer() {
+    returnToOfferKey.current = selectedOfferKey;
+    returnToQueue.current = false;
+    setSelectedOfferKey(null);
+    setQueueOpen(true);
+  }
+
+  function changeQueueOpen(open: boolean) {
+    setQueueOpen(open);
+    if (!open && returnToOfferKey.current !== null) {
+      const key = returnToOfferKey.current;
+      returnToOfferKey.current = null;
+      setSelectedOfferKey(key);
+    }
   }
 
   function queueFilteredOffers() {
@@ -241,6 +274,8 @@ function Workspace() {
             }}
             onToggleQueue={toggleQueueKey}
             onAnalyzeOffer={(offer) => void analyzeSingle(getOfferKey(offer))}
+            queuedCount={queuedKeys.length}
+            onOpenQueue={openQueueFromOffer}
           />
         </main>
 
@@ -277,7 +312,7 @@ function Workspace() {
         status={status}
         concurrency={concurrency}
         open={isQueueOpen && selectedOfferKey === null && !configurationOpen}
-        onOpenChange={setQueueOpen}
+        onOpenChange={changeQueueOpen}
         onConcurrencyChange={setConcurrency}
         onRun={() => void run()}
         onCancel={cancel}

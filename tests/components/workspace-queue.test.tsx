@@ -1,5 +1,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NuqsAdapter } from "nuqs/adapters/react";
 import { toast } from "sonner";
@@ -16,9 +23,11 @@ vi.mock("@/features/analytics/components/analytics-summary", () => ({
   AnalyticsSummary: () => null,
 }));
 
-const [firstOffer] = MOCK_OFFERS;
-if (!firstOffer) throw new Error("Expected an offer fixture.");
+const [firstOffer, secondOffer] = MOCK_OFFERS;
+if (!firstOffer || !secondOffer)
+  throw new Error("Expected two offer fixtures.");
 const firstKey = getOfferKey(firstOffer);
+const secondKey = getOfferKey(secondOffer);
 
 function renderWorkspace(searchParams: URLSearchParams) {
   history.replaceState(null, "", `/?${searchParams}`);
@@ -50,6 +59,78 @@ afterEach(() => {
 });
 
 describe("Workspace queue", () => {
+  it("inspects a filtered-out queued offer and returns to the queue on browser Back", async () => {
+    const user = userEvent.setup();
+    useAnalysisStore.getState().addToQueue([firstKey]);
+    renderWorkspace(new URLSearchParams({ search: secondOffer.title }));
+
+    await user.click(await screen.findByRole("button", { name: "Queue (1)" }));
+    const queue = await screen.findByRole("dialog", { name: "Analysis queue" });
+    expect(await within(queue).findByText(firstOffer.company)).toBeVisible();
+    await user.click(within(queue).getByRole("button", { name: "Details" }));
+    expect(
+      await screen.findByRole("dialog", { name: firstOffer.title }),
+    ).toBeVisible();
+    expect(queue).not.toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(new URLSearchParams(location.search).get("offer")).toBe(firstKey);
+    });
+    await act(async () => {
+      const navigated = new Promise((resolve) =>
+        window.addEventListener("popstate", resolve, { once: true }),
+      );
+      history.back();
+      await navigated;
+    });
+
+    expect(
+      await screen.findByRole("dialog", { name: "Analysis queue" }),
+    ).toBeVisible();
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    expect(new URLSearchParams(location.search).has("offer")).toBe(false);
+  });
+
+  it("returns to the originating offer on Escape and gives a newly inspected offer its own return target", async () => {
+    const user = userEvent.setup();
+    useAnalysisStore.getState().addToQueue([firstKey, secondKey]);
+    renderWorkspace(new URLSearchParams({ offer: firstKey }));
+
+    const findOffer = () =>
+      screen.findByRole("dialog", { name: firstOffer.title });
+    const findQueue = () =>
+      screen.findByRole("dialog", { name: "Analysis queue" });
+    await user.click(
+      within(await findOffer()).getByRole("button", { name: "Queue (2)" }),
+    );
+    expect(await findQueue()).toBeVisible();
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    await user.keyboard("{Escape}");
+    const originalOffer = await findOffer();
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+
+    await user.click(
+      within(originalOffer).getByRole("button", { name: "Queue (2)" }),
+    );
+    const secondRow = within(await findQueue())
+      .getAllByRole("listitem")
+      .find((row) => within(row).queryByText(secondOffer.title));
+    if (!secondRow) throw new Error("Expected the second queued offer.");
+    await user.click(
+      within(secondRow).getByRole("button", { name: "Details" }),
+    );
+    const secondDrawer = await screen.findByRole("dialog", {
+      name: secondOffer.title,
+    });
+    await user.click(
+      within(secondDrawer).getByRole("button", { name: "Close" }),
+    );
+
+    expect(await findQueue()).toBeVisible();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
   it("adds only unanalyzed filtered offers to the queue", async () => {
     const user = userEvent.setup();
     const successToast = vi.spyOn(toast, "success");

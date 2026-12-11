@@ -1,6 +1,12 @@
 "use client";
 
-import { ArrowUpRight, Check, ListPlus, Sparkles } from "lucide-react";
+import {
+  ArrowUpRight,
+  Check,
+  ListPlus,
+  ListTodo,
+  Sparkles,
+} from "lucide-react";
 import { type ReactNode, useRef } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -32,6 +38,8 @@ type OfferDetailDrawerProps = {
   onOpenChange: (open: boolean) => void;
   onToggleQueue: (offerKey: OfferKey) => void;
   onAnalyzeOffer?: (offer: UnifiedOffer) => void;
+  onOpenQueue?: () => void;
+  queuedCount?: number;
 };
 
 const contractLabels: Record<EmploymentType, string> = {
@@ -340,6 +348,8 @@ export function OfferDetailDrawer({
   onOpenChange,
   onToggleQueue,
   onAnalyzeOffer,
+  onOpenQueue,
+  queuedCount = 0,
 }: OfferDetailDrawerProps) {
   const trigger = useRef<HTMLElement | null>(null);
   const QueueIcon = isQueued ? Check : ListPlus;
@@ -391,6 +401,12 @@ export function OfferDetailDrawer({
 
             <div className="flex flex-wrap items-center gap-2">
               {queueButton}
+              {onOpenQueue && queuedCount > 0 && (
+                <Button type="button" variant="outline" onClick={onOpenQueue}>
+                  <ListTodo aria-hidden="true" data-icon="inline-start" />
+                  Queue ({queuedCount})
+                </Button>
+              )}
               {!analysis && analyze && (
                 <Button type="button" onClick={analyze}>
                   <Sparkles aria-hidden="true" data-icon="inline-start" />
