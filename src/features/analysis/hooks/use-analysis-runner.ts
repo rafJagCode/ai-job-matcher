@@ -33,6 +33,7 @@ export type UseAnalysisRunnerResult = {
   failedCount: number;
   totalCount: number;
   status: AnalysisRunnerStatus;
+  lastError: string | null;
 };
 
 const CACHE_CHECK_DELAY_MS = 250;
@@ -109,30 +110,37 @@ async function requestLiveAnalysis(
   }
 
   switch (response.status) {
-    case 401: {
+    case 401:
+    case 402: {
       const error: unknown = await response.json().catch(() => null);
-      const code =
-        error && typeof error === "object" && "code" in error
-          ? error.code
-          : null;
-      if (
-        code === "MISSING_API_KEY" ||
-        (code !== "INVALID_API_KEY" && apiKey === undefined)
-      ) {
-        throw new AnalysisRequestError(
-          "Add an OpenRouter API key to analyze this offer.",
-        );
+      if (response.status === 401) {
+        const code =
+          error && typeof error === "object" && "code" in error
+            ? error.code
+            : null;
+        if (
+          code === "MISSING_API_KEY" ||
+          (code !== "INVALID_API_KEY" && apiKey === undefined)
+        ) {
+          throw new AnalysisRequestError(
+            "Add an OpenRouter API key to analyze this offer.",
+          );
+        }
       }
-      throw new AnalysisRequestError(
-        "OpenRouter rejected the API key. Check your AI configuration.",
-        true,
-      );
+
+      const message =
+        error &&
+        typeof error === "object" &&
+        "error" in error &&
+        typeof error.error === "string"
+          ? error.error.trim()
+          : null;
+      const fallback =
+        response.status === 401
+          ? "OpenRouter rejected the API key. Check your AI configuration."
+          : "The OpenRouter account has insufficient credits.";
+      throw new AnalysisRequestError(message || fallback, true);
     }
-    case 402:
-      throw new AnalysisRequestError(
-        "The OpenRouter account has insufficient credits.",
-        true,
-      );
     case 404:
       throw new AnalysisRequestError("The requested offer was not found.");
     case 429:
@@ -227,6 +235,7 @@ export function useAnalysisRunner(): UseAnalysisRunnerResult {
     userPrompt,
     demoAnalysesByKey,
     status,
+    lastError,
   } = useAnalysisStore(
     useShallow((state) => ({
       mode: state.mode,
@@ -236,9 +245,11 @@ export function useAnalysisRunner(): UseAnalysisRunnerResult {
       userPrompt: state.userPrompt,
       demoAnalysesByKey: state.demoAnalysesByKey,
       status: state.runnerStatus,
+      lastError: state.lastError,
     })),
   );
   const abortController = useRef<AbortController | null>(null);
+  const userCancelledRef = useRef(false);
   const cacheController = useRef<AbortController | null>(null);
   const cacheTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [cachePreview, setCachePreview] = useState<CachePreview | null>(null);
@@ -309,21 +320,28 @@ export function useAnalysisRunner(): UseAnalysisRunnerResult {
     };
   }, [mode, queuedKeys, modelId, userPrompt, refreshCacheStatus]);
 
-  const cancel = useCallback(() => abortController.current?.abort(), []);
+  const cancel = useCallback(() => {
+    const controller = abortController.current;
+    if (!controller || controller.signal.aborted) return;
+
+    userCancelledRef.current = true;
+    controller.abort();
+  }, []);
+
   useEffect(() => {
     const unsubscribe = useAnalysisStore.subscribe((state, previous) => {
       if (
         state.mode !== previous.mode ||
         (state.runnerStatus === "idle" && previous.runnerStatus === "running")
       ) {
-        cancel();
+        abortController.current?.abort();
       }
     });
     return () => {
       unsubscribe();
-      cancel();
+      abortController.current?.abort();
     };
-  }, [cancel]);
+  }, []);
 
   async function analyzeOffer(
     offerKey: OfferKey,
@@ -352,14 +370,21 @@ export function useAnalysisRunner(): UseAnalysisRunnerResult {
     const state = useAnalysisStore.getState();
     if (abortController.current || state.runnerStatus === "running") return;
 
-    const keys = state.queuedKeys.filter(
-      (key) => !onlyFailed || state.queueItems[key]?.status === "error",
-    );
+    state.setLastError(null);
+    const wasCancelled = state.runnerStatus === "cancelled";
+    const keys = state.queuedKeys.filter((key) => {
+      const itemStatus = state.queueItems[key]?.status;
+      if (onlyFailed) return itemStatus === "error";
+      return (
+        !wasCancelled || (itemStatus !== "success" && itemStatus !== "error")
+      );
+    });
     if (keys.length === 0) return;
 
     const controller = new AbortController();
     const { signal } = controller;
     abortController.current = controller;
+    userCancelledRef.current = false;
     state.setRunnerStatus("running");
     const items = keys.flatMap((offerKey) => {
       const alreadyAnalyzed =
@@ -386,15 +411,13 @@ export function useAnalysisRunner(): UseAnalysisRunnerResult {
           await analyzeOffer(item.offerKey, state, signal);
           updateQueueItem(runningItem, "success");
         } catch (error) {
-          if (signal.aborted) {
-            updateQueueItem(runningItem, "cancelled");
-            return;
-          }
+          if (signal.aborted) return;
 
           const message = analysisErrorMessage(error, state.mode);
           updateQueueItem(runningItem, "error", message);
           if (error instanceof AnalysisRequestError && error.stopsBatch) {
-            controller.abort();
+            controller.abort(error);
+            state.setLastError(message);
             toast.error(message);
           }
         }
@@ -410,18 +433,42 @@ export function useAnalysisRunner(): UseAnalysisRunnerResult {
         Array.from({ length: Math.min(concurrency, items.length) }, worker),
       );
     } finally {
-      if (signal.aborted) {
-        for (const item of items) updateQueueItem(item, "cancelled");
-      }
       abortController.current = null;
       const current = useAnalysisStore.getState();
       if (current.runnerStatus === "running") {
-        const hasPendingItems = current.queuedKeys.some(
-          (key) => current.queueItems[key]?.status === "queued",
-        );
-        current.setRunnerStatus(
-          hasPendingItems ? "idle" : signal.aborted ? "cancelled" : "completed",
-        );
+        if (signal.aborted) {
+          const userCancelled = userCancelledRef.current;
+          const pendingStatus = userCancelled ? "cancelled" : "idle";
+          const queueItems = { ...current.queueItems };
+          for (const key of current.queuedKeys) {
+            const item = queueItems[key];
+            if (item?.status === "queued" || item?.status === "running") {
+              queueItems[key] = { ...item, status: pendingStatus, error: null };
+            }
+          }
+          useAnalysisStore.setState({
+            queueItems,
+            runnerStatus: userCancelled
+              ? "cancelled"
+              : signal.reason instanceof AnalysisRequestError
+                ? "completed"
+                : "idle",
+          });
+        } else {
+          const hasPendingItems = current.queuedKeys.some((key) => {
+            const status = current.queueItems[key]?.status;
+            return (
+              status === "queued" || status === "idle" || status === "cancelled"
+            );
+          });
+          current.setRunnerStatus(
+            hasPendingItems
+              ? wasCancelled
+                ? "cancelled"
+                : "idle"
+              : "completed",
+          );
+        }
       }
     }
   }
@@ -470,9 +517,9 @@ export function useAnalysisRunner(): UseAnalysisRunnerResult {
   const failedCount = queuedKeys.filter(
     (key) => queueItems[key]?.status === "error",
   ).length;
-  const completedCount =
-    failedCount +
-    queuedKeys.filter((key) => queueItems[key]?.status === "success").length;
+  const completedCount = queuedKeys.filter(
+    (key) => queueItems[key]?.status === "success",
+  ).length;
 
   return {
     run: () => runBatch(false),
@@ -490,5 +537,6 @@ export function useAnalysisRunner(): UseAnalysisRunnerResult {
     failedCount,
     totalCount,
     status,
+    lastError,
   };
 }

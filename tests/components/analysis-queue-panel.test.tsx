@@ -136,21 +136,57 @@ describe("AnalysisQueuePanel", () => {
     expect(onCancel).toHaveBeenCalledTimes(1);
   });
 
-  it("reports a partial failure and retries failed analyses on request", async () => {
+  it("shows how many offers finished before cancellation and runs the remaining offers", async () => {
     const user = userEvent.setup();
-    const onRetryFailed = vi.fn();
+    const onRun = vi.fn();
     renderQueue({
-      status: "completed",
-      completedCount: 4,
+      status: "cancelled",
+      completedCount: 2,
       failedCount: 1,
-      onRetryFailed,
+      onRun,
     });
 
     expect(screen.getByRole("status")).toHaveTextContent(
-      "3 succeeded · 1 failed",
+      "Cancelled (2 / 4 completed)",
     );
+    await user.click(screen.getByRole("button", { name: "Run remaining" }));
+
+    expect(onRun).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Retry failed" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Clear" })).toBeVisible();
+  });
+
+  it("shows the Live error and lets the user retry or configure the key", async () => {
+    const user = userEvent.setup();
+    const onRetryFailed = vi.fn();
+    const onOpenConfig = vi.fn();
+    const errorMessage = "OpenRouter rejected the API key.";
+    renderQueue({
+      mode: "live",
+      hasApiKey: true,
+      status: "completed",
+      completedCount: 2,
+      failedCount: 1,
+      errorMessage,
+      onRetryFailed,
+      onOpenConfig,
+    });
+
+    const alert = screen.getByRole("alert");
+    expect(alert).toBeVisible();
+    expect(alert).toHaveTextContent("2 succeeded · 1 failed");
+    expect(alert).toHaveTextContent(errorMessage);
     await user.click(screen.getByRole("button", { name: "Retry failed" }));
+    await user.click(screen.getByRole("button", { name: "Configure key" }));
 
     expect(onRetryFailed).toHaveBeenCalledTimes(1);
+    expect(onOpenConfig).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Clear" })).toBeVisible();
+  });
+
+  it("shows the failed count in the collapsed indicator", () => {
+    renderQueue({ status: "completed", failedCount: 1, isCollapsed: true });
+
+    expect(screen.getByText("1 failed")).toBeVisible();
   });
 });

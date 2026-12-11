@@ -38,6 +38,7 @@ export type AnalysisStoreState = {
   concurrency: number;
   isQueueCollapsed: boolean;
   runnerStatus: AnalysisRunnerStatus;
+  lastError: string | null;
 };
 
 export type AnalysisStoreActions = {
@@ -52,6 +53,7 @@ export type AnalysisStoreActions = {
   setConcurrency: (concurrency: number) => void;
   setQueueCollapsed: (collapsed: boolean) => void;
   setRunnerStatus: (status: AnalysisRunnerStatus) => void;
+  setLastError: (message: string | null) => void;
   setQueueItemState: (key: OfferKey, item: AnalysisQueueItem) => void;
   setDemoAnalysis: (key: OfferKey, analysis: OfferAnalysis) => void;
   setLiveAnalysis: (key: OfferKey, analysis: OfferAnalysis) => void;
@@ -92,14 +94,16 @@ const createAnalysisState: StateCreator<AnalysisStore> = (set, get) => ({
   concurrency: DEFAULT_ANALYSIS_CONCURRENCY,
   isQueueCollapsed: false,
   runnerStatus: "idle",
+  lastError: null,
 
   setMode: (mode) =>
     set((state) =>
       state.mode === mode
-        ? state
+        ? { lastError: null }
         : {
             mode,
             runnerStatus: "idle",
+            lastError: null,
             queueItems: createQueueItems(state.queuedKeys),
           },
     ),
@@ -121,7 +125,8 @@ const createAnalysisState: StateCreator<AnalysisStore> = (set, get) => ({
       return {
         queuedKeys: [...queuedKeys],
         queueItems,
-        runnerStatus: state.runnerStatus === "running" ? "running" : "idle",
+        runnerStatus:
+          state.runnerStatus === "completed" ? "idle" : state.runnerStatus,
       };
     }),
   removeFromQueue: (key) =>
@@ -138,6 +143,7 @@ const createAnalysisState: StateCreator<AnalysisStore> = (set, get) => ({
         queueItems,
         ...(queuedKeys.length === 0 && {
           runnerStatus: "idle",
+          lastError: null,
           isQueueCollapsed: false,
         }),
       };
@@ -152,6 +158,7 @@ const createAnalysisState: StateCreator<AnalysisStore> = (set, get) => ({
       queuedKeys: [],
       queueItems: {},
       runnerStatus: "idle",
+      lastError: null,
       isQueueCollapsed: false,
     }),
   setConcurrency: (concurrency) =>
@@ -165,6 +172,7 @@ const createAnalysisState: StateCreator<AnalysisStore> = (set, get) => ({
     }),
   setQueueCollapsed: (isQueueCollapsed) => set({ isQueueCollapsed }),
   setRunnerStatus: (runnerStatus) => set({ runnerStatus }),
+  setLastError: (lastError) => set({ lastError }),
   setQueueItemState: (key, item) =>
     set((state) => {
       if (!Object.hasOwn(state.queueItems, key)) return state;

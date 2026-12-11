@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  AlertCircle,
   ChevronDown,
   ChevronUp,
   Layers,
@@ -28,9 +29,10 @@ export type AnalysisQueuePanelProps = {
   totalCount: number;
   cachedCount: number;
   toAnalyzeCount: number;
-  /** Number of finished items, including failures. */
+  /** Number of successful analyses. */
   completedCount: number;
   failedCount: number;
+  errorMessage?: string | null;
   status: "idle" | "running" | "completed" | "cancelled";
   concurrency: number;
   isCollapsed: boolean;
@@ -53,6 +55,7 @@ export function AnalysisQueuePanel({
   toAnalyzeCount,
   completedCount,
   failedCount,
+  errorMessage,
   status,
   concurrency,
   isCollapsed,
@@ -67,6 +70,9 @@ export function AnalysisQueuePanel({
   const concurrencyId = useId();
   const isIdle = status === "idle";
   const isRunning = status === "running";
+  const isCancelled = status === "cancelled";
+  const hasError = failedCount > 0 || Boolean(errorMessage);
+  const showIdleControls = isIdle && !hasError;
 
   if (totalCount === 0 && isIdle) return null;
 
@@ -92,26 +98,40 @@ export function AnalysisQueuePanel({
       className={cn(
         "fixed bottom-4 left-1/2 z-40 w-max max-w-[calc(100%-2rem)] -translate-x-1/2 border bg-card/95 text-card-foreground shadow-lg backdrop-blur-md",
         isCollapsed ? "rounded-full py-1.5 pr-2 pl-3.5" : "rounded-xl p-3",
+        hasError && "border-destructive/60",
       )}
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <div className="flex items-center gap-1.5">
-          <Layers
-            aria-hidden="true"
-            className="size-4 shrink-0 text-amber-700 dark:text-primary"
-          />
+          {isCollapsed && hasError ? (
+            <AlertCircle
+              aria-hidden="true"
+              className="size-4 shrink-0 text-destructive"
+            />
+          ) : (
+            <Layers
+              aria-hidden="true"
+              className="size-4 shrink-0 text-amber-700 dark:text-primary"
+            />
+          )}
           <h2 className="text-sm font-semibold">
             {isRunning && !isCollapsed
               ? "Analyzing offers..."
               : "Analysis queue"}
           </h2>
-          {(isIdle || isRunning || isCollapsed) && (
-            <Badge
-              variant="secondary"
-              className="rounded-sm border-border px-1.5 font-mono text-[0.6875rem] tabular-nums"
-            >
-              {isIdle ? totalCount : progressCount}
+          {isCollapsed && hasError ? (
+            <Badge variant="destructive" className="tabular-nums">
+              {failedCount > 0 ? `${failedCount} failed` : "Error"}
             </Badge>
+          ) : (
+            (isIdle || isRunning || isCollapsed) && (
+              <Badge
+                variant="secondary"
+                className="rounded-sm border-border px-1.5 font-mono text-[0.6875rem] tabular-nums"
+              >
+                {isIdle ? totalCount : progressCount}
+              </Badge>
+            )
           )}
         </div>
 
@@ -121,16 +141,17 @@ export function AnalysisQueuePanel({
             {cachedCount} cached · {toAnalyzeCount} to analyze
           </p>
         )}
-        {!isCollapsed && !isIdle && !isRunning && (
-          <p
-            className="text-xs text-muted-foreground tabular-nums"
-            role="status"
-          >
-            {status === "cancelled"
-              ? `Cancelled (${progressCount} completed)`
-              : `${completedCount - failedCount} succeeded · ${failedCount} failed`}
-          </p>
-        )}
+        {!isCollapsed &&
+          (isCancelled || (status === "completed" && !hasError)) && (
+            <p
+              className="text-xs text-muted-foreground tabular-nums"
+              role="status"
+            >
+              {isCancelled
+                ? `Cancelled (${progressCount} completed)`
+                : `${completedCount} succeeded · ${failedCount} failed`}
+            </p>
+          )}
 
         <div
           className={cn(
@@ -138,7 +159,7 @@ export function AnalysisQueuePanel({
             !isCollapsed && "max-sm:w-full max-sm:gap-0.5",
           )}
         >
-          {!isCollapsed && isIdle && (
+          {!isCollapsed && showIdleControls && (
             <>
               <div className="mr-1 flex items-center gap-1.5 text-xs font-medium max-sm:mr-0 max-sm:gap-1">
                 <label htmlFor={concurrencyId} className="cursor-pointer">
@@ -189,11 +210,32 @@ export function AnalysisQueuePanel({
               Cancel
             </Button>
           )}
-          {!isCollapsed && !isIdle && !isRunning && (
+          {!isCollapsed && !isRunning && !showIdleControls && (
             <>
-              {failedCount > 0 && (
-                <Button type="button" variant="outline" onClick={onRetryFailed}>
+              {isCancelled && (
+                <Button
+                  type="button"
+                  className="border-amber-500/30 bg-amber-500/15 text-amber-900 hover:bg-amber-500/25 dark:text-amber-200"
+                  disabled={needsApiKey}
+                  onClick={onRun}
+                >
+                  <Play aria-hidden="true" />
+                  Run remaining
+                </Button>
+              )}
+              {hasError && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={failedCount === 0}
+                  onClick={onRetryFailed}
+                >
                   Retry failed
+                </Button>
+              )}
+              {hasError && mode === "live" && onOpenConfig && (
+                <Button type="button" variant="outline" onClick={onOpenConfig}>
+                  Configure key
                 </Button>
               )}
               <Button type="button" variant="ghost" onClick={onClear}>
@@ -218,7 +260,7 @@ export function AnalysisQueuePanel({
               <ChevronDown aria-hidden="true" />
             )}
           </Button>
-          {!isCollapsed && isIdle && (
+          {!isCollapsed && showIdleControls && (
             <Button
               type="button"
               variant="ghost"
@@ -233,8 +275,25 @@ export function AnalysisQueuePanel({
         </div>
       </div>
 
+      {!isCollapsed && hasError && (
+        <div
+          role="alert"
+          className="mt-2 flex items-start gap-1.5 rounded-md border border-destructive/60 bg-destructive/10 px-2 py-1.5 text-xs"
+        >
+          <AlertCircle
+            aria-hidden="true"
+            className="mt-0.5 size-3.5 shrink-0 text-destructive"
+          />
+          <div className="min-w-0 wrap-break-word">
+            <p className="font-semibold tabular-nums">
+              {completedCount} succeeded · {failedCount} failed
+            </p>
+            {errorMessage && <p>{errorMessage}</p>}
+          </div>
+        </div>
+      )}
       {!isCollapsed && !isIdle && <div className="mt-2">{progressBar}</div>}
-      {!isCollapsed && isIdle && needsApiKey && (
+      {!isCollapsed && !hasError && (isIdle || isCancelled) && needsApiKey && (
         <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-amber-500/25 bg-amber-500/10 px-2 py-1 text-xs text-amber-900 dark:text-amber-200">
           <p className="flex flex-1 items-center gap-1.5">
             <TriangleAlert aria-hidden="true" className="size-3.5 shrink-0" />
@@ -253,7 +312,7 @@ export function AnalysisQueuePanel({
         </div>
       )}
       {!isCollapsed &&
-        isIdle &&
+        showIdleControls &&
         !needsApiKey &&
         mode === "live" &&
         toAnalyzeCount >= 10 && (

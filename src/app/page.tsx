@@ -87,6 +87,7 @@ function Workspace() {
     toAnalyzeCount,
     completedCount,
     failedCount,
+    lastError,
     totalCount,
     status,
   } = useAnalysisRunner();
@@ -254,6 +255,7 @@ function Workspace() {
         toAnalyzeCount={toAnalyzeCount}
         completedCount={completedCount}
         failedCount={failedCount}
+        errorMessage={lastError}
         status={status}
         concurrency={concurrency}
         isCollapsed={isQueueCollapsed}
