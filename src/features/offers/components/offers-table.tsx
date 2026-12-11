@@ -19,7 +19,7 @@ import {
   MapPin,
   Radio,
 } from "lucide-react";
-import { Fragment, useState } from "react";
+import { Fragment } from "react";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ErrorState } from "@/components/shared/error-state";
 import { OffersTableSkeleton } from "@/components/shared/loading-skeleton";
@@ -29,12 +29,19 @@ import { MatchScoreBadge } from "@/features/analysis/components/match-score-badg
 import type { OfferAnalysis } from "@/features/analysis/types";
 import { cn } from "@/lib/utils";
 import type {
-  JobSource,
   OfferKey,
   OfferSortField,
   SortDirection,
   UnifiedOffer,
 } from "../types";
+import { CompanyAvatar } from "./company-avatar";
+import {
+  formatSalaryAmount,
+  getOfferKey,
+  salaryPeriods,
+  sourceNames,
+  workModeLabels,
+} from "./offer-display";
 
 type OffersTableProps = {
   offers: UnifiedOffer[];
@@ -56,78 +63,18 @@ type OffersTableProps = {
   onRetry?: () => void;
 };
 
-const sourceNames: Record<JobSource, string> = {
-  justjoin: "Just Join IT",
-  solidjobs: "SolidJobs",
-  theprotocol: "theprotocol.it",
+const workModeIcons = {
+  remote: Radio,
+  hybrid: Building2,
+  onsite: MapPin,
+  unknown: CircleHelp,
 };
 
-const workModes = {
-  remote: { label: "Remote", icon: Radio },
-  hybrid: { label: "Hybrid", icon: Building2 },
-  onsite: { label: "On-site", icon: MapPin },
-  unknown: { label: "Unknown", icon: CircleHelp },
-};
-
-const salaryPeriods = {
-  HOUR: "per hour",
-  DAY: "per day",
-  MONTH: "per month",
-  YEAR: "per year",
-};
-
-const salaryNumber = new Intl.NumberFormat("en", { maximumFractionDigits: 2 });
 const tagClass =
   "rounded-sm border px-1.5 py-0.5 font-mono text-[0.625rem] text-muted-foreground";
 const checkboxClass = "not-data-checked:border-muted-foreground/75";
 const rowClass =
   "cursor-pointer transition-colors hover:bg-muted/50 has-focus-visible:bg-muted/50";
-
-function getOfferKey({ source, externalId }: UnifiedOffer): OfferKey {
-  return `${source}:${externalId}`;
-}
-
-function CompanyAvatar({
-  company,
-  url,
-}: {
-  company: string;
-  url: string | null;
-}) {
-  const [loadedUrl, setLoadedUrl] = useState<string | null>(null);
-  const initials = company
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((word) => word.charAt(0).toUpperCase())
-    .join("");
-
-  return (
-    <span
-      aria-hidden="true"
-      className="relative grid size-9 shrink-0 place-items-center overflow-hidden rounded-lg border bg-muted text-xs font-semibold text-muted-foreground"
-    >
-      {initials || "?"}
-      {url && (
-        // eslint-disable-next-line @next/next/no-img-element -- Scraped logo domains vary by offer.
-        <img
-          ref={(img) => {
-            if (img?.complete && img.naturalWidth > 0) setLoadedUrl(url);
-          }}
-          src={url}
-          alt=""
-          loading="lazy"
-          className={cn(
-            "absolute inset-0 size-full bg-white object-contain",
-            loadedUrl !== url && "opacity-0",
-          )}
-          onLoad={() => setLoadedUrl(url)}
-          onError={() => setLoadedUrl(null)}
-        />
-      )}
-    </span>
-  );
-}
 
 function OfferHeading({ offer }: { offer: UnifiedOffer }) {
   return (
@@ -153,7 +100,7 @@ function OfferHeading({ offer }: { offer: UnifiedOffer }) {
 }
 
 function OfferWorkMode({ offer }: { offer: UnifiedOffer }) {
-  const { label, icon: Icon } = workModes[offer.workMode];
+  const Icon = workModeIcons[offer.workMode];
 
   return (
     <div className="space-y-0.5">
@@ -162,7 +109,7 @@ function OfferWorkMode({ offer }: { offer: UnifiedOffer }) {
           aria-hidden="true"
           className="size-3.5 shrink-0 text-muted-foreground"
         />
-        {label}
+        {workModeLabels[offer.workMode]}
       </span>
       <p className="text-xs wrap-break-word text-muted-foreground">
         {offer.locations.join(", ") || "Location unspecified"}
@@ -183,21 +130,11 @@ function OfferSalary({ offer }: { offer: UnifiedOffer }) {
           period: "MONTH" as const,
         };
   const { min, max, currency, period } = salary;
+  const amount = formatSalaryAmount(min, max);
 
-  if (min === null && max === null) {
+  if (amount === null) {
     return <span className="text-xs text-muted-foreground">Not specified</span>;
   }
-
-  const minLabel = min === null ? null : salaryNumber.format(min);
-  const maxLabel = max === null ? null : salaryNumber.format(max);
-  const amount =
-    minLabel === null
-      ? `Up to ${maxLabel}`
-      : maxLabel === null
-        ? `From ${minLabel}`
-        : min === max
-          ? minLabel
-          : `${minLabel}–${maxLabel}`;
 
   return (
     <div className="space-y-0.5">
