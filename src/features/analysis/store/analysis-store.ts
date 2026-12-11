@@ -1,6 +1,17 @@
 "use client";
 
+import { create } from "zustand";
 import type { OfferKey } from "@/features/offers/types";
+import {
+  DEMO_ANALYSES,
+  INITIAL_DEMO_ANALYZED_KEYS,
+} from "@/mocks/demo-analyses";
+import {
+  DEFAULT_ANALYSIS_CONCURRENCY,
+  DEFAULT_OPENROUTER_MODEL_ID,
+  DEFAULT_USER_PROMPT,
+  MAX_ANALYSIS_CONCURRENCY,
+} from "../constants";
 import type {
   AiMode,
   AnalysisQueueItem,
@@ -45,6 +56,113 @@ export type AnalysisStoreActions = {
 };
 
 /** Exposes the client-side Zustand state and analysis queue actions. */
-export function useAnalysisStore(): AnalysisStoreState & AnalysisStoreActions {
-  throw new Error("Not implemented");
-}
+export const useAnalysisStore = create<
+  AnalysisStoreState & AnalysisStoreActions
+>((set, get) => ({
+  mode: "demo",
+  modelId: DEFAULT_OPENROUTER_MODEL_ID,
+  userPrompt: DEFAULT_USER_PROMPT,
+  queuedKeys: [],
+  queueItems: {},
+  demoAnalysesByKey: Object.fromEntries<OfferAnalysis>(
+    INITIAL_DEMO_ANALYZED_KEYS.flatMap((key) => {
+      const analysis = DEMO_ANALYSES[key];
+      return analysis ? [[key, analysis]] : [];
+    }),
+  ),
+  liveAnalysesByKey: {},
+  concurrency: DEFAULT_ANALYSIS_CONCURRENCY,
+  isQueueCollapsed: false,
+  runnerStatus: "idle",
+
+  setMode: (mode) =>
+    set((state) => ({
+      mode,
+      runnerStatus: "idle",
+      queueItems: Object.fromEntries<AnalysisQueueItem>(
+        Object.entries(state.queueItems).map(([key, item]) => [
+          key,
+          item.status === "error" || item.status === "running"
+            ? { ...item, status: "queued", error: null }
+            : item,
+        ]),
+      ),
+    })),
+  setModelId: (modelId) => set({ modelId }),
+  setUserPrompt: (userPrompt) => set({ userPrompt }),
+  resetUserPrompt: () => set({ userPrompt: DEFAULT_USER_PROMPT }),
+  addToQueue: (keys) =>
+    set((state) => {
+      const queuedKeys = new Set(state.queuedKeys);
+      const queueItems = { ...state.queueItems };
+
+      for (const key of keys) {
+        if (queuedKeys.has(key)) continue;
+        queuedKeys.add(key);
+        queueItems[key] = { offerKey: key, status: "queued", error: null };
+      }
+
+      if (queuedKeys.size === state.queuedKeys.length) return state;
+      return { queuedKeys: [...queuedKeys], queueItems };
+    }),
+  removeFromQueue: (key) =>
+    set((state) => {
+      if (!state.queuedKeys.includes(key)) return state;
+
+      const queueItems = { ...state.queueItems };
+      delete queueItems[key];
+      return {
+        queuedKeys: state.queuedKeys.filter((queuedKey) => queuedKey !== key),
+        queueItems,
+      };
+    }),
+  toggleQueueKey: (key) => {
+    const { queuedKeys, removeFromQueue, addToQueue } = get();
+    if (queuedKeys.includes(key)) removeFromQueue(key);
+    else addToQueue([key]);
+  },
+  clearQueue: () =>
+    set({
+      queuedKeys: [],
+      queueItems: {},
+      runnerStatus: "idle",
+      isQueueCollapsed: false,
+    }),
+  setConcurrency: (concurrency) =>
+    set({
+      concurrency: Number.isNaN(concurrency)
+        ? DEFAULT_ANALYSIS_CONCURRENCY
+        : Math.min(
+            MAX_ANALYSIS_CONCURRENCY,
+            Math.max(1, Math.trunc(concurrency)),
+          ),
+    }),
+  setQueueCollapsed: (isQueueCollapsed) => set({ isQueueCollapsed }),
+  setRunnerStatus: (runnerStatus) => set({ runnerStatus }),
+  setQueueItemState: (key, item) =>
+    set((state) => {
+      if (!Object.hasOwn(state.queueItems, key)) return state;
+      return { queueItems: { ...state.queueItems, [key]: item } };
+    }),
+  setDemoAnalysis: (key, analysis) => {
+    if (analysis.mode !== "demo") return;
+    set((state) => ({
+      demoAnalysesByKey: { ...state.demoAnalysesByKey, [key]: analysis },
+    }));
+  },
+  setLiveAnalysis: (key, analysis) =>
+    get().setManyLiveAnalyses({ [key]: analysis }),
+  setManyLiveAnalyses: (analyses) => {
+    const entries = Object.entries(analyses).filter(
+      ([, analysis]) => analysis.mode === "live",
+    );
+    if (entries.length === 0) return;
+
+    set((state) => ({
+      liveAnalysesByKey: {
+        ...state.liveAnalysesByKey,
+        ...Object.fromEntries(entries),
+      },
+    }));
+  },
+}));
