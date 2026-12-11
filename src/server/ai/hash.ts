@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { OpenRouterModelId } from "@/features/analysis/types";
 import type { UnifiedOffer } from "@/features/offers/types";
 
@@ -29,8 +30,23 @@ export type CanonicalOfferPayload = Pick<
 export function buildCanonicalOfferPayload(
   offer: UnifiedOffer,
 ): CanonicalOfferPayload {
-  void offer;
-  throw new Error("Not implemented");
+  return {
+    title: offer.title,
+    company: offer.company,
+    description: offer.description,
+    locations: offer.locations,
+    workMode: offer.workMode,
+    categories: offer.categories,
+    experienceLevels: offer.experienceLevels,
+    employmentTypes: offer.employmentTypes,
+    salaries: offer.salaries,
+    salaryMonthlyMin: offer.salaryMonthlyMin,
+    salaryMonthlyMax: offer.salaryMonthlyMax,
+    salaryCurrency: offer.salaryCurrency,
+    skills: offer.skills,
+    languages: offer.languages,
+    benefits: offer.benefits,
+  };
 }
 
 /**
@@ -47,6 +63,25 @@ export function computeAnalysisCacheKey(input: {
   modelId: OpenRouterModelId;
   schemaVersion: string;
 }): string {
-  void input;
-  throw new Error("Not implemented");
+  const payload = {
+    schemaVersion: input.schemaVersion,
+    modelId: input.modelId,
+    systemPrompt: input.systemPrompt,
+    userPrompt: input.userPrompt,
+    offer: buildCanonicalOfferPayload(input.offer),
+  };
+  const canonicalJson = JSON.stringify(payload, (_key, value: unknown) => {
+    if (typeof value !== "object" || value === null || Array.isArray(value)) {
+      return value;
+    }
+
+    const record = value as Record<string, unknown>;
+    return Object.fromEntries(
+      Object.keys(record)
+        .sort()
+        .map((key) => [key, record[key]]),
+    );
+  });
+
+  return createHash("sha256").update(canonicalJson).digest("hex");
 }
