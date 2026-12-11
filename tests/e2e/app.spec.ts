@@ -6,7 +6,10 @@ test("loads the Demo workspace with initial scores and analytics", async ({
   await page.goto("/");
 
   await expect(page.getByText("AI Job Matcher", { exact: true })).toBeVisible();
-  await expect(page.getByRole("radio", { name: "Demo Mode" })).toBeChecked();
+  await expect(page.getByRole("button", { name: "Demo Mode" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
   await expect(
     page.getByText("Demo environment", { exact: true }),
   ).toBeVisible();
@@ -161,7 +164,9 @@ test("isolates Demo scores from Live mode and keeps the BYOK key in memory", asy
   await expect(netguru.getByRole("cell", { name: "58 / 100" })).toBeVisible();
 
   await page.getByText("Live (BYOK)", { exact: true }).click();
-  await expect(page.getByRole("radio", { name: "Live (BYOK)" })).toBeChecked();
+  await expect(
+    page.getByRole("button", { name: "Live (BYOK)" }),
+  ).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByText("Live (BYOK) environment")).toBeVisible();
   await expect(table.getByText("Not analyzed")).toHaveCount(6);
   await expect(analytics.getByText("42 /100", { exact: true })).toHaveCount(0);
