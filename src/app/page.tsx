@@ -1,12 +1,16 @@
 "use client";
 
 import { Database } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useQueryState } from "nuqs";
+import { type ComponentProps, Suspense, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AppHeader } from "@/components/layout/app-header";
+import { OffersTableSkeleton } from "@/components/shared/loading-skeleton";
 import { Separator } from "@/components/ui/separator";
 import type { AiMode, OfferAnalysis } from "@/features/analysis/types";
 import { AnalyticsSummary } from "@/features/analytics/components/analytics-summary";
+import { OfferDetailDrawer } from "@/features/offers/components/offer-detail-drawer";
+import { getOfferKey } from "@/features/offers/components/offer-display";
 import { OffersFilters } from "@/features/offers/components/offers-filters";
 import { OffersTable } from "@/features/offers/components/offers-table";
 import { OfferFiltersSchema } from "@/features/offers/schemas";
@@ -38,10 +42,7 @@ const pageSize = 6;
 function demoSortValue(offer: UnifiedOffer, field: OfferSortField) {
   switch (field) {
     case "matchScore":
-      return (
-        initialDemoAnalyses[`${offer.source}:${offer.externalId}`]?.result
-          .matchScore ?? null
-      );
+      return initialDemoAnalyses[getOfferKey(offer)]?.result.matchScore ?? null;
     case "salary":
       return offer.salaryMonthlyMax ?? offer.salaryMonthlyMin;
     default:
@@ -65,12 +66,54 @@ const availableSkills = [
   ),
 ].sort((first, second) => first.localeCompare(second, "en"));
 
+function OfferResults({
+  mode,
+  ...tableProps
+}: Omit<ComponentProps<typeof OffersTable>, "onSelectOffer"> & {
+  mode: AiMode;
+}) {
+  const [selectedOfferKey, setSelectedOfferKey] = useQueryState("offer");
+  const selectedOffer =
+    mode === "demo" && selectedOfferKey
+      ? (MOCK_OFFERS.find((offer) => getOfferKey(offer) === selectedOfferKey) ??
+        null)
+      : null;
+
+  return (
+    <>
+      <OffersTable
+        {...tableProps}
+        onSelectOffer={(offer) => void setSelectedOfferKey(getOfferKey(offer))}
+      />
+      <OfferDetailDrawer
+        offer={selectedOffer}
+        analysis={
+          selectedOfferKey
+            ? (tableProps.analysesByKey[selectedOfferKey] ?? null)
+            : null
+        }
+        isQueued={
+          selectedOfferKey !== null &&
+          tableProps.queuedKeys.has(selectedOfferKey)
+        }
+        open={selectedOffer !== null}
+        onOpenChange={(open) => {
+          if (!open) void setSelectedOfferKey(null);
+        }}
+        onToggleQueue={tableProps.onToggleQueue}
+        onAnalyzeOffer={() =>
+          toast.info("Offer analysis will be available in a later update.")
+        }
+      />
+    </>
+  );
+}
+
 export default function Home() {
   const [mode, setMode] = useState<AiMode>("demo");
   const [filters, setFilters] = useState(() => OfferFiltersSchema.parse({}));
   const [page, setPage] = useState(1);
   const [queuedKeys, setQueuedKeys] = useState(() => new Set<OfferKey>());
-  const [selectedOffer, setSelectedOffer] = useState<UnifiedOffer | null>(null);
   const [{ sortBy, sortDir }, setSort] = useState<{
     sortBy: OfferSortField;
     sortDir: SortDirection;
@@ -122,10 +165,6 @@ export default function Home() {
         onModeChange={(nextMode) => {
           setMode(nextMode);
           setPage(1);
-          if (selectedOffer) {
-            setSelectedOffer(null);
-            toast.dismiss("selected-offer");
-          }
         }}
         hasApiKey={false}
         onConfigureAi={() =>
@@ -179,50 +218,53 @@ export default function Home() {
                 )
               }
             />
-            <OffersTable
-              offers={pageOffers}
-              analysesByKey={mode === "demo" ? initialDemoAnalyses : noAnalyses}
-              queuedKeys={queuedKeys}
-              page={page}
-              pageSize={pageSize}
-              totalCount={totalFiltered}
-              sortBy={sortBy}
-              sortDir={sortDir}
-              onToggleQueue={(key) =>
-                setQueuedKeys((previous) => {
-                  const next = new Set(previous);
-                  if (next.has(key)) next.delete(key);
-                  else next.add(key);
-                  return next;
-                })
+            <Suspense
+              fallback={
+                <div className="p-3 sm:p-5">
+                  <OffersTableSkeleton />
+                </div>
               }
-              onToggleAllVisible={(keys, checked) =>
-                setQueuedKeys((previous) => {
-                  const next = new Set(previous);
-                  for (const key of keys) {
-                    if (checked) next.add(key);
-                    else next.delete(key);
-                  }
-                  return next;
-                })
-              }
-              onSelectOffer={(offer) => {
-                setSelectedOffer(offer);
-                toast.info(offer.title, {
-                  id: "selected-offer",
-                  description:
-                    "Offer details will be available in a later update.",
-                });
-              }}
-              onPageChange={setPage}
-              onSortChange={(field) =>
-                changeSort(
-                  field,
-                  field === sortBy && sortDir === "desc" ? "asc" : "desc",
-                )
-              }
-              onResetFilters={mode === "demo" ? resetFilters : undefined}
-            />
+            >
+              <OfferResults
+                mode={mode}
+                offers={pageOffers}
+                analysesByKey={
+                  mode === "demo" ? initialDemoAnalyses : noAnalyses
+                }
+                queuedKeys={queuedKeys}
+                page={page}
+                pageSize={pageSize}
+                totalCount={totalFiltered}
+                sortBy={sortBy}
+                sortDir={sortDir}
+                onToggleQueue={(key) =>
+                  setQueuedKeys((previous) => {
+                    const next = new Set(previous);
+                    if (next.has(key)) next.delete(key);
+                    else next.add(key);
+                    return next;
+                  })
+                }
+                onToggleAllVisible={(keys, checked) =>
+                  setQueuedKeys((previous) => {
+                    const next = new Set(previous);
+                    for (const key of keys) {
+                      if (checked) next.add(key);
+                      else next.delete(key);
+                    }
+                    return next;
+                  })
+                }
+                onPageChange={setPage}
+                onSortChange={(field) =>
+                  changeSort(
+                    field,
+                    field === sortBy && sortDir === "desc" ? "asc" : "desc",
+                  )
+                }
+                onResetFilters={mode === "demo" ? resetFilters : undefined}
+              />
+            </Suspense>
           </section>
         </main>
 

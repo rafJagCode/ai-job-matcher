@@ -19,7 +19,7 @@ import {
   MapPin,
   Radio,
 } from "lucide-react";
-import { Fragment } from "react";
+import { Fragment, type MouseEvent } from "react";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ErrorState } from "@/components/shared/error-state";
 import { OffersTableSkeleton } from "@/components/shared/loading-skeleton";
@@ -83,6 +83,7 @@ function OfferHeading({ offer }: { offer: UnifiedOffer }) {
       <div className="min-w-0 space-y-0.5">
         <button
           type="button"
+          aria-haspopup="dialog"
           className="block cursor-pointer rounded-sm text-left text-sm leading-snug font-semibold wrap-break-word outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
           {offer.title}
@@ -385,6 +386,13 @@ export function OffersTable({
   });
   const rows = table.getRowModel().rows;
 
+  function openOffer(event: MouseEvent<HTMLElement>, offer: UnifiedOffer) {
+    event.currentTarget
+      .querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')
+      ?.focus({ preventScroll: true });
+    onSelectOffer(offer);
+  }
+
   if (isLoading) {
     return (
       <div className="p-3 sm:p-5">
@@ -516,7 +524,7 @@ export function OffersTable({
           {rows.map((row) => (
             <tr
               key={row.id}
-              onClick={() => onSelectOffer(row.original)}
+              onClick={(event) => openOffer(event, row.original)}
               className={cn(rowClass, queuedKeys.has(row.id) && "bg-primary/5")}
             >
               {row.getAllCells().map((cell) => (
@@ -544,7 +552,7 @@ export function OffersTable({
           {rows.map(({ id, original: offer }) => (
             <li
               key={id}
-              onClick={() => onSelectOffer(offer)}
+              onClick={(event) => openOffer(event, offer)}
               className={cn(
                 rowClass,
                 "grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-2 gap-y-3 rounded-lg border p-3",
