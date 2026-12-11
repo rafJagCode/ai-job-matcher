@@ -7,7 +7,16 @@ import { toast } from "sonner";
 import { AppHeader } from "@/components/layout/app-header";
 import { OffersTableSkeleton } from "@/components/shared/loading-skeleton";
 import { Separator } from "@/components/ui/separator";
-import type { AiMode, OfferAnalysis } from "@/features/analysis/types";
+import { ByokKeyDialog } from "@/features/analysis/components/byok-key-dialog";
+import {
+  DEFAULT_OPENROUTER_MODEL_ID,
+  DEFAULT_USER_PROMPT,
+} from "@/features/analysis/constants";
+import type {
+  AiMode,
+  OfferAnalysis,
+  OpenRouterModelId,
+} from "@/features/analysis/types";
 import { AnalyticsSummary } from "@/features/analytics/components/analytics-summary";
 import { OfferDetailDrawer } from "@/features/offers/components/offer-detail-drawer";
 import { getOfferKey } from "@/features/offers/components/offer-display";
@@ -111,6 +120,12 @@ function OfferResults({
 
 export default function Home() {
   const [mode, setMode] = useState<AiMode>("demo");
+  const [configurationOpen, setConfigurationOpen] = useState(false);
+  const [apiKey, setApiKey] = useState("");
+  const [modelId, setModelId] = useState<OpenRouterModelId>(
+    DEFAULT_OPENROUTER_MODEL_ID,
+  );
+  const [userPrompt, setUserPrompt] = useState(DEFAULT_USER_PROMPT);
   const [filters, setFilters] = useState(() => OfferFiltersSchema.parse({}));
   const [page, setPage] = useState(1);
   const [queuedKeys, setQueuedKeys] = useState(() => new Set<OfferKey>());
@@ -166,10 +181,26 @@ export default function Home() {
           setMode(nextMode);
           setPage(1);
         }}
-        hasApiKey={false}
-        onConfigureAi={() =>
-          toast.info("AI configuration will be available in a later update.")
-        }
+        hasApiKey={Boolean(apiKey)}
+        onConfigureAi={() => setConfigurationOpen(true)}
+      />
+      <ByokKeyDialog
+        open={configurationOpen}
+        onOpenChange={setConfigurationOpen}
+        mode={mode}
+        apiKey={apiKey}
+        modelId={modelId}
+        userPrompt={userPrompt}
+        onSave={(next) => {
+          setApiKey(next.apiKey);
+          setModelId(next.modelId);
+          setUserPrompt(next.userPrompt);
+          toast.success("AI configuration saved.");
+        }}
+        onClearKey={() => {
+          setApiKey("");
+          toast.success("OpenRouter API key cleared.");
+        }}
       />
 
       <div className="mx-auto flex w-full max-w-[100rem] flex-1 flex-col px-[1.125rem] sm:px-4 md:px-6 lg:px-10">
