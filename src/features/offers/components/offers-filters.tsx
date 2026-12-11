@@ -1,2 +1,542 @@
-// Renders the offer search and filter controls.
-export {};
+"use client";
+
+import {
+  ArrowDownWideNarrow,
+  ArrowUpNarrowWide,
+  BriefcaseBusiness,
+  ChevronDown,
+  ListPlus,
+  Search,
+  SlidersHorizontal,
+} from "lucide-react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTitle,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { cn } from "@/lib/utils";
+import type {
+  EmploymentType,
+  ExperienceLevel,
+  JobSource,
+  OfferFilters,
+  OfferSortField,
+  SortDirection,
+  WorkMode,
+} from "../types";
+
+type OffersFiltersProps = {
+  filters: OfferFilters;
+  sortBy: OfferSortField;
+  sortDir: SortDirection;
+  totalFiltered: number;
+  availableLocations: string[];
+  availableSkills: string[];
+  onFiltersChange: (next: OfferFilters) => void;
+  onSortChange: (sortBy: OfferSortField, sortDir: SortDirection) => void;
+  onResetFilters: () => void;
+  onAddFilteredToQueue: () => void;
+};
+
+type FilterOption<Value extends string> = { value: Value; label: string };
+
+const workModeOptions: FilterOption<WorkMode>[] = [
+  { value: "hybrid", label: "Hybrid" },
+  { value: "onsite", label: "On-site" },
+  { value: "remote", label: "Remote" },
+  { value: "unknown", label: "Unknown" },
+];
+
+const contractOptions: FilterOption<EmploymentType>[] = [
+  { value: "B2B", label: "B2B" },
+  { value: "EMPLOYMENT", label: "Employment contract" },
+  { value: "MANDATE", label: "Mandate contract" },
+  { value: "SPECIFIC_TASK", label: "Specific-task contract" },
+  { value: "INTERNSHIP", label: "Internship" },
+  { value: "OTHER", label: "Other" },
+];
+
+const experienceOptions: FilterOption<ExperienceLevel>[] = [
+  { value: "intern", label: "Intern" },
+  { value: "junior", label: "Junior" },
+  { value: "mid", label: "Mid" },
+  { value: "senior", label: "Senior" },
+  { value: "lead", label: "Lead" },
+  { value: "expert", label: "Expert" },
+];
+
+const sourceOptions: FilterOption<JobSource>[] = [
+  { value: "justjoin", label: "Just Join IT" },
+  { value: "solidjobs", label: "SolidJobs" },
+  { value: "theprotocol", label: "theprotocol.it" },
+];
+
+const sortOptions: FilterOption<OfferSortField>[] = [
+  { value: "publishedAt", label: "Published date" },
+  { value: "matchScore", label: "Match score" },
+  { value: "salary", label: "Salary" },
+];
+
+const activePillClass =
+  "border-primary/60 bg-primary/15 hover:bg-primary/25 aria-expanded:bg-primary/15 aria-expanded:hover:bg-primary/25 dark:border-primary/60 dark:bg-primary/15 dark:hover:bg-primary/25";
+
+function FilterCount({ count }: { count: number }) {
+  return count > 0 ? (
+    <Badge
+      variant="secondary"
+      className="h-4 rounded-sm px-1 font-mono text-[0.625rem] tabular-nums"
+    >
+      {count}
+    </Badge>
+  ) : null;
+}
+
+function FilterPopover({
+  label,
+  title,
+  count,
+  onOpenChange,
+  children,
+}: {
+  label: string;
+  title: string;
+  count: number;
+  onOpenChange?: (open: boolean) => void;
+  children: ReactNode;
+}) {
+  return (
+    <Popover onOpenChange={onOpenChange}>
+      <PopoverTrigger
+        render={
+          <Button
+            type="button"
+            variant="outline"
+            className={cn("text-xs", count > 0 && activePillClass)}
+          />
+        }
+      >
+        {label}
+        <FilterCount count={count} />
+        <ChevronDown
+          aria-hidden="true"
+          className="size-3 text-muted-foreground"
+        />
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        sideOffset={6}
+        className="w-60 max-w-[calc(100vw-2rem)] border p-3 ring-0"
+      >
+        <PopoverTitle className="text-sm font-semibold">{title}</PopoverTitle>
+        {children}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function FilterCheckbox({
+  label,
+  checked,
+  onCheckedChange,
+}: {
+  label: string;
+  checked: boolean;
+  onCheckedChange: (checked: boolean) => void;
+}) {
+  return (
+    <label className="flex min-h-8 cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-sm hover:bg-muted">
+      <Checkbox
+        checked={checked}
+        onCheckedChange={onCheckedChange}
+        className="not-data-checked:border-muted-foreground/75"
+      />
+      <span className="min-w-0 wrap-break-word">{label}</span>
+    </label>
+  );
+}
+
+type MultiSelectFilterProps<Value extends string> = {
+  label: string;
+  options: FilterOption<Value>[];
+  selected: Value[];
+  onSelectionChange: (values: Value[]) => void;
+  searchLabel?: string;
+};
+
+function MultiSelectFilter<Value extends string>({
+  label,
+  options,
+  selected,
+  onSelectionChange,
+  searchLabel,
+}: MultiSelectFilterProps<Value>) {
+  const [query, setQuery] = useState("");
+  const normalizedQuery = query.trim().toLowerCase();
+  const visibleOptions = options.filter(({ label }) =>
+    label.toLowerCase().includes(normalizedQuery),
+  );
+
+  return (
+    <FilterPopover
+      label={label}
+      title={`Select ${label.toLowerCase()}`}
+      count={selected.length}
+      onOpenChange={(open) => {
+        if (open) setQuery("");
+      }}
+    >
+      {searchLabel && (
+        <Input
+          type="search"
+          aria-label={searchLabel}
+          placeholder={`${searchLabel}...`}
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+      )}
+      <div className="max-h-[min(13rem,40dvh)] space-y-0.5 overflow-y-auto p-1">
+        {visibleOptions.length === 0 && (
+          <p role="status" className="px-1 py-2 text-sm text-muted-foreground">
+            {normalizedQuery ? "No matching options" : "No options available"}
+          </p>
+        )}
+        {visibleOptions.map(({ value, label }) => (
+          <FilterCheckbox
+            key={value}
+            label={label}
+            checked={selected.includes(value)}
+            onCheckedChange={(checked) =>
+              onSelectionChange(
+                checked
+                  ? [...selected, value]
+                  : selected.filter((item) => item !== value),
+              )
+            }
+          />
+        ))}
+      </div>
+    </FilterPopover>
+  );
+}
+
+export function OffersFilters({
+  filters,
+  sortBy,
+  sortDir,
+  totalFiltered,
+  availableLocations,
+  availableSkills,
+  onFiltersChange,
+  onSortChange,
+  onResetFilters,
+  onAddFilteredToQueue,
+}: OffersFiltersProps) {
+  const searchRef = useRef<HTMLInputElement>(null);
+  const [areFiltersOpen, setAreFiltersOpen] = useState(false);
+  const filtersId = useId();
+  const salaryId = useId();
+  const salaryCount =
+    Number(filters.salaryMin !== null) + Number(filters.onlyWithSalary);
+  const activeFilterCount = [
+    filters.workModes.length,
+    filters.employmentTypes.length,
+    filters.experienceLevels.length,
+    filters.sources.length,
+    filters.locations.length,
+    filters.skills.length,
+    salaryCount,
+    filters.onlyAnalyzed,
+    filters.onlyInQueue,
+  ].filter(Boolean).length;
+  const hasActiveFilters =
+    activeFilterCount > 0 ||
+    filters.search !== "" ||
+    filters.salaryMax !== null;
+  const nextSortDir = sortDir === "asc" ? "desc" : "asc";
+  const SortIcon = sortDir === "asc" ? ArrowUpNarrowWide : ArrowDownWideNarrow;
+
+  useEffect(() => {
+    function focusSearch(event: KeyboardEvent) {
+      const target = event.target;
+      if (
+        event.key !== "/" ||
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        (target instanceof HTMLElement &&
+          (target.isContentEditable ||
+            target.closest(
+              "input, textarea, select, [role='textbox'], [role='combobox']",
+            )))
+      ) {
+        return;
+      }
+
+      event.preventDefault();
+      searchRef.current?.focus();
+    }
+
+    document.addEventListener("keydown", focusSearch);
+    return () => document.removeEventListener("keydown", focusSearch);
+  }, []);
+
+  return (
+    <div className="space-y-3 border-b p-3 sm:p-5">
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2">
+        <div className="flex items-center gap-2">
+          <BriefcaseBusiness
+            aria-hidden="true"
+            className="size-4.5 text-muted-foreground"
+          />
+          <h2 className="font-semibold tracking-tight sm:text-lg">
+            Job offers
+          </h2>
+          <Badge
+            variant="secondary"
+            className="rounded-sm border-border px-1.5 font-mono text-[0.625rem] tabular-nums"
+            aria-label={`${totalFiltered} offers`}
+          >
+            {totalFiltered}
+          </Badge>
+        </div>
+        <Button
+          type="button"
+          size="lg"
+          className="h-auto min-h-9 justify-self-end py-1.5 text-left text-xs leading-tight whitespace-normal sm:text-sm"
+          onClick={onAddFilteredToQueue}
+          disabled={totalFiltered === 0}
+        >
+          <ListPlus aria-hidden="true" className="size-4" />
+          <span>Add filtered to queue</span>
+        </Button>
+      </div>
+
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+        <div className="relative col-span-2 md:col-span-1">
+          <Search
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+          />
+          <Input
+            ref={searchRef}
+            type="search"
+            aria-label="Search job offers"
+            aria-keyshortcuts="/"
+            placeholder="Search roles, companies, or skills..."
+            value={filters.search}
+            onChange={(event) =>
+              onFiltersChange({ ...filters, search: event.target.value })
+            }
+            className="pr-8 pl-8"
+          />
+          <kbd
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 rounded-sm border px-1 font-mono text-[0.625rem] leading-3.5 text-muted-foreground"
+          >
+            /
+          </kbd>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <Select<OfferSortField>
+            items={sortOptions}
+            value={sortBy}
+            onValueChange={(value) => {
+              if (value !== null) onSortChange(value, sortDir);
+            }}
+          >
+            <SelectTrigger aria-label="Sort offers by" className="w-34 text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent align="end" alignItemWithTrigger={false}>
+              <SelectGroup>
+                {sortOptions.map(({ value, label }) => (
+                  <SelectItem key={value} value={value}>
+                    {label}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            aria-label={
+              sortDir === "asc"
+                ? "Sort ascending. Switch to descending"
+                : "Sort descending. Switch to ascending"
+            }
+            onClick={() => onSortChange(sortBy, nextSortDir)}
+          >
+            <SortIcon aria-hidden="true" />
+          </Button>
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          className="text-xs md:hidden"
+          aria-expanded={areFiltersOpen}
+          aria-controls={filtersId}
+          onClick={() => setAreFiltersOpen((open) => !open)}
+        >
+          <SlidersHorizontal aria-hidden="true" className="size-3.5" />
+          Filters
+          <FilterCount count={activeFilterCount} />
+        </Button>
+      </div>
+
+      <div
+        id={filtersId}
+        className={cn(
+          "flex-wrap items-center gap-1.5 md:flex",
+          areFiltersOpen ? "flex" : "hidden",
+        )}
+      >
+        <MultiSelectFilter
+          label="Work mode"
+          options={workModeOptions}
+          selected={filters.workModes}
+          onSelectionChange={(workModes) =>
+            onFiltersChange({ ...filters, workModes })
+          }
+        />
+        <MultiSelectFilter
+          label="Contract"
+          options={contractOptions}
+          selected={filters.employmentTypes}
+          onSelectionChange={(employmentTypes) =>
+            onFiltersChange({ ...filters, employmentTypes })
+          }
+        />
+        <MultiSelectFilter
+          label="Experience"
+          options={experienceOptions}
+          selected={filters.experienceLevels}
+          onSelectionChange={(experienceLevels) =>
+            onFiltersChange({ ...filters, experienceLevels })
+          }
+        />
+        <MultiSelectFilter
+          label="Source"
+          options={sourceOptions}
+          selected={filters.sources}
+          onSelectionChange={(sources) =>
+            onFiltersChange({ ...filters, sources })
+          }
+        />
+        <MultiSelectFilter
+          label="Location"
+          options={availableLocations.map((location) => ({
+            value: location,
+            label: location,
+          }))}
+          selected={filters.locations}
+          onSelectionChange={(locations) =>
+            onFiltersChange({ ...filters, locations })
+          }
+          searchLabel={
+            availableLocations.length > 6 ? "Search locations" : undefined
+          }
+        />
+        <MultiSelectFilter
+          label="Skills"
+          options={availableSkills.map((skill) => ({
+            value: skill,
+            label: skill,
+          }))}
+          selected={filters.skills}
+          onSelectionChange={(skills) =>
+            onFiltersChange({ ...filters, skills })
+          }
+          searchLabel="Search skills"
+        />
+        <FilterPopover
+          label="Min. salary"
+          title="Minimum salary"
+          count={salaryCount}
+        >
+          <div className="space-y-1.5">
+            <label htmlFor={salaryId} className="text-xs text-muted-foreground">
+              Min. monthly salary (PLN, approx.)
+            </label>
+            <Input
+              id={salaryId}
+              type="number"
+              inputMode="decimal"
+              min={0}
+              step="any"
+              placeholder="e.g. 15000"
+              value={filters.salaryMin ?? ""}
+              onChange={({ currentTarget }) => {
+                const { value, valueAsNumber, validity } = currentTarget;
+                if (validity.badInput || validity.rangeUnderflow) return;
+                onFiltersChange({
+                  ...filters,
+                  salaryMin: value === "" ? null : valueAsNumber,
+                });
+              }}
+            />
+          </div>
+          <FilterCheckbox
+            label="Only with salary"
+            checked={filters.onlyWithSalary}
+            onCheckedChange={(onlyWithSalary) =>
+              onFiltersChange({ ...filters, onlyWithSalary })
+            }
+          />
+        </FilterPopover>
+        <Button
+          type="button"
+          variant="outline"
+          className={cn("text-xs", filters.onlyAnalyzed && activePillClass)}
+          aria-pressed={filters.onlyAnalyzed}
+          onClick={() =>
+            onFiltersChange({ ...filters, onlyAnalyzed: !filters.onlyAnalyzed })
+          }
+        >
+          Analyzed only
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          className={cn("text-xs", filters.onlyInQueue && activePillClass)}
+          aria-pressed={filters.onlyInQueue}
+          onClick={() =>
+            onFiltersChange({ ...filters, onlyInQueue: !filters.onlyInQueue })
+          }
+        >
+          In queue
+        </Button>
+        {hasActiveFilters && (
+          <Button
+            type="button"
+            variant="ghost"
+            className="text-xs font-normal text-muted-foreground"
+            onClick={() => {
+              onResetFilters();
+              searchRef.current?.focus();
+            }}
+          >
+            Clear filters
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
