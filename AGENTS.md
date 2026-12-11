@@ -20,6 +20,7 @@ Instructions for AI coding agents working on **AI Job Matcher**.
   - **Zustand:** Client-only app mode (`demo` | `live`) and analysis queue/runner state.
   - **TanStack Query:** Server-fetched offers, stats, and analysis results.
 - **UI Conventions:** Linear/Vercel-inspired minimalist aesthetic using Tailwind CSS and `shadcn/ui`. Ensure keyboard accessibility, responsiveness, and explicit loading/empty/error/partial states.
+- **Pointer Cursor:** Use `cursor-pointer` for enabled clickable elements, including buttons, links, select options, and clickable labels. Set it in shared UI components where possible. Keep the text cursor for editable fields and use a non-pointer cursor for disabled controls.
 
 ## Security & Data Boundaries
 
