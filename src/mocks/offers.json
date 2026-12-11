@@ -7,15 +7,11 @@
     "company": "B3 Consulting Poland",
     "companyLogoUrl": "https://public.rocketjobs.pl/companies/logos/original/8346db289c41f2974beec838e72b91cae8d5133b.jpg?1588858275",
     "description": "Obszary stanowiska:\n\n•\n\nAnaliza wymagań i mapowanie danych - współpraca z analitykami, zespołami IT oraz interesariuszami biznesowymi, przekładanie ich potrzeb na specyfikacje techniczne oraz mapowanie danych pomiędzy systemami źródłowymi, platformą streamingową a bazą ODS\n\n•\n\nProjektowanie i implementacja rozwiązań data-platformowych - budowa mikroserwisów, implementacja warstwy zapytań udostępniającej dane, projektowanie struktur komunikacyjnych oraz integracja danych pomiędzy systemami\n\n•\n\nMonitoring, optymalizacja i wsparcie operacyjne - wdrażanie metryk i obserwowalności, diagnozowanie problemów z przepływem danych, optymalizacja wydajności i kosztów, praca w zespole Agile\n\nCzego potrzebujesz, żeby do nas dołączyć:\n\nMust have:\n\n•\n\nMin. 3 lata doświadczenia z Apache Kafka w środowiskach produkcyjnych (brokery, topiki, partycjonowanie, schematy, replikacja, biegła znajomość Kafka Streams i kSQL) oraz Kafka Connect (konfiguracja i rozwój konektorów gotowych oraz własnych)\n\n•\n\nSpring Boot: Biegła znajomość Javy i frameworka Spring (Boot, Cloud, Security, Data) oraz znajomość Pythona\n\n•\n\nDoświadczenie z MongoDB (projektowanie schematów dokumentowych, indeksowanie, optymalizacja zapytań), GraphQL (implementacja serwisów, definiowanie schematów, resolvers) oraz podstawowa znajomość Apache Iceberg (format tabel, zarządzanie metadanymi)\n\n•\n\nZnajomość narzędzi monitoringu (Prometheus, Grafana, OpenTelemetry) i zasad bezpieczeństwa danych (TLS, SASL, ACL, szyfrowanie danych w spoczynku i tranzycie), doświadczenie w pracy w metodykach Agile (Scrum/Kanban, Jira/Confluence) oraz umiejętność analizy wymagań biznesowych i komunikacji z interesariuszami (przekładanie potrzeb biznesowych na specyfikacje techniczne, tworzenie dokumentacji use-case/user-story)\n\n•\n\nGotowość do pracy hybrydowej - Wrocław, 2 dni / miesiąc\n\n•\n\nMożliwość wykonywania pracy na terenie Polski (obywatelstwo, karta pobytu, wiza, etc.)",
-    "locations": [
-      "Wrocław"
-    ],
+    "locations": ["Wrocław"],
     "workMode": "unknown",
     "categories": [],
     "experienceLevels": [],
-    "employmentTypes": [
-      "B2B"
-    ],
+    "employmentTypes": ["B2B"],
     "salaries": [],
     "salaryMonthlyMin": null,
     "salaryMonthlyMax": null,
@@ -37,15 +33,11 @@
     "company": "Red Global",
     "companyLogoUrl": "https://public.justjoin.it/companies/logos/original/fe90b1bfd8155b5c967af692341df2ee477c5132.png?1723043000",
     "description": "SAP S/4HANA Credit Management – Lead Consultant\n\nLocation: Europe\nStart Date: ASAP\nDuration: 6 months (planned extensions)\nWorking Arrangement: Remote, with occasional travel to Krakow (a few days per month) desirable but not mandatory.\n\nProject Overview\n\nWe are looking for a senior SAP S/4HANA Credit Management Lead Consultant to take ownership of the functional design, implementation and rollout of Credit Management capabilities within a global SAP S/4HANA landscape.\n\nYou will act as the functional lead and primary subject matter expert for SAP FSCM Credit Management, working closely with business stakeholders, SAP architects, development and integration teams, and local market representatives.\n\nThe engagement will cover the full implementation lifecycle, from requirements gathering and solution design through configuration, integration, testing, deployment and hypercare. You will also contribute to the development of a global template and its subsequent market rollouts.\n\nKey Responsibilities\n\n•\n\nLead the functional design and implementation of SAP S/4HANA Credit Management / FSCM Credit Management.\n\n•\n\nOwn the Credit Management solution design, ensuring alignment with the wider Order-to-Cash (O2C) architecture and business processes.\n\n•\n\nFacilitate workshops with business stakeholders to understand credit policies, risk requirements and market-specific needs.\n\n•\n\nTranslate business requirements into functional designs, configuration and implementation requirements.\n\n•\n\nConfigure and optimise Credit Management capabilities, including credit segments, credit profiles, credit limits, exposure, risk classes, scoring, automatic credit checks and credit block/release processes.\n\n•\n\nManage integration across SAP Credit Management, SD, FI, Business Partner and relevant external systems.\n\n•\n\nIdentify opportunities to leverage standard S/4HANA functionality while minimising unnecessary customisation.\n\n•\n\nLead functional specifications for enhancements, interfaces and developments, working closely with ABAP and integration teams.\n\n•\n\nDrive functional testing activities, including SIT, UAT and regression testing, as well as cutover, go-live and hypercare.\n\n•\n\nTroubleshoot complex functional and integration issues, coordinating resolution across technical and functional teams.\n\n•\n\nSupport the creation of a global solution template and subsequent multi-country rollouts, balancing standardisation with local requirements.\n\n•\n\nProvide functional leadership, guidance and knowledge transfer to consultants and local market teams.\n\nRequired Experience & Skills\n\n•\n\nStrong hands-on experience with SAP S/4HANA Credit Management / FSCM Credit Management.\n\n•\n\nDeep understanding of SAP Credit Management and end-to-end Order-to-Cash processes.\n\n•\n\nStrong integration knowledge across SAP SD, FI and Business Partner.\n\n•\n\nProven experience designing and configuring credit checks, credit limits, credit exposure, risk classes and credit block/release processes.\n\n•\n\nExperience delivering S/4HANA implementations, migrations or global template rollouts.\n\n•\n\nAbility to independently lead functional workshops and engage with senior business stakeholders.\n\n•\n\nExperience producing functional specifications and working closely with ABAP, integration and architecture teams.\n\n•\n\nStrong analytical and troubleshooting capabilities, particularly across complex cross-functional SAP processes.\n\n•\n\nExperience across the full implementation lifecycle: Design, Build, SIT, UAT, Cutover, Go-Live and Hypercare.\n\n•\n\nExcellent English communication and stakeholder-management skills.\n\nDesirable Experience\n\n•\n\nPrevious experience as an SAP Credit Management Lead Consultant, Functional Lead or Senior SME.\n\n•\n\nExperience leading multi-country or global SAP implementations and rollouts.\n\n•\n\nRetail or large international enterprise experience.\n\n•\n\nExposure to integrations with external credit, finance or risk-management solutions.\n\n•\n\nExperience establishing reusable global templates while accommodating local market requirements.\n\nWhy Join This Project?\n\nAn excellent opportunity to take a leading role in a global S/4HANA transformation, owning a critical functional area within the wider O2C landscape. You will have the opportunity to influence solution design, shape global Credit Management processes and support a long-term international rollout.\n\nInterested? Apply now or get in touch to discuss the opportunity!",
-    "locations": [
-      "Gdańsk"
-    ],
+    "locations": ["Gdańsk"],
     "workMode": "remote",
     "categories": [],
     "experienceLevels": [],
-    "employmentTypes": [
-      "B2B"
-    ],
+    "employmentTypes": ["B2B"],
     "salaries": [],
     "salaryMonthlyMin": null,
     "salaryMonthlyMax": null,
@@ -67,16 +59,11 @@
     "company": "Sopra Steria",
     "companyLogoUrl": "https://public.justjoin.it/companies/logos/original/f88fba88b24e17e0ab74c3d4fe45156ac701ac04.png?1556013111",
     "description": "Company Description\n\nSopra Steria is one of the largest players in the tech industry in Europe, known for its consulting, digital services and software development. We operate in nearly 30 countries in the world, hiring more than 55,000 employees.\nThe Polish branch, as the Global Delivery Center, operates in Katowice since 2007 and has been growing ever since. Currently, our team consists of around 1,000 specialists.\n\nWithin the Digital Platform Services department, our teams specialize in areas such as cloud, operating systems, virtualization, databases, backup or storage, as well as networking and security. We also have 1st line support consultants who speak French and English, but also Italian, Spanish, Portuguese and German.\n\nThe Application Services department is responsible for areas such as software development, data engineering, testing services, CRM, ITSM and ERP platform integrations, as well as application management for customers in Scandinavia, Benelux, France, Germany, Switzerland and the UK.\n\nJob Description\n\nWe are looking for a DevOps Engineer to join Sopra Steria Polska and work in a team responsible for integrating the Simpl-Open middleware into the Language Data Space (LDS) ecosystem.\n\nNote that we can only offer cooperation to people who has EU citizenship, are located in Poland and are willing to commute to our office in Katowice, Poland.\n\nResponsibilities:​\n\n•\n\nBuild and maintain GitLab CI pipelines (templates, reusable components, best practices)\n\n•\n\nOperate GitLab Runners on Kubernetes (install, scale, troubleshoot, optimize)\n\n•\n\nTroubleshoot build and deployment issues end-to-end (Kubernetes, networking, certificates, ingress, secrets)\n\n•\n\nDeploy and maintain Apache-based workloads on Kubernetes (and related operational practices)\n\nTech stack on the project: ​GitLab, Kubernetes CI/CD, Linux\n\nQualifications\n\nMust have requirements:​\n\n•\n\nStrong hands-on experience with Kubernetes, including day-to-day work with kubectl, Helm/Kustomize, and cluster troubleshooting\n\n•\n\nAdvanced experience with GitLab CI/CD, including pipeline design and operating GitLab Runners on Kubernetes\n\n•\n\nSolid Linux fundamentals, scripting skills, and a strong understanding of general DevOps best practices\n\n•\n\nHands-on experience with Red Hat solutions and OpenShift\n\n•\n\nEU citizenship.\n\n•\n\nStrong analytical and problem-solving skill\n\n•\n\nAttention to detail and commitment to documentation quality\n\n•\n\nFluent English: B2/C1.\n\n•\n\nBeing open to occasional business trips abroad and visits in our office in Katowice\n\nNice to have requirements:\n\n•\n\nCKAD (or equivalent proof of Kubernetes app-level skills)\n\nAdditional Information\n\nWhat we offer:\n\n•\n\nBENEFITS (UoP): Luxmed, Medicover Sport, Worksmile, educational platforms, languages learning platform, referral bonus, copyrights, life insurance, certifications (paid by the company), conferences, Tech Lunches, possibility to join our Communities (Project Management, Architecture, Security, Process Management, Leadership, AI and Cloud), local kindergarten.\n\n•\n\nDEVELOPMENT OPPORTUNITIES (B2B): Tech Lunches, Worksmile, possibility to join our Communities (Project Management, Architecture, Security, Process Management, Leadership, AI and Cloud).\n\n•\n\nADDITION: free parking, fresh fruits, workation.\n\nThe recruitment process for this position consists of 3 stages:\n\n•\n\na short phone call with a recruiter (30 min max)\n\n•\n\none-hour long interview on Teams (with both general and technical questions)\n\n•\n\nclient interview\n\nSalary range:\nAll information about salary range and its additional components will be provided during the 1st stage of recruitment process.\n\nAt our organization, we are committed to fighting against all forms of discrimination. We foster a work environment that is inclusive and respectful of all differences.",
-    "locations": [
-      "Katowice"
-    ],
+    "locations": ["Katowice"],
     "workMode": "unknown",
     "categories": [],
     "experienceLevels": [],
-    "employmentTypes": [
-      "EMPLOYMENT",
-      "B2B"
-    ],
+    "employmentTypes": ["EMPLOYMENT", "B2B"],
     "salaries": [],
     "salaryMonthlyMin": null,
     "salaryMonthlyMax": null,
@@ -98,15 +85,11 @@
     "company": "Netguru",
     "companyLogoUrl": "https://public.justjoin.it/companies/logos/original/b58c8fb307aa139f8ab4a013d50a8479e5ac4d37.jpg?1631087616",
     "description": "Description\n\nNetguru is a trusted partner in digital commerce. The company helps leading brands modernize B2B solutions, marketplaces, and retail ecosystems. Since 2008, it has empowered businesses with cutting-edge technology, AI-powered personalization, and world-class engineering and design teams. A certified B Corporation®, Netguru is trusted by major brands including IKEA, VW, OLX, Delivery Hero, Żabka, Wolt, Careem, and Vinted.\n\nHow freelancing works at Netguru?\n\nAs a Netgutu Freelancer, you can choose what works well for you. You decide when, where, and how you work on projects and tasks.\n\nWe match you with work that fits your skills. Plus, you have access to various opportunities across different industries and companies. That means you will not only gain more experience, but also develop various skills.\n\nBut there's more. Netguru freelancers can benefit from full-time collaboration and really be a part of the team.\n\nSo, are you ready to make an impact? Join Netguru, and let's build beautiful software together.\n\nWe are looking for a Senior Fullstack Engineer\n\nStart date: asap\n\nDuration: around 3 months\n\nFull-time\n\n100% remote\n\nWorking hours: CET\n\nHourly rate: up to 41€/h\n\nTasks & responsibilities:\n\n•\n\nTake full ownership of internal grading tooling.\n\n•\n\nBuild and maintain supporting systems centered around inventory and order flows on live production systems.\n\n•\n\nDeliver high-impact features contributing directly to core business roadmaps.\n\nRequirements\n\n•\n\nCore Backend: Node.js, TypeScript, Python.\n\n•\n\nDatabase & Architecture: PostgreSQL, Event-driven architectures (Kafka), Microservices.\n\n•\n\nDevOps / Infrastructure: Terraform, Kubernetes.\n\n•\n\nFrontend: JavaScript (Basic frontend capabilities required for internal tools).\n\nNice-to-haves:\n\nJava/Spring Boot, Avro schemas, Apollo codegen, Jest/React Testing Library, webpack/Module Federation, Ant Design migrations. Experience with AI coding agents is a plus, not a requirement.\n\nBenefits\n\nIn return, we offer:\n\n•\n\n100% remote, flexible work.\n\n•\n\nWork with an experienced team of developers and continuous development of your hard and soft skills.\n\n•\n\nDev-friendly processes such as Continuous Integration, Continuous Delivery, Code Review and bug bashes.\n\nWhat will happen next?\n\n•\n\nWe would like to know you better, so we will invite you for a meeting with our recruiter.\n\n•\n\nNext, you'll be invited to an interview and pair programming with one of our Developers.\n\n•\n\nIf everything goes well, you will meet the client at the final interview.\n\nLooking for a full-time job? Check out our Career Page and find out more about our open recruitment processes.\n\nIf you need any disability-related adaptation at any step of the recruitment process – simply let the recruiter know! We'd be happy to help.",
-    "locations": [
-      "Poznań"
-    ],
+    "locations": ["Poznań"],
     "workMode": "remote",
     "categories": [],
     "experienceLevels": [],
-    "employmentTypes": [
-      "B2B"
-    ],
+    "employmentTypes": ["B2B"],
     "salaries": [],
     "salaryMonthlyMin": null,
     "salaryMonthlyMax": null,
@@ -128,15 +111,11 @@
     "company": "PZU Tech S.A.",
     "companyLogoUrl": "https://s3.eu-west-1.amazonaws.com/images.justjoin.it/justjoinit/company-logos/1770902442_019c5202d3f574a5b7ba9bcb4b1ea4f7.png",
     "description": "OLIMP to strategiczny program transformacyjny Grupy PZU realizowany na styku biznesu i technologii. Tworzymy nowoczesny ekosystem obsługi szkód i świadczeń oparty na danych, automatyzacji, AI oraz procesach workflow. Naszym celem jest zbudowanie rozwiązania wyznaczającego nowe standardy obsługi klienta na polskim rynku ubezpieczeniowym. Projekt angażuje ekspertów wielu specjalizacji, którzy wspólnie projektują i wdrażają jeden z najważniejszych programów rozwojowych w historii PZU. Udział w projekcie to możliwość pracy przy przedsięwzięciu o strategicznym znaczeniu dla organizacji, mającym realny wpływ na przyszłość obsługi klientów oraz rozwój nowoczesnych technologii w branży ubezpieczeniowej.\n\nKrótki opis roli\nOsoba w tej roli będzie odpowiadać za techniczne prowadzenie nurtu AI / CDP w ramach budowy nowego systemu obsługi szkód oraz ekosystemu aplikacji szkodowych. Rola łączy odpowiedzialność za architekturę, rozwiązania AI, platformę i wykorzystanie danych klienta (CDP), standardy technologiczne oraz koordynację techniczną realizowanych inicjatyw. Lider Techniczny będzie odpowiadał za przekładanie potrzeb biznesowych na rozwiązania technologiczne oraz zapewnienie ich spójności z architekturą całego ekosystemu.\n\nWymagania MUST HAVE\n\n•\n\nMinimum 10 lat doświadczenia w IT, w tym doświadczenie w rolach Technical Leadera, Architekta Systemowego/Solution Architecta lub podobnych rolach technicznych.\n\n•\n\nMinimum 5 lat doświadczenia w projektowaniu i wdrażaniu rozwiązań AI, Data lub platform wykorzystujących zaawansowaną analitykę danych.\n\n•\n\nPraktyczna znajomość technologii AI/ML, Generative AI oraz LLM i usług chmurowych takich jak Azure AI, Azure OpenAI, Azure Machine Learning lub rozwiązania równoważne.\n\n•\n\nDoświadczenie w rozwiązaniach z obszaru Customer Data Platform (CDP), Data Platform lub integracji danych klienta pochodzących z wielu systemów źródłowych.\n\n•\n\nBardzo dobra znajomość Python oraz frameworków i narzędzi wykorzystywanych do budowy rozwiązań AI.\n\n•\n\nBardzo dobra znajomość projektowania skalowalnych i odpornych systemów rozproszonych oraz wzorców integracyjnych, w szczególności API, event-driven architecture i komunikacji asynchronicznej.\n\n•\n\nDoświadczenie w projektowaniu integracji pomiędzy platformami danych, rozwiązaniami AI i dużymi systemami biznesowymi.\n\n•\n\nPraktyczna znajomość zagadnień związanych z MLOps/LLMOps, monitoringiem, bezpieczeństwem, AI Governance oraz cyklem życia rozwiązań AI.\n\n•\n\nRozumienie zagadnień związanych z jakością danych, integracją danych, zarządzaniem danymi oraz wykorzystaniem danych klienta w systemach biznesowych.\n\n•\n\nDoświadczenie w tworzeniu koncepcji architektonicznych, dokumentacji technicznej, estymacji oraz identyfikacji zależności i ryzyk.\n\n•\n\nUmiejętność prowadzenia code review, design review, mentoringu technicznego oraz warsztatów architektonicznych.\n\n•\n\nUmiejętność współpracy z biznesem i analityką oraz przekładania potrzeb biznesowych na konkretne rozwiązania technologiczne.\n\n•\n\nDoświadczenie w technicznym prowadzeniu zespołów developerskich i koordynacji prac realizowanych przez więcej niż jeden zespół.\n\n•\n\nZnajomość języka angielskiego na poziomie minimum B2.\n\n•\n\nŚwiadczenie usług w Warszawie w modelu mieszanym 3 dni stacjonarnie / 2 dni zdalnie.\n\nWymagania NICE TO HAVE\n\n•\n\nDoświadczenie z Agentic AI, AI Agents, RAG oraz rozwiązaniami opartymi o Generative AI.\n\n•\n\nDoświadczenie z Agentic SDLC i wykorzystaniem AI do zwiększania efektywności wytwarzania oprogramowania.\n\n•\n\nPraktyczna znajomość Domain-Driven Design (DDD).\n\n•\n\nDoświadczenie w projektowaniu rozwiązań real-time / near real-time wykorzystujących dane klienta i zdarzenia biznesowe.\n\n•\n\nDoświadczenie w definiowaniu standardów technologicznych, AI Governance, Data Governance lub zasad wdrażania AI w dużej organizacji.\n\n•\n\nDoświadczenie w projektowaniu rozwiązań w środowisku multi-cloud lub hybrid-cloud.\n\n•\n\nDoświadczenie w obszarze systemów ubezpieczeniowych, szkodowych lub innych systemów krytycznych biznesowo.\n\n•\n\nDoświadczenie w dużych programach transformacyjnych obejmujących wiele domen, systemów i zespołów.\n\nnr.ref.075",
-    "locations": [
-      "Warszawa"
-    ],
+    "locations": ["Warszawa"],
     "workMode": "unknown",
     "categories": [],
     "experienceLevels": [],
-    "employmentTypes": [
-      "B2B"
-    ],
+    "employmentTypes": ["B2B"],
     "salaries": [],
     "salaryMonthlyMin": null,
     "salaryMonthlyMax": null,
@@ -158,15 +137,11 @@
     "company": "Sii",
     "companyLogoUrl": "https://public.rocketjobs.pl/companies/logos/original/36a0faa2c6efe6cee074ba957f3d034de2505814.jpg?1630401529",
     "description": "Tired of building yet another chatbot POC? Do you want to train ML models that bring real monetary value and run at a billion-scale? Do you feel like introducing a brand-new probabilistic methodology for a real-world problem?\n\nWe build the AI-powered operating system for healthcare marketing - programmatic advertising, data intelligence, patient affordability and AI-enabled engagement for the life sciences industry.\n\nWe are looking for a person who knows how to design and implement statistical methods to extract signals from large, messy, real-world datasets and use them for prediction. Everything we build on top of that, from audience reach to specialty insight to measurement, is only as good as your layer.\n\nYour tasks\n\n•\n\nMeasuring existing model performance and finding ways to improve it\n\n•\n\nOwning the design of the new methodology and training the next-gen model for increased predictive power, sample efficiency, and scalability to large datasets\n\n•\n\nExtracting unique entities and sparse attributes from heterogeneous sources – both structured and unstructured\n\n•\n\nDesigning and implementing probabilistic entity linking & matching across multiple large healthcare datasets\n\n•\n\nExploring graph technologies and graph theory\n\n•\n\nBuilding and owning an analytics data store, evaluation, and monitoring pipelines\n\nRequirements\n\n•\n\nMinimum 5 years of experience in training and monitoring ML models for production use\n\n•\n\nExperience with data and ML engineering, including ML-facing ETL processes over very large datasets and data-quality monitoring\n\n•\n\nExpertise in Python data-science and ML libraries like scikit-learn, PyTorch, LightGBM, Splink, spaCy, and Hugging Face\n\n•\n\nPractical experience in probabilistic methods for entity linking, matching, imputation, scoring, and evaluation\n\n•\n\nStrong command of SQL for distributed warehouses such as Snowflake, BigQuery, or Databricks\n\n•\n\nAdvanced level of English\n\nNice-to-have requirements\n\n•\n\nExperience with graph technologies such as Neo4j, Amazon Neptune, Stardog, or similar platforms\n\n•\n\nFamiliarity with Graph Machine Learning concepts, including community detection, Graph Neural Networks (GNNs), and graph embeddings\n\n•\n\nExposure to AI-powered development tools such as Cursor AI, Claude Code, or equivalent solutions\n\n•\n\nA proactive mindset with a willingness to take ownership of deliverables and contribute to product direction",
-    "locations": [
-      "Wrocław"
-    ],
+    "locations": ["Wrocław"],
     "workMode": "remote",
     "categories": [],
     "experienceLevels": [],
-    "employmentTypes": [
-      "EMPLOYMENT"
-    ],
+    "employmentTypes": ["EMPLOYMENT"],
     "salaries": [],
     "salaryMonthlyMin": null,
     "salaryMonthlyMax": null,
@@ -188,19 +163,11 @@
     "company": "Arteria",
     "companyLogoUrl": "https://cdn.solid.jobs/companies/logos/d304e08be4cdb07dc92057a24b2a595ad79083e0b6826ca6ec2b52170c4835ad.png",
     "description": "Czym będziesz się zajmować?\n\n• Obsługa połączeń przychodzących od Klientów, obsługa skrzynki e-mail\n\n• Udzielanie informacji zwrotnych na zadane pytania\n\n• Zapewnianie wsparcia w tematach związanych z obsługą paczek\n\n• Dbanie o pozytywny wizerunek firmy\n\n• Obsługa wewnętrznych systemów klienta\n\nKogo poszukujemy?\n\n• Język włoski na poziomie B2/C1\n\n• Lubi rozmawiać i nie stresują się rozmowami telefonicznymi\n\n• Może pracować minimum 30 godzin tygodniowo\n\n• Sprawnie korzystają z komputera\n\nCzego wymagamy?\n\nZnajomości:\n\n• Customer support\n\n• Empatia\n\nJęzyki:\n\n• Włoski\n\nJakie warunki i benefity otrzymasz?\n\n• 2.9k–3.3k PLN brutto/m (Umowa zlecenie)\n\n• Umowa zlecenie - Elastyczne godziny pracy (50%)\n\n• Praca zdalna: W całości\n\n• Budżet szkoleniowy\n\n• Pakiet medyczny, Ubezpieczenie, Pakiet sportowy\n\nKim jesteśmy?\n\nWe help companies enhance customer service and foster lasting, positive relationships with their clients. Our solutions enable organizations to stay fully focused on business growth while strengthening their competitive advantage.\n\nIn our operating processes, we combine the power of AI and automation with the irreplaceable value of human empathy and expertise.\n\nWe operate as an extension of our clients’ internal teams – serving as a trusted operational partner.\n\nWe are a specialized division within the Arteria Capital Group. As part of the Group, we leverage synergies and shared competencies – from marketing and sales support, through IT and logistics, to document archiving.",
-    "locations": [
-      "Wrocław"
-    ],
+    "locations": ["Wrocław"],
     "workMode": "remote",
-    "categories": [
-      "OtherOther"
-    ],
-    "experienceLevels": [
-      "mid"
-    ],
-    "employmentTypes": [
-      "MANDATE"
-    ],
+    "categories": ["OtherOther"],
+    "experienceLevels": ["mid"],
+    "employmentTypes": ["MANDATE"],
     "salaries": [
       {
         "min": 2900,
@@ -252,19 +219,11 @@
     "company": "Workhouse4you",
     "companyLogoUrl": "https://cdn.solid.jobs/companies/logos/55d3f6409df074ba19a7bb66557b0d3fa9f28a610ec8cdaa56b0248222847814.png",
     "description": "Czym będziesz się zajmować?\n\n• Obsługa systemów wewnętrznych, weryfikacja poprawności danych oraz identyfikowanie i zgłaszanie błędów systemowych\n\n• Przygotowywanie i aktualizacja ofert handlowych na podstawie danych dostępnych w systemach sprzedażowych zgodnie z obowiązującymi wytycznymi\n\n• Przetwarzanie i zarządzanie zapytaniami ofertowymi Fortinet (FTQ) zgodnie z obowiązującymi procedurami i ustalonymi terminami realizacji\n\n• Wprowadzanie, aktualizacja oraz kontrola poprawności danych w systemie NetSuite, a także weryfikacja kompletności dokumentacji ofertowej\n\n• Współpraca z Account Managerami w zakresie obiegu dokumentów, zatwierdzania ofert oraz kontroli zgodności danych\n\n• Pozyskiwanie wycen oraz ofert od dostawców i producentów\n\n• Monitorowanie dostępności produktów i statusów zgłoszeń\n\n• Wsparcie procesów wewnętrznych poprzez przygotowywanie i przekazywanie informacji dotyczących statusu ofert, zamówień oraz wymaganej dokumentacji\n\n• Identyfikowanie powtarzających się problemów operacyjnych oraz zgłaszanie propozycji usprawnień procesów zwiększających efektywność pracy\n\nKogo poszukujemy?\n\n• Znajomość języka niemieckiego w mowie i piśmie (C1)\n\n• Bardzo dobra znajomość pakietu MS Office\n\n• Nastawienie na realizację celów\n\n• Odpowiedzialność, chęć rozwoju i dobra organizacja czasu pracy\n\n• Dokładność\n\n• Komunikatywność\n\nCzego wymagamy?\n\n2 lata doświadczenia na podobnym stanowisku\nZnajomości:\n\n• Customer support\n\n• NetSuite\n\n• Fortinet\n\n• Branża IT\n\nMile widziane:\n\n• MS Office\n\nJęzyki:\n\n• Niemiecki\n\nJakie warunki i benefity otrzymasz?\n\n• 3.4k PLN brutto/m (Umowa zlecenie)\n\n• Umowa zlecenie - Elastyczne godziny pracy (50%)\n\n• Praca zdalna: Hybrydowo\n\nKim jesteśmy?\n\nJesteśmy firmą świadczącą usługi na rzecz rozwoju rynku pracy na terenie całej Polski, prowadzącą działalność w zakresie czasowego zatrudnienia, wyszukiwania i selekcji kandydatów, oraz doradztwa personalnego.\n\nWażne dla nas jest to by nasza oferta była zróżnicowana i każdy mógł w niej znaleźć pracę dla siebie, a nasi Partnerzy biznesowi znaleźli w nas wsparcie swoich procesów HR.\n\nSave your Time, work with us!",
-    "locations": [
-      "Kraków"
-    ],
+    "locations": ["Kraków"],
     "workMode": "hybrid",
-    "categories": [
-      "OtherOther"
-    ],
-    "experienceLevels": [
-      "mid"
-    ],
-    "employmentTypes": [
-      "MANDATE"
-    ],
+    "categories": ["OtherOther"],
+    "experienceLevels": ["mid"],
+    "employmentTypes": ["MANDATE"],
     "salaries": [
       {
         "min": 3400,
@@ -326,19 +285,11 @@
     "company": "Narodowy Fundusz Zdrowia",
     "companyLogoUrl": "https://cdn.solid.jobs/companies/logos/ce9bc295bcf01b3164924e00b7323d7face37f640398db8ee59f932ff6f3db8a.png",
     "description": "Czym będziesz się zajmować?\n\n• Ocena spełnienia wymogów formalnych składanych skarg i wniosków\n\n• Przeprowadzanie analizy zgromadzonego materiału dowodowego w sprawie złożonej skargi lub wniosku\n\n• Opracowywanie projektu odpowiedzi do skarżących i instytucji zewnętrznych w związku z rozpatrzonymi skargami i wnioskami\n\n• Wprowadzanie danych oraz ich aktualizacja w rejestrze skarg i wniosków\n\n• Opracowywanie okresowych sprawozdań dotyczących rozpatrywanych skarg i wniosków\n\n• Przygotowywanie projektów zaleceń do podjęcia działań naprawczych w związku ze stwierdzonymi nieprawidłowościami\n\n• Prowadzenie wykazu i monitorowanie stanu realizacji spraw terminowych\n\nKogo poszukujemy?\n\nWymagania kluczowe:\n\n• Wykształcenie wyższe (administracyjne, prawnicze, medyczne lub zdrowie publiczne)\n\n• Minimum 4 lata stażu pracy (starszy specjalista) lub minimum 5 lat (główny specjalista)\n\n• Doświadczenie zawodowe w administracji publicznej lub w jednostkach związanych z ochroną zdrowia\n\n• Znajomość ustawy o świadczeniach opieki zdrowotnej finansowanych ze środków publicznych z rozporządzeniami\n\n• Znajomość Kodeksu postępowania administracyjnego\n\n• Znajomość zagadnień dotyczących systemu ochrony zdrowia\n\nMile widziane:\n\n• Znajomość zasad prostego języka\n\n• Umiejętność efektywnej komunikacji\n\n• Sprawność w zmiennym otoczeniu\n\n• Orientacja na współpracę i jakość wykonywanych obowiązków\n\n• Zaangażowanie w powierzone obowiązki i odpowiedzialność\n\n• Analityczne i logiczne myślenie\n\n• Umiejętność planowania i organizowania pracy własnej\n\nCzego wymagamy?\n\n4 lata doświadczenia na podobnym stanowisku\nZnajomości:\n\n• Ochrona zdrowia\n\n• Administracja\n\n• Administracja publiczna\n\n• Opieka zdrowotna\n\n• Prawo administracyjne\n\n• Kodeks postępowania administracyjnego\n\n• Ustawa o świadczeniach opieki zdrowotnej\n\n• System ochrony zdrowia\n\n• Analiza materiału dowodowego\n\n• Redagowanie pism\n\nJęzyki:\n\n• Polski\n\n• Angielski\n\nJakie warunki i benefity otrzymasz?\n\n• 6.5k–7.5k PLN brutto/m (Umowa o pracę)\n\n• Umowa o pracę - Elastyczne godziny pracy (100%)\n\n• Praca zdalna: Brak\n\n• Szkolenia wewnętrzne, Klasy językowe\n\n• Ubezpieczenie, Pakiet sportowy\n\nKim jesteśmy?\n\nNarodowy Fundusz Zdrowia – kiedy wpiszesz tę frazę w Google, otrzymasz ponad 5,6 miliona wyników. Każdy ma własne zdanie lub skojarzenie z NFZ, ale czy tak naprawdę wiesz czym się zajmujemy?\n\nOd 22 lat finansujemy zdrowie Polaków, dzięki Twoim składkom zdrowotnym. Te pieniądze zasilają budżet NFZ. Publiczna ochrona zdrowia utrzymuje się właśnie z tej składki.\n\nNakłady na zdrowie rosną. Teraz sięgają ponad 200 mld zł. Te pieniądze, w Twoim imieniu, wydajemy na porady lekarskie, badania profilaktyczne, proste zabiegi i skomplikowane operacje, które ratują życie. Twoja składka zdrowotna, zdeponowana w budżecie NFZ, pozwala na opłacenie Zespołu Ratownictwa Medycznego, który wezwiesz na ratunek. Z tych środków zapłacimy za poród, przeszczep narządów, czy bardzo skuteczną, ale kosztowną terapię lekową.\n\nTrochę już o nas wiesz, ale na pewno zainteresuje Cię, że:\n\n• jesteśmy w połowie drogi na Księżyc. Właśnie tyle rekordów, ułożonych jeden pod drugim, liczy nasza baza danych o zdrowiu.\n\n• rocznie na naszej bezpłatnej infolinii – 800 190 590 – odbieramy kilka milionów połączeń od pacjentów, którym pomagamy znaleźć placówkę medyczną, najkrótszy termin badania lub program profilaktyczny.\n\n• budujemy właśnie jeden z najpotężniejszych systemów informatycznych w Polsce.",
-    "locations": [
-      "Warszawa"
-    ],
+    "locations": ["Warszawa"],
     "workMode": "onsite",
-    "categories": [
-      "LawAndAdministration"
-    ],
-    "experienceLevels": [
-      "senior"
-    ],
-    "employmentTypes": [
-      "EMPLOYMENT"
-    ],
+    "categories": ["LawAndAdministration"],
+    "experienceLevels": ["senior"],
+    "employmentTypes": ["EMPLOYMENT"],
     "salaries": [
       {
         "min": 6500,
@@ -434,19 +385,11 @@
     "company": "Arteria",
     "companyLogoUrl": "https://cdn.solid.jobs/companies/logos/d304e08be4cdb07dc92057a24b2a595ad79083e0b6826ca6ec2b52170c4835ad.png",
     "description": "Czym będziesz się zajmować?\n\n• Obsługa telefonicznych połączeń przychodzących (inbound) od klientów firmy z branży energetycznej.\n\n• Udzielanie merytorycznego wsparcia i informacji w zakresie stanów liczników, rozliczeń finansowych, faktur oraz spraw windykacyjnych.\n\n• Efektywne rozwiązywanie zgłaszanych problemów oraz bieżących spraw klientów z nastawieniem na jakość obsługi, a nie cele sprzedażowe.\n\n• Rejestrowanie zgłoszeń i wprowadzanie danych do wewnętrznego systemu informatycznego.\n\n• Praca w systemie zmianowym od poniedziałku do piątku.\n\nKogo poszukujemy?\n\nWymagania kluczowe:\n\n• Pełna dyspozycyjność do pracy zmianowej od poniedziałku do piątku w godzinach 7:00–20:00 (weekendy i święta wolne).\n\n• Dobra obsługa komputera umożliwiająca sprawne wprowadzanie danych i pracę z systemami zgłoszeniowymi.\n\n• Zaangażowanie, wysokie umiejętności komunikacyjne oraz chęć do nauki i rozwoju kompetencji merytorycznych.\n\n• Gotowość do podjęcia pracy stacjonarnej w centrum Częstochowy (z opcją przejścia na pracę zdalną po minimum 3 miesiącach wdrożenia).\n\nMile widziane:\n\n• Doświadczenie nie jest wymagane – firma zapewnia pełne szkolenie wdrożeniowe od podstaw.\n\nCzego wymagamy?\n\n2 lata doświadczenia na podobnym stanowisku\nZnajomości:\n\n• Customer support\n\nJęzyki:\n\n• Polski\n\n• Angielski\n\nJakie warunki i benefity otrzymasz?\n\n• 5.2k–5.5k PLN brutto/m (Umowa zlecenie)\n\n• Umowa zlecenie - Praca zmianowa (100%)\n\n• Praca zdalna: Brak\n\n• Budżet szkoleniowy\n\n• Pakiet medyczny, Ubezpieczenie, Pakiet sportowy\n\n• Płatny \"urlop\" dla B2B, Płatne \"chorobowe\" dla B2B\n\nKim jesteśmy?\n\nWe help companies enhance customer service and foster lasting, positive relationships with their clients. Our solutions enable organizations to stay fully focused on business growth while strengthening their competitive advantage.\n\nIn our operating processes, we combine the power of AI and automation with the irreplaceable value of human empathy and expertise.\n\nWe operate as an extension of our clients’ internal teams – serving as a trusted operational partner.\n\nWe are a specialized division within the Arteria Capital Group. As part of the Group, we leverage synergies and shared competencies – from marketing and sales support, through IT and logistics, to document archiving.",
-    "locations": [
-      "Częstochowa"
-    ],
+    "locations": ["Częstochowa"],
     "workMode": "onsite",
-    "categories": [
-      "OtherOther"
-    ],
-    "experienceLevels": [
-      "mid"
-    ],
-    "employmentTypes": [
-      "MANDATE"
-    ],
+    "categories": ["OtherOther"],
+    "experienceLevels": ["mid"],
+    "employmentTypes": ["MANDATE"],
     "salaries": [
       {
         "min": 5200,
@@ -499,19 +442,11 @@
     "company": "SALES HR",
     "companyLogoUrl": "https://cdn.solid.jobs/companies/logos/72cfc9427dfd6308ff4815f84bd0238f0f8c1d69c321d1707e362484808bc1d3.png",
     "description": "Czym będziesz się zajmować?\n\n• Przygotowywanie projektów aktów notarialnych i czynności: umowy sprzedaży, darowizny, zniesienia współwłasności, ustanowienia hipoteki, pełnomocnictwa, testamenty, akty poświadczenia dziedziczenia, umowy spółek\n\n• Sporządzanie poświadczeń, protokołów, wypisów, odpisów i wyciągów\n\n• Badanie stanu prawnego nieruchomości — analiza ksiąg wieczystych (EKW), wypisów z rejestru gruntów, miejscowych planów, zaświadczeń\n\n• Weryfikacja i kompletowanie dokumentów od klientów (odpisy KW, KRS, akty stanu cywilnego, zaświadczenia z US/ZUS/gminy)\n\n• Składanie wniosków wieczystoksięgowych przez system EKW oraz wniosków do KRS\n\n• Obsługa rejestrów notarialnych: Rejestr Aktów Notarialnych, Rejestr Spadkowy, prowadzenie repertorium A i P\n\n• Rozliczenia podatkowe czynności: obliczanie i przekazywanie PCC oraz podatku od spadków i darowizn, deklaracje do US\n\n• Kontakt z klientami: informowanie o wymaganych dokumentach, umawianie terminów czynności\n\n• Korespondencja, archiwizacja, bieżąca obsługa administracyjna kancelarii\n\nKogo poszukujemy?\n\n• Wykształcenie prawnicze lub w trakcie studiów prawniczych (IV–V rok)\n\n• Bardzo dobra znajomość obsługi komputera, pakietu MS Office oraz gotowość do pracy w systemach dziedzinowych\n\n• Skrupulatność, dokładność i wysoka staranność\n\n• Umiejętność pracy pod presją czasu i organizacji własnej pracy\n\n• Komunikatywność i kultura osobista w kontakcie z klientem\n\n• Dyskrecja i poszanowanie tajemnicy zawodowej\n\nCzego wymagamy?\n\n2 lata doświadczenia na podobnym stanowisku\nZnajomości:\n\n• Prawo\n\nMile widziane:\n\n• MS Office\n\nJęzyki:\n\n• Polski\n\n• Angielski\n\nJakie warunki i benefity otrzymasz?\n\n• 5k–10k PLN brutto/m (Umowa o pracę)\n\n• Umowa o pracę - Elastyczne godziny pracy (100%)\n\n• Praca zdalna: Brak\n\nKim jesteśmy?\n\nSALES HR - to agencja rekrutacyjna wyspecjalizowana w poszukiwaniach kandydatów w obszarze:\n\n• Sprzedaży i rozwoju biznesu (wszystkie branże)\n\n• Obsługi klienta międzynarodowego (customer service)",
-    "locations": [
-      "Kraków"
-    ],
+    "locations": ["Kraków"],
     "workMode": "onsite",
-    "categories": [
-      "LawAndAdministration"
-    ],
-    "experienceLevels": [
-      "mid"
-    ],
-    "employmentTypes": [
-      "EMPLOYMENT"
-    ],
+    "categories": ["LawAndAdministration"],
+    "experienceLevels": ["mid"],
+    "employmentTypes": ["EMPLOYMENT"],
     "salaries": [
       {
         "min": 5000,
@@ -562,20 +497,11 @@
     "company": "4People",
     "companyLogoUrl": "https://cdn.solid.jobs/companies/logos/aec0220df122181d2343bd0d67bf5b90200034a9ce07a12d50390c01abe98b79.jpeg",
     "description": "Czym będziesz się zajmować?\n\n• Projektowanie wysokokonwertujących grafik na potrzeby social mediów, stron www, key visuali, bannerów reklamowych, z aktywnym wykorzystaniem narzędzi Generative AI.\n\n• Motion Design - ożywianie stworzonych grafik przy pomocy AI, tworzenie animacji 2D, animowanych postów, montaż wideo, dodawanie napisów, lektora.\n\n• Ścisła współpraca z działami realizacyjnymi przy testach A/B kreacji graficznych.\n\n• Uczestnictwo w spotkaniach z klientami i doradztwo w zakresie wizualnej strony strategii marketingowych.\n\nKogo poszukujemy?\n\n• Biegle posługujesz się pakietem Adobe (głównie After Effects, Illustrator, Photoshop i InDesign).\n\n• Sprawnie wykorzystujesz narzędzia AI (np. ChatGPT, Midjourney, DALL-E) do usprawniania codziennej pracy i generowania assetów oraz do ogólnego usprawniania pracy.\n\n• Posiadasz portfolio z zakresu projektowania graficznego oraz form wideo/animacji - warunek konieczny.\n\nCzego wymagamy?\n\n5 lat doświadczenia na podobnym stanowisku\nZnajomości:\n\n• Generative AI\n\n• AI\n\n• Photoshop\n\n• Canva\n\n• Social media\n\n• Adobe XD\n\n• Adobe After Effects\n\n• Adobe Illustrator\n\n• Adobe InDesign\n\n• Grafika 2D\n\nJęzyki:\n\n• Polski\n\n• Angielski\n\nJakie warunki i benefity otrzymasz?\n\n• 7.2k–10k PLN brutto/m (Umowa o pracę)\n\n• Umowa o pracę - Elastyczne godziny pracy (100%)\n\n• Praca zdalna: Hybrydowo\n\n• Szkolenia wewnętrzne\n\n• Pakiet sportowy\n\nKim jesteśmy?\n\nNasza misja to więcej niż puste słowa. To coś innego niż plakat, który mijamy wchodząc codziennie do biura. To wartości, dzięki którym jesteśmy tacy, a nie inni. Dzięki jasnemu określeniu tego, po co w ogóle chodzimy do pracy, możemy pracować efektywniej, a nowych rozwiązań szukać w sposób bardziej kreatywny.\n\nNasza misja, to przekaz, w którym zawarliśmy sens działania naszej firmy. Prowadzimy kampanie, które przynoszą konkretne, wymierne efekty i robimy to w sposób przejrzysty i czytelny. Po prostu.\n\nZespół\n\nDziałamy w takiej branży, w której zawartość głowy liczy się najbardziej. W naszym zespole znaleźć można świetnego kucharza, biegacza półmaratońskiego i tancerkę salsy. Każde z nich jest też wyspecjalizowanym profesjonalistą w swojej dziedzinie.\n\nDoświadczenie\n\nSkładamy nasze klocki od 2005 roku. Dla niektórych może być to niewyobrażalne, ale zaczynaliśmy, kiedy nie było jeszcze Facebooka, LinkedIna i kilku innych serwisów. Takie doświadczenie sprawia, że niewiele jest nas w stanie zaskoczyć. Co przekłada się na profesjonalizm podejmowanych przez nas działań.",
-    "locations": [
-      "Katowice"
-    ],
+    "locations": ["Katowice"],
     "workMode": "hybrid",
-    "categories": [
-      "OtherOther",
-      "GraphicDesigner"
-    ],
-    "experienceLevels": [
-      "senior"
-    ],
-    "employmentTypes": [
-      "EMPLOYMENT"
-    ],
+    "categories": ["OtherOther", "GraphicDesigner"],
+    "experienceLevels": ["senior"],
+    "employmentTypes": ["EMPLOYMENT"],
     "salaries": [
       {
         "min": 7200,
@@ -651,10 +577,7 @@
         "level": "Advanced"
       }
     ],
-    "benefits": [
-      "Szkolenia wewnętrzne",
-      "Pakiet sportowy"
-    ],
+    "benefits": ["Szkolenia wewnętrzne", "Pakiet sportowy"],
     "isActive": true,
     "publishedAt": "2026-06-12T11:56:29.983Z",
     "expiresAt": "2027-01-05T14:34:47.170Z",
@@ -669,19 +592,11 @@
     "company": "Samsung R&D Institute Poland",
     "companyLogoUrl": "https://logos.gpcdn.pl/loga-firm/18797776/03000000-bb2f-3863-5f12-08d8692d59f1_280x280.png",
     "description": "Windows\nLinux\n\nAbout our Team\nJoin one of the largest speech and language processing teams in Europe.\nWe develop and test our next-generation AI NLP solutions. We define the way users access, explore, and interact with devices, knowledge, information, and services.\nIn our lab engineers, researchers, and linguists work together on innovative products for the multilingual European market.\nWe are looking for Language Tests Specialist (Tester) to verify quality of AI-based features developed in our laboratory. If you fit our description, we invite you to join us.\nTechnologies in use\n- Systems: Android, Tizen, OS etc.\n- Jira, Confluence, Linux\n- DevOps (Git, Jenkins)\n- AI Tools (LLMs, AI agents)\n- Microsoft Office Excel, Word\n\nDesigning test scenarios for AI language functions (text, speech, dialogue) based on product requirements.\nPreparing language data sets for manual and automated testing.\nConducting manual and exploratory testing of AI language systems in different languages, registers and contexts (with primary language Slovenian).\nVerifying the linguistic correctness, style, tone and consistency of messages in the tested products.\nRecording detected bugs, describing reproduction steps and expected behavior.\nCollaborating with computational linguists and AI engineers to clarify language quality criteria, prioritize bugs and support the bug fixing process.\nPreparing test result reports (bugs statistics, most common problems, recommendations).\nCo-creating and updating test guidelines.\nProposing new solutions in the field of AI language testing\nAnalyzing and optimizing language testing processes (including test process automation).\nPreparing equipment for on-device testing (manual or automatic).\n\nAt least C1 proficiency in Slovenian language\nBachelor's or master's degree (technical university, linguistics or other relevant degree)\nEnglish proficiency at a level that allows for easy communication in a professional setting.\nGreat communication skills.\nInterest in Artificial Intelligence, LLMs, IT science, electronics, telecommunication etc.\nCapable of making decisions and working independently\nHigh analytic skills\nDiligence, quality-focus and attention to detail.\nThirst for learning and mastering new technologies, with proactive attitude\n\nExperience in software or product testing (especially previous experience in testing AI-based software)\nKnowledge of testing techniques and  tools (e.g., ISTQB certificate)\nKnowledge of Samsung products (Android, Tizen, Galaxy AI etc.)\nKnowledge of at least one scripting language: Python, Bash, JavaScript or Ruby,\nKnowledge of other foreign languages (especially Polish, French, German, Spanish, Italian or Swedish, Romanian, Dutch – basic understanding of other – not explicitly mentioned - language of European origin is also a plus);\nExperience with Jira.\n\nContract of employment – direct outsource\nFriendly working atmosphere\nWide range of trainings\nOpportunity to work in multiple projects\nMultidisciplinary and multicultural team\nWorking with the latest technologies on the market\nMonthly integration budget\nPossibility to attend local and foreign conferences\nPC workstation + 2 external monitors\nOS: Linux, Windows\nPrivate medical care (possibility to add family members for free)\nMultisport card\nLife insurance\nLunch card\nA partial reimbursement of the cost of an English language course\nVariety of discounts (Samsung products, theaters, restaurants)\nUnlimited free access to Copernicus Science Center for you and your friends\nPossibility to test new Samsung products\nOffice in Warsaw Spire near metro station\nWorking in a hybrid model – 3 days from the office per week\n\nsharing the costs of sports activities\nprivate medical care\nsharing the costs of foreign language classes\nlife insurance\ncorporate products and services at discounted prices\nintegration events\ndental care\nno dress code\nleisure zone\npre-paid cards\ncharity initiatives\nunlimited free access to Copernicus Science Center\nmentoring program\npsychological support\npossibility to test new Samsung products\n\nIf you share our faith in the power of technology that changes reality, you work with passion, you have a curiosity about the world and you still want to learn - this is the place for you, and we know what types of working conditions to create to foster your development. We are looking for people who can turn bold visions of the future into projects and products that will serve millions of people around the world.",
-    "locations": [
-      "Warszawa"
-    ],
+    "locations": ["Warszawa"],
     "workMode": "remote",
-    "categories": [
-      "QA/Testing"
-    ],
-    "experienceLevels": [
-      "mid"
-    ],
-    "employmentTypes": [
-      "EMPLOYMENT"
-    ],
+    "categories": ["QA/Testing"],
+    "experienceLevels": ["mid"],
+    "employmentTypes": ["EMPLOYMENT"],
     "salaries": [],
     "salaryMonthlyMin": null,
     "salaryMonthlyMax": null,
@@ -719,19 +634,11 @@
     "company": "DOBRY PLAN sp. z o.o.",
     "companyLogoUrl": "https://logos.gpcdn.pl/loga-firm/1074215253/3c1c0000-56be-0050-cfab-08ddcef850a1_280x280.jpg",
     "description": "Claude Design\nLovable\n\nHTML\nCSS\nJS\n\nChcesz współtworzyć nowe produkty i usprawniać istniejące w jednym z najszybciej rosnących startupów w Polsce? Łączysz myślenie analityka biznesowego z wrażliwością projektanta i lubisz zamieniać skomplikowaną logikę w proste interfejsy? Ta rola jest dla Ciebie! 🚀\n\nCzym się zajmiesz?\n🤖 Budowaniem klikalnych prototypów nowych produktów i funkcji z pomocą AI.\n💬 Rozmowami z użytkownikami o ich procesach, ograniczeniach i potrzebach.\n📋 Przekładaniem wymagań na user stories i spójne, intuicyjne projekty.\n🔄 Iterowaniem prototypów na podstawie feedbacku.\n🧑‍💻 Przekazywaniem prototypów deweloperom jako wzoru do wdrożenia i wspólnym szukaniem balansu między ideałem a realnością.\n🧩 Rozwojem design systemu dla wszystkich naszych aplikacji.\n\nCzego oczekujemy?\n🗓️ Minimum 3 lat doświadczenia jako UI/UX lub product designer, najlepiej przy złożonych aplikacjach webowych.\n✨ Swobody w prototypowaniu z narzędziami AI (np. Claude Design, Lovable).\n🔍 Samodzielności – prowadzisz temat od A do Z, od rozmów z klientem po gotowy prototyp.\n💎 Zmysłu estetycznego i zamiłowania do prostoty.\n🎨 Doświadczenia z design systemem i biegłości w Figmie lub podobnym narzędziu.\n⚙️ Rozumienia aplikacji webowych na tyle, by wiedzieć, co jest proste, co trudne, a co nierealne.\n🔬 Znajomości metod badawczych, cierpliwości i umiejętności zadawania właściwych pytań nietechnicznym użytkownikom.\n\n💻 Doświadczenie w programowaniu (HTML, CSS, JS).\n📊 Ogarnianie analityki (PostHog, FullStory, Mixpanel).\n🌱 Doświadczenie w startupie.\n📰 Bycie na bieżąco z nowinkami UI/UX.\n🏫 Znajomość realiów oświatowych.\n\n💰 Wynagrodzenie B2B: 12 000–18 000 zł netto + VAT\n🚀 Szansa na rozwój w dynamicznie rosnącym startupie – jesteśmy jednym z najszybciej rozwijających się startupów SaaS w tej części Europy!\n📝 Dofinansowanie do Multisporta.\n✈️ Regularne wyjazdy i spotkania integracyjne – wspólna pizza w górach smakuje lepiej niż przez kamerkę!\n🤝 Praca z młodą, ambitną ekipą – większość osób w naszym zespole nie ma 30-tki.\n\nKim jesteśmy?\n🏆 Stworzyliśmy najlepszy w Polsce (a może i na świecie?) program do układania planów lekcji! Inne firmy próbują hodować szybsze konie... a my zbudowaliśmy bolid F1. Dwutygodniową mordęgę ręcznego układania planów skróciliśmy do 5 minut przyjemnej roboty! Aktualnie tworzymy kolejne rewolucyjne aplikacje dla oświaty.\n🏢 Nasza flagowa apka działa już w ponad 500 szkołach w Polsce. Wspieramy nie tylko dyrektorów szkół. Przy okazji, dzięki naszej technologii ponad 300 000 uczniów ma w końcu plany, które nie są totalnym bałaganem – koniec z matmą o 15 w piątek!\n🤝 Lubimy zmieniać świat na lepsze, zatem jeśli chcesz pracować przy produktach, które realnie pomagają polskiej oświacie – dołącz do nas.\n👥 Jesteśmy prawie 20-osobową ekipą. Działamy od 3 lat. Spotkasz u nas ex-Googlersów, laureatów olimpiady informatycznej, a także mnóstwo innych ciekawych osób! Więcej o nas na: dobryplan.edu.pl",
-    "locations": [
-      "Wrocław"
-    ],
+    "locations": ["Wrocław"],
     "workMode": "remote",
-    "categories": [
-      "UX/UI"
-    ],
-    "experienceLevels": [
-      "mid"
-    ],
-    "employmentTypes": [
-      "B2B"
-    ],
+    "categories": ["UX/UI"],
+    "experienceLevels": ["mid"],
+    "employmentTypes": ["B2B"],
     "salaries": [],
     "salaryMonthlyMin": null,
     "salaryMonthlyMax": null,
@@ -779,20 +686,11 @@
     "company": "Worldline",
     "companyLogoUrl": "https://logos.gpcdn.pl/loga-firm/1074117180/ee4d0000-5df0-0015-4768-08db15b44c18_280x280.png",
     "description": "Java\nSpring Boot\nSQL\nPostgreSQL\nDocker\nJenkins\nGitLab\nJUnit\nGit\n\nSpring Framework\nSpring Boot\nGit\n\nWork closely with a cross functional team on the delivery of new features and services; setting the standard and technical direction for Risk tech service.\nOwn architecture and design decisions: service boundaries, APIs, cross-service contracts, and data models - balancing simplicity, reliability, security, and maintainability.\nDesign database schemas and manage evolution through versioned migrations.\nDesign and build RESTful APIs and asynchronous/event-driven integrations between services.\nApply resilience patterns (retries, idempotency, circuit breakers) and champion test-driven development with strong coverage.\nOwn delivery: contribute to CI/CD pipelines, containerization, cloud infrastructure, and observability.\nDiagnose complex issues across services and infrastructure; lead incident investigation and resolution.\nRun and participate in code reviews; mentor mid-level and junior developers.\nEstablish and uphold coding standards, security practices, and design principles across the team.\n\n4+ years of professional Java development experience\nExperience with modern Java (latest LTS) and a mindset of keeping up with the newest stable language features and tooling.\nProficiency in Java and object-oriented (and ideally functional) programming principles.\nStrong experience with Spring Boot and the Spring ecosystem, including Spring Security / OAuth2.\nSolid SQL and relational database experience (e.g. PostgreSQL), including schema design and query optimization.\nExperience with a schema migration / database versioning tool (e.g. Flyway, Liquibase).\nProven experience designing and building RESTful APIs and integrating distributed services.\nExperience with containers (e.g. Docker) and CI/CD pipelines (e.g. Jenkins, GitLab CI)\nStrong experience with automated testing - unit and integration (e.g. JUnit, Testcontainers).\nSolid grasp of software architecture and design patterns (e.g. clean/hexagonal architecture, DDD).\nSolid Understanding of secure coding, resilience, and observability in production systems.\nConfident use of Git and modern branching/merging workflows.\n\nPrivate medical & life insurance\nMyBenefit Platform\nHoliday allowance\nPublic transportation allowance\nMeal allowance\nAnnual bonus\n\nsharing the costs of sports activities\nprivate medical care\nlife insurance\nremote work opportunities\nflexible working time\nextra social benefits\nholiday funds\nsharing the commuting costs\ncharity initiatives\nremote work\n\nShape the evolution\nWe are on an exciting journey towards the next frontiers of payments technology, and we look for big thinkers, people with passion, can-do attitude and a hunger to learn and grow. Here you’ll work with ambitious colleagues from around the world, take on unique challenges as a team, and make a real impact on the society. With an empowering culture, strong technology and extensive training opportunities, we help you accelerate your career - wherever you decide to go. Join our global team of 18,000 innovators and shape a tomorrow that is yours to own.\nLearn more about life at Worldline at jobs.worldline.com\nWe are proud to be an Equal Opportunity employer. We do not discriminate based upon race, religion, color, national origin, sex (including pregnancy, childbirth, or related medical conditions), sexual orientation, gender identity, gender expression, age, status as an individual with a disability, or any applicable legally protected characteristics.\nPursuant to the Article 24 sec. 6 of the Act of 14 June 2024 on the protection of whistleblowers, we inform you that Worldline Financial Services (Europe) S.A., a joint-stock company, Branch in Poland (hereinafter referred to as Worldline) is governed by the Regulations on the receipt of internal reports and taking follow-up actions (hereinafter referred to as the Regulations).",
-    "locations": [
-      "Warszawa"
-    ],
+    "locations": ["Warszawa"],
     "workMode": "hybrid",
-    "categories": [
-      "Architecture",
-      "Backend"
-    ],
-    "experienceLevels": [
-      "senior"
-    ],
-    "employmentTypes": [
-      "EMPLOYMENT"
-    ],
+    "categories": ["Architecture", "Backend"],
+    "experienceLevels": ["senior"],
+    "employmentTypes": ["EMPLOYMENT"],
     "salaries": [],
     "salaryMonthlyMin": null,
     "salaryMonthlyMax": null,
@@ -876,21 +774,11 @@
     "company": "Advanced Business Systems sp. z o.o.",
     "companyLogoUrl": "https://logos.gpcdn.pl/loga-firm/20022464/30480000-56be-0050-8296-08de7f5bb603_280x280.jpg",
     "description": "Linux\nWidows\n\nWindows\nLinux\n\nRozwijamy dział wdrożeń i wzmacniamy jego kompetencje, aby lepiej odpowiadać na potrzeby klientów i rosnącą złożoność projektów.\nSzukamy osoby, która będzie odpowiedzialna za działania w zakresie wdrożeń i serwisu oraz budująca pozycję ekspercką firmy w obszarze rozwiązań  ciągłości działania i cyberbezpieczeństwa.\n\nInstalacja i konfiguracja sprzętu sieciowego, bezpieczeństwa i datacenter,\nWdrażanie i integracja rozwiązań opartych o systemy Linux i MS Windows,\nInstalacja elementów infrastruktury teleinformatycznej, bezpieczeństwa i wirtualizacji,\nInstalacja i konfiguracja rozwiązań monitoringu i zabezpieczania systemów informatycznych,\nKonfiguracja usług sieciowych (m.in. LDAP, DHCP, DNS, NTP, VPN, SSH, SNMP, SMTP, HTTPS, firewall, syslog),\nMonitoring środowisk Klientów oraz zgłaszanie i raportowanie incydentów,\nTworzenie raportów serwisowych oraz dokumentacji technicznej,\nWsparcie techniczne systemów wewnętrznych firmy.\n\nDoświadczenie 2 lata na podobnym stanowisku,\nPraktyczna znajomość instalacji, konfiguracji i integracji usług w systemach Linux i/lub Windows,\nPraktyczna znajomość konfiguracji co najmniej jednego z rozwiązań wirtualizacji: Proxmox, VMware, Hyper-V,\nPraktyczna znajomość sieci i protokołów modelu TCP/IP oraz zagadnień związanych z ich bezpieczeństwem,\nPraktyczna znajomość usług sieciowych, takich jak: LDAP, HTTPS, DHCP, DNS, NTP, SSH, SNMP, SMTP, VPN, firewall, syslog,\nPraktyczna znajomość architektury i budowy sprzętu serwerowego i sieciowego,\nWykształcenie wyższe (min. licencjat) - preferowane kierunki techniczne,\nZdolności manualno-techniczne,\nKomunikatywność i nastawienie na współpracę,\nSamodzielność oraz bardzo dobra organizacja pracy,\nDokładność, skrupulatność i dbałość o szczegóły,\nZnajomość języka angielskiego na poziomie pozwalającym na czytanie dokumentacji technicznej,\nczynne prawo jazdy kat. B.\n\nPraktyczna znajomość rozwiązań do zabezpieczania, monitorowania i zarządzania infrastrukturą IT (NAC, PAM, SIEM, SOC),\nZnajomość zagadnień związanych z ciągłością działania systemów IT,\nZnajomość rozwiązań open source,\nPraktyczne doświadczenie w zakresie instalacji i wdrażania systemów sieciowych i bezpieczeństwa klasy UTM/NGFW,\nPraktyczna znajomość rozwiązań bezpieczeństwa firm takich jak Fortinet, Palo Alto, Watchguard, Stormshield,\nPosiadane certyfikatów inżynierskich (np. Cisco CCNA/CCNP lub podobnych),\nPraktyczne doświadczenie z narzędziami AI wspierającymi monitorowanie, zarządzanie i zabezpieczanie systemów IT,\nUprawniania elektryczne SEP G1 do 1kV,\nDobra znajomość języka angielskiego.\n\nUmowę o pracę,\nPracę w firmie o stabilnej, uznanej pozycji na rynku,\nDostęp do laboratorium technicznego firmy,\nJasną ścieżkę rozwoju oraz możliwość awansu,\nProfesjonalne środowisko pracy oparte na partnerskich relacjach,\nBezpośredni kontakt z przedstawicielami światowych liderów branży IT,\nNiezbędne narzędzia pracy: telefon komórkowy, laptop, 2 monitory,\nPracę w nowoczesnym biurze klasy A,\nBenefity.\n\nprywatna opieka medyczna\ndofinansowanie szkoleń i kursów\nelastyczny czas pracy\nowoce\nspotkania integracyjne\nkawa / herbata\npakiet multisport\ndofinansowanie do lunchu (UoP)\n\nJesteśmy integratorem zaawansowanych systemów IT. Od ponad 23 lat projektujemy, wdrażamy i rozwijamy rozwiązania krytyczne dla ciągłości działania, bezpieczeństwa danych oraz stabilności procesów biznesowych u naszych klientów.\nJako partner technologiczny wspieramy organizacje w podejmowaniu decyzji, które rozwiązują bieżące potrzeby, a jednocześnie budują spójną architekturę, podnoszą poziom bezpieczeństwa i przygotowują środowisko IT na dalszy rozwój.\nNaszą siłą jest zespół specjalistów, który działa w oparciu o zaangażowanie, odpowiedzialność i partnerskie podejście do współpracy, łącząc kompetencje techniczne z realnym zrozumieniem potrzeb biznesu. Pracujemy zespołowo, przy zachowaniu indywidualnej odpowiedzialności za rezultat.\nDzięki temu jakość nie jest u nas etapem projektu, lecz standardem — od pierwszej analizy środowiska IT, przez projektowanie i wdrożenie, po wieloletnie utrzymanie i rozwój systemów.\nJeśli chcesz pracować z ludźmi którzy Tworzą taką organizacje, zapraszamy do naszego zespołu.",
-    "locations": [
-      "Kraków"
-    ],
+    "locations": ["Kraków"],
     "workMode": "onsite",
-    "categories": [
-      "IT admin",
-      "Security"
-    ],
-    "experienceLevels": [
-      "mid",
-      "senior"
-    ],
-    "employmentTypes": [
-      "EMPLOYMENT"
-    ],
+    "categories": ["IT admin", "Security"],
+    "experienceLevels": ["mid", "senior"],
+    "employmentTypes": ["EMPLOYMENT"],
     "salaries": [],
     "salaryMonthlyMin": null,
     "salaryMonthlyMax": null,
@@ -932,18 +820,11 @@
     "company": "KAMSOFT PODLASIE sp. z o.o.",
     "companyLogoUrl": null,
     "description": "SQL\nOracle\n\nWindows\nLinux\n\nserwis sprzętu komputerowego i fiskalnego\npierwsza linia wsparcia i obsługa zgłoszeń IT\nwsparcie użytkowników zewnętrznych poprzez pomoc telefoniczną oraz zdalną\nwsparcie przy realizacji zadań projektowych\ninstalacja i konfiguracja urządzeń w siedzibie klientów\ninstalacja i konfiguracja systemów operacyjnych i aplikacji\nwyjazdy do klientów (głównie Białystok i województwo podlaskie)\npraca głównie zdalnie i na wyjazdach do klienta\n\numiejętność diagnozowania i rozwiązywania problemów ze sprzętem komputerowym\numiejętność „skręcenia kompa” (wymiana części, instalacja systemu i aplikacji)\nznajomość podstawy sieci, systemów operacyjnych, sprzętu komputerowego\nprawo jazdy kategorii B\nosoba otwarta na współpracę w grupie zgranych, młodych ludzi, komunikatywna oraz chętnie angażująca się w pracy\nosoba samodzielna, sumienna i dobrze zorganizowana\numiejętność pracy w grupie\numiejętność rozwiązywania problemów\nbiegła znajomość języka polskiego (CV w j. polskim)\n\ndoświadczenie w serwisie sprzętu fiskalnego\ndoświadczenie w zakresie konfiguracji serwerów (wirtualizacja, Linux, Windows Serwer)\ndoświadczenie z zakresie konfiguracji sieci (firewall, segmentacja)\nznajomość podstaw cyberbezpieczeństwa\nznajomość baz danych (Oracle, Firebird)\nukończenie szkoły wyższej na kierunku informatycznym lub pokrewnym\n\nzatrudnienie na umowę o pracę lub B2B\nwynagrodzenie zależności od kwalifikacji\nmożliwość awansu i indywidualnej ścieżki rozwoju\n\ndofinansowanie zajęć sportowych\nspotkania integracyjne\nbrak dress code’u\nmożliwość uzyskania uprawnień",
-    "locations": [
-      "Białystok"
-    ],
+    "locations": ["Białystok"],
     "workMode": "unknown",
     "categories": [],
-    "experienceLevels": [
-      "junior"
-    ],
-    "employmentTypes": [
-      "EMPLOYMENT",
-      "B2B"
-    ],
+    "experienceLevels": ["junior"],
+    "employmentTypes": ["EMPLOYMENT", "B2B"],
     "salaries": [
       {
         "min": 6000,
@@ -998,19 +879,11 @@
     "company": "REDD GROUP PSA",
     "companyLogoUrl": "https://logos.gpcdn.pl/loga-firm/1074059357/9b030000-5dac-0015-6356-08dafe5b9201_280x280.png",
     "description": "Python\nDjango\nTypeScript\nReact.js\nSQL\nClaude Code\nDocker\n\nFastAPI\nNext.js\nPostHog\nOpenTelemetry\nSigNoz\nSearch Engine Optimization\n\nStack:\n•\tBackend: Python, Django, Django REST Framework, Celery\n•\tFrontend: React 19, TypeScript, Vite, a finne.pl na Next.js\n•\tDane: PostgreSQL z PostGIS, Redis\n•\tTesty: pytest, Vitest, Playwright\n•\tInfrastruktura: Docker, GitHub Actions, OpenTelemetry i SigNoz, serwery w OVH\n•\tNarzędzia: 99% pracy w Claude Code\nJak pracujemy?\n•\tZespół IT to cztery osoby, razem z CTO\n•\tChcemy, żeby każdy w zespole pracował po obu stronach aplikacji, dlatego szukamy osoby fullstack\n•\tZadania prowadzimy w Notion, kod na GitHubie\n•\tKażdy branch dostaje własne środowisko podglądowe pod osobnym adresem\n•      CI uruchamia testy przy każdym pushu, a bramki odrzucają kod niezgodny z wymaganiami\n•\tKod pisze Claude Code – rozwijamy własny plugin z regułami i skillami firmy, reguły dla agenta są w każdym repozytorium\n•\tInfrastrukturę utrzymujemy sami\n\nkoncentrujesz się na jednym projekcie\nmasz wpływ na wybór narzędzi i technologii\nmasz wpływ na rozwiązania technologiczne\ntworzysz kod \"od zera\"\nagile\n\nRozwój REDD i finne.pl, od modelu w bazie po ekran w przeglądarce\nNowe funkcje: wyszukiwarki, mapy, raporty\nIntegracje między REDD, finne.pl i systemami zewnętrznymi\nTesty własnego kodu, po stronie backendu i frontendu\nUtrzymanie: monitoring, błędy z produkcji, wydajność zapytań\n\nKomercyjne doświadczenie w Pythonie, Django, TypeScript i React\nSwoboda w SQL – wiesz, że ORM nie tworzy idealnych zapytań, i wiesz, jak to naprawić\nSamodzielność – od rozmowy o wymaganiach do wdrożenia na produkcję\nUmiejętność budowania i rozwiązywania problemów – nie szukamy koderów\nDoświadczenie w pracy z agentami AI – nie generujemy kodu na ślepo, projektujemy reguły, skille i bramki w CI\nChęć ciągłego rozwoju – serio, to jest u nas MUST HAVE\n\nFastAPI\nNext.js i SEO\nPostHog, OpenTelemetry, SigNoz\n\nUmowę B2B\nWynagrodzenie 16 000–21 000 zł netto + VAT / mies.\n25 dni płatnej przerwy w roku\n15 dni płatnej przerwy w razie choroby\nSprzęt: MacBook\nSubskrypcję Claude Code\n\nDofinansowanie pakietu sportowego (Fit Profit)\nDofinansowanie prywatnej opieki medycznej (Allianz Maximum)\n\nJesteśmy wiodącym dostawcą danych o nieruchomościach komercyjnych w CEE. Monitorujemy ponad 6000 biurowców i magazynów w 5 krajach – to największa platforma informacyjna dla profesjonalistów w regionie. Nasze produkty technologiczne są dedykowane funduszom inwestycyjnym, asset managerom oraz doradcom i agentom.\nNie robimy projektów dla klientów zewnętrznych – rozwijamy wyłącznie własne produkty.\nNasze produkty:\n•\tREDD – aplikacja dla firm: wyszukiwarka biur i magazynów z mapą, obraz rynku ze statystykami, obsługa zapytań najemców\n•\tfinne.pl – serwis, w którym najemcy szukają biura albo magazynu",
-    "locations": [
-      "Warszawa"
-    ],
+    "locations": ["Warszawa"],
     "workMode": "hybrid",
-    "categories": [
-      "Full-stack"
-    ],
-    "experienceLevels": [
-      "mid"
-    ],
-    "employmentTypes": [
-      "B2B"
-    ],
+    "categories": ["Full-stack"],
+    "experienceLevels": ["mid"],
+    "employmentTypes": ["B2B"],
     "salaries": [
       {
         "min": 16000,
