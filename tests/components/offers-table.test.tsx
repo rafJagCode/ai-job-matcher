@@ -1,0 +1,192 @@
+import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { ComponentProps } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { OfferAnalysis } from "@/features/analysis/types";
+import { OffersTable } from "@/features/offers/components/offers-table";
+import type { UnifiedOffer } from "@/features/offers/types";
+
+type Props = ComponentProps<typeof OffersTable>;
+
+const frontendOffer: UnifiedOffer = {
+  externalId: "frontend-engineer",
+  source: "justjoin",
+  url: "https://example.com/offers/frontend-engineer",
+  title: "Frontend Engineer",
+  company: "Example Studio",
+  companyLogoUrl: null,
+  description: "Build accessible web applications.",
+  locations: ["Warsaw"],
+  workMode: "remote",
+  categories: ["Frontend"],
+  experienceLevels: ["mid"],
+  employmentTypes: ["B2B"],
+  salaries: [],
+  salaryMonthlyMin: null,
+  salaryMonthlyMax: null,
+  salaryCurrency: null,
+  skills: [{ name: "React", requirement: "required", level: null }],
+  languages: [],
+  benefits: [],
+  isActive: true,
+  publishedAt: null,
+  expiresAt: null,
+  updatedAt: null,
+  scrapedAt: "2026-01-01T00:00:00Z",
+};
+
+const backendOffer: UnifiedOffer = {
+  ...frontendOffer,
+  externalId: "backend-engineer",
+  url: "https://example.com/offers/backend-engineer",
+  title: "Backend Engineer",
+  company: "Northwind Labs",
+};
+
+const frontendAnalysis: OfferAnalysis = {
+  offerKey: "justjoin:frontend-engineer",
+  result: {
+    matchScore: 82,
+    reasoning: "The candidate has relevant React experience.",
+    strengths: ["React"],
+    gaps: [],
+    uncertainties: [],
+  },
+  mode: "demo",
+  modelId: "demo-model",
+  cached: false,
+  analyzedAt: "2026-01-02T00:00:00Z",
+};
+
+function renderTable(overrides: Partial<Props> = {}) {
+  render(
+    <OffersTable
+      offers={[frontendOffer, backendOffer]}
+      analysesByKey={{ [frontendAnalysis.offerKey]: frontendAnalysis }}
+      queuedKeys={new Set()}
+      page={1}
+      pageSize={20}
+      totalCount={2}
+      sortBy="publishedAt"
+      sortDir="desc"
+      onToggleQueue={vi.fn()}
+      onToggleAllVisible={vi.fn()}
+      onSelectOffer={vi.fn()}
+      onPageChange={vi.fn()}
+      onSortChange={vi.fn()}
+      {...overrides}
+    />,
+  );
+}
+
+function desktopTable() {
+  return within(screen.getByRole("table", { name: "Job offers" }));
+}
+
+afterEach(cleanup);
+
+describe("OffersTable", () => {
+  it("renders titles, companies, and match scores in the corresponding rows", () => {
+    renderTable();
+
+    const table = desktopTable();
+    const frontendRow = within(
+      table.getByRole("row", { name: /Frontend Engineer/ }),
+    );
+    const backendRow = within(
+      table.getByRole("row", { name: /Backend Engineer/ }),
+    );
+
+    expect(
+      frontendRow.getByRole("button", {
+        name: /^Frontend Engineer/,
+      }),
+    ).toBeInTheDocument();
+    expect(frontendRow.getByText("Example Studio")).toBeInTheDocument();
+    expect(
+      frontendRow.getByRole("cell", { name: "82 / 100" }),
+    ).toBeInTheDocument();
+    expect(
+      backendRow.getByRole("button", {
+        name: /^Backend Engineer/,
+      }),
+    ).toBeInTheDocument();
+    expect(backendRow.getByText("Northwind Labs")).toBeInTheDocument();
+    expect(
+      backendRow.getByRole("cell", { name: "Not analyzed" }),
+    ).toBeInTheDocument();
+  });
+
+  it("shows loading skeletons while offers load", () => {
+    renderTable({ isLoading: true });
+
+    const status = screen.getByRole("status");
+    expect(status).toHaveTextContent("Loading job offers");
+    expect(status.querySelector('[data-slot="skeleton"]')).toBeInTheDocument();
+    expect(
+      screen.queryByRole("table", { name: "Job offers" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows the empty state and clears filters on request", async () => {
+    const user = userEvent.setup();
+    const onResetFilters = vi.fn();
+    renderTable({ offers: [], totalCount: 0, onResetFilters });
+
+    expect(
+      screen.getByRole("heading", { name: "No job offers" }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Clear filters" }));
+
+    expect(onResetFilters).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the load error and retries on request", async () => {
+    const user = userEvent.setup();
+    const onRetry = vi.fn();
+    renderTable({ error: "The offers service is unavailable.", onRetry });
+
+    const alert = screen.getByRole("alert");
+    expect(
+      within(alert).getByRole("heading", { name: "Could not load offers" }),
+    ).toBeInTheDocument();
+    expect(alert).toHaveTextContent("The offers service is unavailable.");
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it("toggles the queue from a row checkbox without opening the offer", async () => {
+    const user = userEvent.setup();
+    const onToggleQueue = vi.fn();
+    const onSelectOffer = vi.fn();
+    renderTable({ onToggleQueue, onSelectOffer });
+
+    await user.click(
+      desktopTable().getByRole("checkbox", {
+        name: "Queue Frontend Engineer at Example Studio",
+      }),
+    );
+
+    expect(onToggleQueue).toHaveBeenCalledExactlyOnceWith(
+      "justjoin:frontend-engineer",
+    );
+    expect(onSelectOffer).not.toHaveBeenCalled();
+  });
+
+  it("selects the offer and focuses its title button when a desktop row is clicked", async () => {
+    const user = userEvent.setup();
+    const onSelectOffer = vi.fn();
+    renderTable({ onSelectOffer });
+    const row = desktopTable().getByRole("row", { name: /Backend Engineer/ });
+
+    await user.click(row);
+
+    expect(onSelectOffer).toHaveBeenCalledExactlyOnceWith(backendOffer);
+    expect(
+      within(row).getByRole("button", {
+        name: /^Backend Engineer/,
+      }),
+    ).toHaveFocus();
+  });
+});
