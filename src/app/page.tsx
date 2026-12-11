@@ -1,25 +1,53 @@
 "use client";
 
 import { Database } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { AppHeader } from "@/components/layout/app-header";
 import { Separator } from "@/components/ui/separator";
-import type { AiMode } from "@/features/analysis/types";
+import type { AiMode, OfferAnalysis } from "@/features/analysis/types";
 import { AnalyticsSummary } from "@/features/analytics/components/analytics-summary";
 import { OffersFilters } from "@/features/offers/components/offers-filters";
+import { OffersTable } from "@/features/offers/components/offers-table";
 import { OfferFiltersSchema } from "@/features/offers/schemas";
-import type { OfferSortField, SortDirection } from "@/features/offers/types";
+import type {
+  OfferKey,
+  OfferSortField,
+  SortDirection,
+  UnifiedOffer,
+} from "@/features/offers/types";
 import {
   DEMO_ANALYSES,
   INITIAL_DEMO_ANALYZED_KEYS,
 } from "@/mocks/demo-analyses";
 import { MOCK_OFFERS } from "@/mocks/offers";
 
-const initialDemoScores = INITIAL_DEMO_ANALYZED_KEYS.flatMap((key) => {
-  const analysis = DEMO_ANALYSES[key];
-  return analysis ? [analysis.result.matchScore] : [];
-});
+const initialDemoAnalyses = Object.fromEntries<OfferAnalysis>(
+  INITIAL_DEMO_ANALYZED_KEYS.flatMap((key) => {
+    const analysis = DEMO_ANALYSES[key];
+    return analysis ? [[key, analysis]] : [];
+  }),
+);
+const initialDemoScores = Object.values(initialDemoAnalyses).map(
+  ({ result }) => result.matchScore,
+);
+const noAnalyses: Record<string, OfferAnalysis> = {};
+const noOffers: UnifiedOffer[] = [];
+const pageSize = 6;
+
+function demoSortValue(offer: UnifiedOffer, field: OfferSortField) {
+  switch (field) {
+    case "matchScore":
+      return (
+        initialDemoAnalyses[`${offer.source}:${offer.externalId}`]?.result
+          .matchScore ?? null
+      );
+    case "salary":
+      return offer.salaryMonthlyMax ?? offer.salaryMonthlyMin;
+    default:
+      return offer[field];
+  }
+}
 
 const scoreBuckets = [
   { label: "0-24", min: 0, max: 24 },
@@ -40,10 +68,32 @@ const availableSkills = [
 export default function Home() {
   const [mode, setMode] = useState<AiMode>("demo");
   const [filters, setFilters] = useState(() => OfferFiltersSchema.parse({}));
+  const [page, setPage] = useState(1);
+  const [queuedKeys, setQueuedKeys] = useState(() => new Set<OfferKey>());
+  const [selectedOffer, setSelectedOffer] = useState<UnifiedOffer | null>(null);
   const [{ sortBy, sortDir }, setSort] = useState<{
     sortBy: OfferSortField;
     sortDir: SortDirection;
   }>({ sortBy: "publishedAt", sortDir: "desc" });
+
+  const pageOffers = useMemo(() => {
+    if (mode !== "demo") return noOffers;
+
+    const sorted = [...MOCK_OFFERS].sort((first, second) => {
+      const a = demoSortValue(first, sortBy);
+      const b = demoSortValue(second, sortBy);
+      if (a === null) return b === null ? 0 : 1;
+      if (b === null) return -1;
+
+      const comparison =
+        typeof a === "number" && typeof b === "number"
+          ? a - b
+          : String(a).localeCompare(String(b), "en");
+      return sortDir === "asc" ? comparison : -comparison;
+    });
+
+    return sorted.slice((page - 1) * pageSize, page * pageSize);
+  }, [mode, page, sortBy, sortDir]);
   const totalFiltered = mode === "demo" ? MOCK_OFFERS.length : 0;
   const scores = mode === "demo" ? initialDemoScores : [];
   const analyzedCount = scores.length;
@@ -55,11 +105,28 @@ export default function Home() {
     count: scores.filter((score) => score >= min && score <= max).length,
   }));
 
+  function resetFilters() {
+    setFilters(OfferFiltersSchema.parse({}));
+    setPage(1);
+  }
+
+  function changeSort(sortBy: OfferSortField, sortDir: SortDirection) {
+    setSort({ sortBy, sortDir });
+    setPage(1);
+  }
+
   return (
     <div className="flex min-h-dvh flex-col">
       <AppHeader
         mode={mode}
-        onModeChange={setMode}
+        onModeChange={(nextMode) => {
+          setMode(nextMode);
+          setPage(1);
+          if (selectedOffer) {
+            setSelectedOffer(null);
+            toast.dismiss("selected-offer");
+          }
+        }}
         hasApiKey={false}
         onConfigureAi={() =>
           toast.info("AI configuration will be available in a later update.")
@@ -104,15 +171,58 @@ export default function Home() {
               availableLocations={availableLocations}
               availableSkills={availableSkills}
               onFiltersChange={setFilters}
-              onSortChange={(sortBy, sortDir) => setSort({ sortBy, sortDir })}
-              onResetFilters={() => setFilters(OfferFiltersSchema.parse({}))}
+              onSortChange={changeSort}
+              onResetFilters={resetFilters}
               onAddFilteredToQueue={() =>
                 toast.info(
                   "Adding offers to the queue will be available in a later update.",
                 )
               }
             />
-            <div className="min-h-40" />
+            <OffersTable
+              offers={pageOffers}
+              analysesByKey={mode === "demo" ? initialDemoAnalyses : noAnalyses}
+              queuedKeys={queuedKeys}
+              page={page}
+              pageSize={pageSize}
+              totalCount={totalFiltered}
+              sortBy={sortBy}
+              sortDir={sortDir}
+              onToggleQueue={(key) =>
+                setQueuedKeys((previous) => {
+                  const next = new Set(previous);
+                  if (next.has(key)) next.delete(key);
+                  else next.add(key);
+                  return next;
+                })
+              }
+              onToggleAllVisible={(keys, checked) =>
+                setQueuedKeys((previous) => {
+                  const next = new Set(previous);
+                  for (const key of keys) {
+                    if (checked) next.add(key);
+                    else next.delete(key);
+                  }
+                  return next;
+                })
+              }
+              onSelectOffer={(offer) => {
+                setSelectedOffer(offer);
+                toast.info(offer.title, {
+                  id: "selected-offer",
+                  description:
+                    "Offer details will be available in a later update.",
+                });
+              }}
+              onPageChange={setPage}
+              onSortChange={(field) =>
+                changeSort(
+                  field,
+                  field === sortBy && sortDir === "desc" ? "asc" : "desc",
+                )
+              }
+              onResetFilters={mode === "demo" ? resetFilters : undefined}
+            />
           </section>
         </main>
 
