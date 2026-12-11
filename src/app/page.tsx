@@ -1,12 +1,15 @@
 "use client";
 
-import { BriefcaseBusiness, Database } from "lucide-react";
+import { Database } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { AppHeader } from "@/components/layout/app-header";
 import { Separator } from "@/components/ui/separator";
 import type { AiMode } from "@/features/analysis/types";
 import { AnalyticsSummary } from "@/features/analytics/components/analytics-summary";
+import { OffersFilters } from "@/features/offers/components/offers-filters";
+import { OfferFiltersSchema } from "@/features/offers/schemas";
+import type { OfferSortField, SortDirection } from "@/features/offers/types";
 import {
   DEMO_ANALYSES,
   INITIAL_DEMO_ANALYZED_KEYS,
@@ -25,8 +28,23 @@ const scoreBuckets = [
   { label: "75-100", min: 75, max: 100 },
 ];
 
+const availableLocations = [
+  ...new Set(MOCK_OFFERS.flatMap((offer) => offer.locations)),
+].sort((first, second) => first.localeCompare(second, "en"));
+const availableSkills = [
+  ...new Set(
+    MOCK_OFFERS.flatMap((offer) => offer.skills.map((skill) => skill.name)),
+  ),
+].sort((first, second) => first.localeCompare(second, "en"));
+
 export default function Home() {
   const [mode, setMode] = useState<AiMode>("demo");
+  const [filters, setFilters] = useState(() => OfferFiltersSchema.parse({}));
+  const [{ sortBy, sortDir }, setSort] = useState<{
+    sortBy: OfferSortField;
+    sortDir: SortDirection;
+  }>({ sortBy: "publishedAt", sortDir: "desc" });
+  const totalFiltered = mode === "demo" ? MOCK_OFFERS.length : 0;
   const scores = mode === "demo" ? initialDemoScores : [];
   const analyzedCount = scores.length;
   const averageScore = analyzedCount
@@ -67,7 +85,7 @@ export default function Home() {
           </div>
 
           <AnalyticsSummary
-            totalFiltered={mode === "demo" ? MOCK_OFFERS.length : 0}
+            totalFiltered={totalFiltered}
             analyzedCount={analyzedCount}
             averageScore={averageScore}
             strongMatches={scores.filter((score) => score >= 75).length}
@@ -75,19 +93,26 @@ export default function Home() {
           />
 
           <section
-            aria-labelledby="offers-heading"
-            className="min-h-56 rounded-lg border border-dashed bg-card p-5 text-card-foreground"
+            aria-label="Job offers"
+            className="rounded-lg border bg-card text-card-foreground"
           >
-            <h2
-              id="offers-heading"
-              className="flex items-center gap-2 text-lg font-semibold"
-            >
-              <BriefcaseBusiness
-                aria-hidden="true"
-                className="size-5 text-muted-foreground"
-              />
-              Job offers
-            </h2>
+            <OffersFilters
+              filters={filters}
+              sortBy={sortBy}
+              sortDir={sortDir}
+              totalFiltered={totalFiltered}
+              availableLocations={availableLocations}
+              availableSkills={availableSkills}
+              onFiltersChange={setFilters}
+              onSortChange={(sortBy, sortDir) => setSort({ sortBy, sortDir })}
+              onResetFilters={() => setFilters(OfferFiltersSchema.parse({}))}
+              onAddFilteredToQueue={() =>
+                toast.info(
+                  "Adding offers to the queue will be available in a later update.",
+                )
+              }
+            />
+            <div className="min-h-40" />
           </section>
         </main>
 
