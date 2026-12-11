@@ -17,7 +17,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
         <NuqsAdapter>
           <TooltipProvider>
             <ApiKeyProvider>{children}</ApiKeyProvider>
-            <Toaster />
+            <Toaster richColors position="top-right" />
           </TooltipProvider>
         </NuqsAdapter>
       </QueryClientProvider>
