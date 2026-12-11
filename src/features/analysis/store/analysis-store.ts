@@ -76,18 +76,20 @@ export const useAnalysisStore = create<
   runnerStatus: "idle",
 
   setMode: (mode) =>
-    set((state) => ({
-      mode,
-      runnerStatus: "idle",
-      queueItems: Object.fromEntries<AnalysisQueueItem>(
-        Object.entries(state.queueItems).map(([key, item]) => [
-          key,
-          item.status === "error" || item.status === "running"
-            ? { ...item, status: "queued", error: null }
-            : item,
-        ]),
-      ),
-    })),
+    set((state) =>
+      state.mode === mode
+        ? state
+        : {
+            mode,
+            runnerStatus: "idle",
+            queueItems: Object.fromEntries<AnalysisQueueItem>(
+              state.queuedKeys.map((key) => [
+                key,
+                { offerKey: key, status: "queued", error: null },
+              ]),
+            ),
+          },
+    ),
   setModelId: (modelId) => set({ modelId }),
   setUserPrompt: (userPrompt) => set({ userPrompt }),
   resetUserPrompt: () => set({ userPrompt: DEFAULT_USER_PROMPT }),
@@ -103,7 +105,11 @@ export const useAnalysisStore = create<
       }
 
       if (queuedKeys.size === state.queuedKeys.length) return state;
-      return { queuedKeys: [...queuedKeys], queueItems };
+      return {
+        queuedKeys: [...queuedKeys],
+        queueItems,
+        runnerStatus: state.runnerStatus === "running" ? "running" : "idle",
+      };
     }),
   removeFromQueue: (key) =>
     set((state) => {
@@ -111,9 +117,16 @@ export const useAnalysisStore = create<
 
       const queueItems = { ...state.queueItems };
       delete queueItems[key];
+      const queuedKeys = state.queuedKeys.filter(
+        (queuedKey) => queuedKey !== key,
+      );
       return {
-        queuedKeys: state.queuedKeys.filter((queuedKey) => queuedKey !== key),
+        queuedKeys,
         queueItems,
+        ...(queuedKeys.length === 0 && {
+          runnerStatus: "idle",
+          isQueueCollapsed: false,
+        }),
       };
     }),
   toggleQueueKey: (key) => {

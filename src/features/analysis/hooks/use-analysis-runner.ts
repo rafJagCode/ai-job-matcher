@@ -160,6 +160,19 @@ function analysisErrorMessage(error: unknown, mode: AiMode): string {
     : "Could not complete the Live analysis.";
 }
 
+function updateQueueItem(
+  item: AnalysisQueueItem,
+  status: AnalysisQueueItem["status"],
+  error: string | null = null,
+) {
+  const state = useAnalysisStore.getState();
+  if (state.queueItems[item.offerKey] !== item) return;
+
+  const updated = { ...item, status, error };
+  state.setQueueItemState(item.offerKey, updated);
+  return updated;
+}
+
 function isSameCacheInput(first: CacheStatusInput, second: CacheStatusInput) {
   return (
     first.queuedKeys === second.queuedKeys &&
@@ -361,38 +374,25 @@ export function useAnalysisRunner(): UseAnalysisRunnerResult {
     });
     let nextIndex = 0;
 
-    function updateItem(
-      item: AnalysisQueueItem,
-      status: AnalysisQueueItem["status"],
-      error: string | null = null,
-    ) {
-      if (useAnalysisStore.getState().queueItems[item.offerKey] !== item)
-        return;
-
-      const updated = { ...item, status, error };
-      state.setQueueItemState(item.offerKey, updated);
-      return updated;
-    }
-
     async function worker() {
       while (!signal.aborted) {
         const item = items[nextIndex++];
         if (!item) return;
 
-        const runningItem = updateItem(item, "running");
+        const runningItem = updateQueueItem(item, "running");
         if (!runningItem) continue;
 
         try {
           await analyzeOffer(item.offerKey, state, signal);
-          updateItem(runningItem, "success");
+          updateQueueItem(runningItem, "success");
         } catch (error) {
           if (signal.aborted) {
-            updateItem(runningItem, "cancelled");
+            updateQueueItem(runningItem, "cancelled");
             return;
           }
 
           const message = analysisErrorMessage(error, state.mode);
-          updateItem(runningItem, "error", message);
+          updateQueueItem(runningItem, "error", message);
           if (error instanceof AnalysisRequestError && error.stopsBatch) {
             controller.abort();
             toast.error(message);
@@ -411,11 +411,17 @@ export function useAnalysisRunner(): UseAnalysisRunnerResult {
       );
     } finally {
       if (signal.aborted) {
-        for (const item of items) updateItem(item, "cancelled");
+        for (const item of items) updateQueueItem(item, "cancelled");
       }
       abortController.current = null;
-      if (useAnalysisStore.getState().runnerStatus === "running") {
-        state.setRunnerStatus(signal.aborted ? "cancelled" : "completed");
+      const current = useAnalysisStore.getState();
+      if (current.runnerStatus === "running") {
+        const hasPendingItems = current.queuedKeys.some(
+          (key) => current.queueItems[key]?.status === "queued",
+        );
+        current.setRunnerStatus(
+          hasPendingItems ? "idle" : signal.aborted ? "cancelled" : "completed",
+        );
       }
     }
   }
@@ -431,11 +437,17 @@ export function useAnalysisRunner(): UseAnalysisRunnerResult {
 
     const controller = new AbortController();
     abortController.current = controller;
+    const queuedItem = state.queueItems[offerKey];
+    const runningItem = queuedItem && updateQueueItem(queuedItem, "running");
     try {
       await analyzeOffer(offerKey, state, controller.signal);
+      if (runningItem) updateQueueItem(runningItem, "success");
     } catch (error) {
-      if (!controller.signal.aborted)
-        toast.error(analysisErrorMessage(error, state.mode));
+      if (!controller.signal.aborted) {
+        const message = analysisErrorMessage(error, state.mode);
+        if (runningItem) updateQueueItem(runningItem, "error", message);
+        toast.error(message);
+      }
     } finally {
       abortController.current = null;
     }
