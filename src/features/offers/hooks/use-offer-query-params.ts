@@ -1,5 +1,22 @@
 "use client";
 
+import {
+  createParser,
+  parseAsArrayOf,
+  parseAsBoolean,
+  parseAsString,
+  parseAsStringLiteral,
+  useQueryStates,
+} from "nuqs";
+import {
+  EmploymentTypeSchema,
+  ExperienceLevelSchema,
+  JobSourceSchema,
+  OfferQuerySchema,
+  OfferSortFieldSchema,
+  SortDirectionSchema,
+  WorkModeSchema,
+} from "../schemas";
 import type {
   OfferFilters,
   OfferKey,
@@ -24,7 +41,95 @@ export type UseOfferQueryParamsResult = OfferQueryParamsState & {
   resetFilters: () => void;
 };
 
+function parseNumber(isValid: (value: number) => boolean) {
+  return createParser({
+    parse: (value) => {
+      const number = Number(value);
+      return value.trim() && isValid(number) ? number : null;
+    },
+    serialize: String,
+  });
+}
+
+const salaryParser = parseNumber(
+  (value) => OfferQuerySchema.shape.salaryMin.safeParse(value).success,
+);
+const nonEmptyStringParser = createParser({
+  parse: (value) => (value.trim() ? value : null),
+  serialize: String,
+});
+
+const filterParsers = {
+  search: parseAsString.withDefault(""),
+  sources: parseAsArrayOf(
+    parseAsStringLiteral(JobSourceSchema.options),
+  ).withDefault([]),
+  workModes: parseAsArrayOf(
+    parseAsStringLiteral(WorkModeSchema.options),
+  ).withDefault([]),
+  experienceLevels: parseAsArrayOf(
+    parseAsStringLiteral(ExperienceLevelSchema.options),
+  ).withDefault([]),
+  employmentTypes: parseAsArrayOf(
+    parseAsStringLiteral(EmploymentTypeSchema.options),
+  ).withDefault([]),
+  skills: parseAsArrayOf(nonEmptyStringParser).withDefault([]),
+  locations: parseAsArrayOf(nonEmptyStringParser).withDefault([]),
+  salaryMin: salaryParser,
+  salaryMax: salaryParser,
+  onlyWithSalary: parseAsBoolean.withDefault(false),
+  onlyAnalyzed: parseAsBoolean.withDefault(false),
+  onlyInQueue: parseAsBoolean.withDefault(false),
+};
+
+const queryParsers = {
+  ...filterParsers,
+  sortBy: parseAsStringLiteral(OfferSortFieldSchema.options).withDefault(
+    "publishedAt",
+  ),
+  sortDir: parseAsStringLiteral(SortDirectionSchema.options).withDefault(
+    "desc",
+  ),
+  page: parseNumber(
+    (value) => OfferQuerySchema.shape.page.safeParse(value).success,
+  ).withDefault(1),
+  pageSize: parseNumber(
+    (value) => OfferQuerySchema.shape.pageSize.safeParse(value).success,
+  ).withDefault(6),
+  offer: createParser<OfferKey>({
+    parse: (value) => {
+      const separator = value.indexOf(":");
+      if (separator < 0 || separator === value.length - 1) return null;
+
+      const source = JobSourceSchema.safeParse(value.slice(0, separator));
+      return source.success
+        ? `${source.data}:${value.slice(separator + 1)}`
+        : null;
+    },
+    serialize: String,
+  }),
+};
+
+const clearedFilters = Object.fromEntries(
+  Object.keys(filterParsers).map((key) => [key, null]),
+);
+
 /** Uses nuqs to read and update offer state in the URL, including drawer selection. */
 export function useOfferQueryParams(): UseOfferQueryParamsResult {
-  throw new Error("Not implemented");
+  const [{ sortBy, sortDir, page, pageSize, offer, ...filters }, setQuery] =
+    useQueryStates(queryParsers, { shallow: true });
+
+  return {
+    filters,
+    sortBy,
+    sortDir,
+    page,
+    pageSize,
+    selectedOfferKey: offer,
+    setFilters: (next) => void setQuery({ ...next, page: 1 }),
+    setSort: (sortBy, sortDir) => void setQuery({ sortBy, sortDir, page: 1 }),
+    setPage: (page) => void setQuery({ page }),
+    setSelectedOfferKey: (offer) => void setQuery({ offer }),
+    resetFilters: () => void setQuery({ ...clearedFilters, page: 1 }),
+  };
 }
