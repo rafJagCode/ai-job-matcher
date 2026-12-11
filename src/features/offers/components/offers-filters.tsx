@@ -472,7 +472,10 @@ export function OffersFilters({
           count={salaryCount}
         >
           <div className="space-y-1.5">
-            <label htmlFor={salaryId} className="text-xs text-muted-foreground">
+            <label
+              htmlFor={salaryId}
+              className="cursor-pointer text-xs text-muted-foreground"
+            >
               Min. monthly salary (PLN, approx.)
             </label>
             <Input
