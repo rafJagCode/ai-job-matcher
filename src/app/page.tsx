@@ -2,11 +2,22 @@
 
 import { Database } from "lucide-react";
 import { useQueryState } from "nuqs";
-import { type ComponentProps, Suspense, useMemo, useState } from "react";
+import {
+  type ComponentProps,
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { toast } from "sonner";
 import { AppHeader } from "@/components/layout/app-header";
 import { OffersTableSkeleton } from "@/components/shared/loading-skeleton";
 import { Separator } from "@/components/ui/separator";
+import {
+  AnalysisQueuePanel,
+  type AnalysisQueuePanelProps,
+} from "@/features/analysis/components/analysis-queue-panel";
 import { ByokKeyDialog } from "@/features/analysis/components/byok-key-dialog";
 import {
   DEFAULT_OPENROUTER_MODEL_ID,
@@ -129,10 +140,26 @@ export default function Home() {
   const [filters, setFilters] = useState(() => OfferFiltersSchema.parse({}));
   const [page, setPage] = useState(1);
   const [queuedKeys, setQueuedKeys] = useState(() => new Set<OfferKey>());
+  const [concurrency, setConcurrency] = useState(2);
+  const [isCollapsed, setIsCollapsed] = useState(false);
+  const [queueStatus, setQueueStatus] =
+    useState<AnalysisQueuePanelProps["status"]>("idle");
+  const [completedCount, setCompletedCount] = useState(0);
+  const [failedCount, setFailedCount] = useState(0);
+  const queueTimer = useRef<number | null>(null);
   const [{ sortBy, sortDir }, setSort] = useState<{
     sortBy: OfferSortField;
     sortDir: SortDirection;
   }>({ sortBy: "publishedAt", sortDir: "desc" });
+
+  useEffect(() => {
+    return () => {
+      if (queueTimer.current !== null) {
+        window.clearInterval(queueTimer.current);
+        queueTimer.current = null;
+      }
+    };
+  }, []);
 
   const filteredOffers = mode === "demo" ? MOCK_OFFERS : noOffers;
   const pageOffers = useMemo(() => {
@@ -152,6 +179,11 @@ export default function Home() {
     return sorted.slice((page - 1) * pageSize, page * pageSize);
   }, [filteredOffers, page, sortBy, sortDir]);
   const totalFiltered = filteredOffers.length;
+  const cachedCount =
+    mode === "demo"
+      ? [...queuedKeys].filter((key) => key in initialDemoAnalyses).length
+      : 0;
+  const toAnalyzeCount = queuedKeys.size - cachedCount;
   const scores = mode === "demo" ? initialDemoScores : [];
   const analyzedCount = scores.length;
   const averageScore = analyzedCount
@@ -172,11 +204,72 @@ export default function Home() {
     setPage(1);
   }
 
+  function stopQueuePreview() {
+    if (queueTimer.current !== null) {
+      window.clearInterval(queueTimer.current);
+      queueTimer.current = null;
+    }
+  }
+
+  function resetQueuePreview() {
+    stopQueuePreview();
+    setQueueStatus("idle");
+    setCompletedCount(0);
+    setFailedCount(0);
+  }
+
+  function setOffersQueued(keys: OfferKey[], checked: boolean) {
+    const next = new Set(queuedKeys);
+    for (const key of keys) {
+      if (checked) next.add(key);
+      else next.delete(key);
+    }
+    if (next.size === queuedKeys.size) return;
+
+    resetQueuePreview();
+    if (queuedKeys.size === 0) setIsCollapsed(false);
+    setQueuedKeys(next);
+  }
+
+  function runQueuePreview(retryFailed = false) {
+    if (queueTimer.current !== null || queuedKeys.size === 0) return;
+    if (mode === "live" && !apiKey && toAnalyzeCount > 0) {
+      setConfigurationOpen(true);
+      return;
+    }
+
+    const startingCount = retryFailed
+      ? completedCount - failedCount
+      : cachedCount;
+    const batchSize = retryFailed ? failedCount : toAnalyzeCount;
+    setCompletedCount(startingCount);
+    setFailedCount(0);
+
+    if (batchSize === 0) {
+      setQueueStatus("completed");
+      return;
+    }
+
+    setQueueStatus("running");
+    let processed = 0;
+    queueTimer.current = window.setInterval(() => {
+      processed = Math.min(processed + concurrency, batchSize);
+      setCompletedCount(startingCount + processed);
+      if (processed < batchSize) return;
+
+      stopQueuePreview();
+      // Simulate one failure in larger batches so Retry failed can be previewed.
+      setFailedCount(!retryFailed && batchSize >= 5 ? 1 : 0);
+      setQueueStatus("completed");
+    }, 850);
+  }
+
   return (
     <div className="flex min-h-dvh flex-col">
       <AppHeader
         mode={mode}
         onModeChange={(nextMode) => {
+          resetQueuePreview();
           setMode(nextMode);
           setPage(1);
         }}
@@ -243,10 +336,7 @@ export default function Home() {
               onSortChange={changeSort}
               onResetFilters={resetFilters}
               onAddFilteredToQueue={() =>
-                setQueuedKeys(
-                  (previous) =>
-                    new Set([...previous, ...filteredOffers.map(getOfferKey)]),
-                )
+                setOffersQueued(filteredOffers.map(getOfferKey), true)
               }
             />
             <Suspense
@@ -269,23 +359,9 @@ export default function Home() {
                 sortBy={sortBy}
                 sortDir={sortDir}
                 onToggleQueue={(key) =>
-                  setQueuedKeys((previous) => {
-                    const next = new Set(previous);
-                    if (next.has(key)) next.delete(key);
-                    else next.add(key);
-                    return next;
-                  })
+                  setOffersQueued([key], !queuedKeys.has(key))
                 }
-                onToggleAllVisible={(keys, checked) =>
-                  setQueuedKeys((previous) => {
-                    const next = new Set(previous);
-                    for (const key of keys) {
-                      if (checked) next.add(key);
-                      else next.delete(key);
-                    }
-                    return next;
-                  })
-                }
+                onToggleAllVisible={setOffersQueued}
                 onPageChange={setPage}
                 onSortChange={(field) =>
                   changeSort(
@@ -299,7 +375,7 @@ export default function Home() {
           </section>
         </main>
 
-        <footer className="pb-5">
+        <footer className={queuedKeys.size > 0 ? "pb-44 sm:pb-36" : "pb-5"}>
           <Separator />
           <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs text-muted-foreground">
             <span className="inline-flex items-center gap-2">
@@ -316,6 +392,31 @@ export default function Home() {
           </div>
         </footer>
       </div>
+      <AnalysisQueuePanel
+        mode={mode}
+        hasApiKey={Boolean(apiKey)}
+        totalCount={queuedKeys.size}
+        cachedCount={cachedCount}
+        toAnalyzeCount={toAnalyzeCount}
+        completedCount={completedCount}
+        failedCount={failedCount}
+        status={queueStatus}
+        concurrency={concurrency}
+        isCollapsed={isCollapsed}
+        onCollapsedChange={setIsCollapsed}
+        onConcurrencyChange={setConcurrency}
+        onRun={() => runQueuePreview()}
+        onCancel={() => {
+          stopQueuePreview();
+          setQueueStatus("cancelled");
+        }}
+        onRetryFailed={() => runQueuePreview(true)}
+        onClear={() => {
+          resetQueuePreview();
+          setQueuedKeys(new Set());
+        }}
+        onOpenConfig={() => setConfigurationOpen(true)}
+      />
     </div>
   );
 }
