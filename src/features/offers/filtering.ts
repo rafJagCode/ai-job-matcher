@@ -1,4 +1,5 @@
 import type { OfferAnalysis } from "@/features/analysis/types";
+import { getOfferMonthlyPlnRange } from "./salary";
 import type {
   OfferFilters,
   OfferKey,
@@ -18,12 +19,14 @@ export type AvailableFilterOptions = {
   skills: string[];
 };
 
+const collator = new Intl.Collator("en");
+
 /** Returns the composite key in `source:externalId` form. */
-export function getOfferKey(
-  offer: Pick<UnifiedOffer, "source" | "externalId">,
-): OfferKey {
-  void offer;
-  throw new Error("Not implemented");
+export function getOfferKey({
+  source,
+  externalId,
+}: Pick<UnifiedOffer, "source" | "externalId">): OfferKey {
+  return `${source}:${externalId}`;
 }
 
 /**
@@ -34,8 +37,43 @@ export function getOfferKey(
 export function extractFilterOptions(
   offers: UnifiedOffer[],
 ): AvailableFilterOptions {
-  void offers;
-  throw new Error("Not implemented");
+  const locations = new Set(offers.flatMap((offer) => offer.locations));
+  const skills = new Set(
+    offers.flatMap((offer) => offer.skills.map((skill) => skill.name)),
+  );
+
+  return {
+    locations: [...locations].sort(collator.compare),
+    skills: [...skills].sort(collator.compare),
+  };
+}
+
+function matchesSelection<T>(values: T[], selected: T[]): boolean {
+  return (
+    selected.length === 0 ||
+    values.length === 0 ||
+    values.some((value) => selected.includes(value))
+  );
+}
+
+function matchesSalary(offer: UnifiedOffer, filters: OfferFilters): boolean {
+  const { salaryMin, salaryMax, onlyWithSalary } = filters;
+  if (salaryMin === null && salaryMax === null) {
+    return (
+      !onlyWithSalary ||
+      offer.salaryMonthlyMin !== null ||
+      offer.salaryMonthlyMax !== null ||
+      offer.salaries.some(({ min, max }) => min !== null || max !== null)
+    );
+  }
+
+  const range = getOfferMonthlyPlnRange(offer);
+  if (range === null) return !onlyWithSalary;
+
+  return (
+    (salaryMin === null || range.max === null || range.max >= salaryMin) &&
+    (salaryMax === null || range.min === null || range.min <= salaryMax)
+  );
 }
 
 /**
@@ -46,20 +84,70 @@ export function extractFilterOptions(
  * Salary limits are inclusive and exclude a range only when a known normalized
  * bound proves it falls outside the requested interval.
  *
- * Missing or unknown values alone do not exclude an offer. Explicitly enabling
- * onlyWithSalary requires a stated salary bound. Enabling onlyAnalyzed or
- * onlyInQueue requires the composite key in the corresponding context lookup.
- * A missing lookup is treated as empty.
+ * Missing or unknown values alone do not exclude an offer. Enabling
+ * onlyWithSalary requires a stated bound, and an active salary limit additionally
+ * requires that the pay can be normalized. Enabling onlyAnalyzed or onlyInQueue
+ * requires the composite key in the corresponding context lookup.
  */
 export function filterOffers(
   offers: UnifiedOffer[],
   filters: OfferFilters,
   context?: OfferFilterContext,
 ): UnifiedOffer[] {
-  void offers;
-  void filters;
-  void context;
-  throw new Error("Not implemented");
+  const search = filters.search.trim().toLowerCase();
+
+  return offers.filter((offer) => {
+    const skills = offer.skills.map((skill) => skill.name);
+    if (
+      search &&
+      ![offer.title, offer.company, ...skills].some((value) =>
+        value.toLowerCase().includes(search),
+      )
+    ) {
+      return false;
+    }
+
+    const workModes = offer.workMode === "unknown" ? [] : [offer.workMode];
+    if (
+      !matchesSelection([offer.source], filters.sources) ||
+      !matchesSelection(workModes, filters.workModes) ||
+      !matchesSelection(offer.experienceLevels, filters.experienceLevels) ||
+      !matchesSelection(offer.employmentTypes, filters.employmentTypes) ||
+      !matchesSelection(offer.locations, filters.locations) ||
+      !matchesSelection(skills, filters.skills) ||
+      !matchesSalary(offer, filters)
+    ) {
+      return false;
+    }
+
+    const key = getOfferKey(offer);
+    return (
+      (!filters.onlyAnalyzed || context?.analysesByKey?.[key] != null) &&
+      (!filters.onlyInQueue || context?.queuedKeys?.has(key) === true)
+    );
+  });
+}
+
+function getSortValue(
+  offer: UnifiedOffer,
+  sortBy: OfferSortField,
+  analysesByKey?: Record<string, OfferAnalysis>,
+): string | number | null {
+  switch (sortBy) {
+    case "salary": {
+      const range = getOfferMonthlyPlnRange(offer);
+      return range?.max ?? range?.min ?? null;
+    }
+    case "matchScore":
+      return analysesByKey?.[getOfferKey(offer)]?.result.matchScore ?? null;
+    case "publishedAt": {
+      const timestamp = Date.parse(offer.publishedAt ?? "");
+      return Number.isNaN(timestamp) ? null : timestamp;
+    }
+    case "title":
+    case "company":
+      return offer[sortBy]?.trim() || null;
+  }
 }
 
 /**
@@ -75,11 +163,23 @@ export function sortOffers(
   sortDir: SortDirection,
   analysesByKey?: Record<string, OfferAnalysis>,
 ): UnifiedOffer[] {
-  void offers;
-  void sortBy;
-  void sortDir;
-  void analysesByKey;
-  throw new Error("Not implemented");
+  return offers
+    .map((offer) => ({
+      offer,
+      value: getSortValue(offer, sortBy, analysesByKey),
+    }))
+    .sort(({ value: left }, { value: right }) => {
+      if (left === null) return right === null ? 0 : 1;
+      if (right === null) return -1;
+
+      const comparison =
+        typeof left === "number" && typeof right === "number"
+          ? left - right
+          : collator.compare(String(left), String(right));
+
+      return sortDir === "asc" ? comparison : -comparison;
+    })
+    .map(({ offer }) => offer);
 }
 
 /**
@@ -93,8 +193,21 @@ export function paginateOffers(
   page: number,
   pageSize: number,
 ): PaginatedOffersResponse {
-  void offers;
-  void page;
-  void pageSize;
-  throw new Error("Not implemented");
+  const totalCount = offers.length;
+  if (
+    !Number.isSafeInteger(page) ||
+    page < 1 ||
+    !Number.isSafeInteger(pageSize) ||
+    pageSize < 1
+  ) {
+    return { items: [], totalCount, page, pageSize };
+  }
+
+  const start = (page - 1) * pageSize;
+  return {
+    items: offers.slice(start, start + pageSize),
+    totalCount,
+    page,
+    pageSize,
+  };
 }
