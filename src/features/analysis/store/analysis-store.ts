@@ -38,6 +38,8 @@ export type AnalysisStoreState = {
   concurrency: number;
   isQueueCollapsed: boolean;
   runnerStatus: AnalysisRunnerStatus;
+  batchTotal: number;
+  batchSucceeded: number;
   lastError: string | null;
 };
 
@@ -52,12 +54,18 @@ export type AnalysisStoreActions = {
   clearQueue: () => void;
   setConcurrency: (concurrency: number) => void;
   setQueueCollapsed: (collapsed: boolean) => void;
+  startBatch: (keys: OfferKey[], succeeded: number) => AnalysisQueueItem[];
   setRunnerStatus: (status: AnalysisRunnerStatus) => void;
   setLastError: (message: string | null) => void;
   setQueueItemState: (key: OfferKey, item: AnalysisQueueItem) => void;
   setDemoAnalysis: (key: OfferKey, analysis: OfferAnalysis) => void;
   setLiveAnalysis: (key: OfferKey, analysis: OfferAnalysis) => void;
   setManyLiveAnalyses: (analyses: Record<string, OfferAnalysis>) => void;
+  completeAnalysis: (
+    analysis: OfferAnalysis,
+    item: AnalysisQueueItem | undefined,
+    fromBatch: boolean,
+  ) => void;
 };
 
 type AnalysisStore = AnalysisStoreState & AnalysisStoreActions;
@@ -78,6 +86,15 @@ function createQueueItems(queuedKeys: OfferKey[]) {
   );
 }
 
+function withoutQueueItem(state: AnalysisStoreState, key: OfferKey) {
+  const queueItems = { ...state.queueItems };
+  delete queueItems[key];
+  return {
+    queueItems,
+    queuedKeys: state.queuedKeys.filter((queuedKey) => queuedKey !== key),
+  };
+}
+
 const createAnalysisState: StateCreator<AnalysisStore> = (set, get) => ({
   mode: "demo",
   modelId: DEFAULT_OPENROUTER_MODEL_ID,
@@ -94,6 +111,8 @@ const createAnalysisState: StateCreator<AnalysisStore> = (set, get) => ({
   concurrency: DEFAULT_ANALYSIS_CONCURRENCY,
   isQueueCollapsed: false,
   runnerStatus: "idle",
+  batchTotal: 0,
+  batchSucceeded: 0,
   lastError: null,
 
   setMode: (mode) =>
@@ -103,6 +122,8 @@ const createAnalysisState: StateCreator<AnalysisStore> = (set, get) => ({
         : {
             mode,
             runnerStatus: "idle",
+            batchTotal: 0,
+            batchSucceeded: 0,
             lastError: null,
             queueItems: createQueueItems(state.queuedKeys),
           },
@@ -133,19 +154,17 @@ const createAnalysisState: StateCreator<AnalysisStore> = (set, get) => ({
     set((state) => {
       if (!state.queuedKeys.includes(key)) return state;
 
-      const queueItems = { ...state.queueItems };
-      delete queueItems[key];
-      const queuedKeys = state.queuedKeys.filter(
-        (queuedKey) => queuedKey !== key,
-      );
+      const queue = withoutQueueItem(state, key);
       return {
-        queuedKeys,
-        queueItems,
-        ...(queuedKeys.length === 0 && {
-          runnerStatus: "idle",
-          lastError: null,
-          isQueueCollapsed: false,
-        }),
+        ...queue,
+        ...(queue.queuedKeys.length === 0 &&
+          state.runnerStatus !== "running" && {
+            runnerStatus: "idle",
+            batchTotal: 0,
+            batchSucceeded: 0,
+            lastError: null,
+            isQueueCollapsed: false,
+          }),
       };
     }),
   toggleQueueKey: (key) => {
@@ -158,6 +177,8 @@ const createAnalysisState: StateCreator<AnalysisStore> = (set, get) => ({
       queuedKeys: [],
       queueItems: {},
       runnerStatus: "idle",
+      batchTotal: 0,
+      batchSucceeded: 0,
       lastError: null,
       isQueueCollapsed: false,
     }),
@@ -171,6 +192,17 @@ const createAnalysisState: StateCreator<AnalysisStore> = (set, get) => ({
           ),
     }),
   setQueueCollapsed: (isQueueCollapsed) => set({ isQueueCollapsed }),
+  startBatch: (keys, batchSucceeded) => {
+    const items = createQueueItems(keys);
+    set((state) => ({
+      queueItems: { ...state.queueItems, ...items },
+      batchTotal: batchSucceeded + keys.length,
+      batchSucceeded,
+      runnerStatus: "running",
+      lastError: null,
+    }));
+    return Object.values(items);
+  },
   setRunnerStatus: (runnerStatus) => set({ runnerStatus }),
   setLastError: (lastError) => set({ lastError }),
   setQueueItemState: (key, item) =>
@@ -199,6 +231,28 @@ const createAnalysisState: StateCreator<AnalysisStore> = (set, get) => ({
       },
     }));
   },
+  completeAnalysis: (analysis, item, fromBatch) =>
+    set((state) => {
+      if (state.mode !== analysis.mode) return state;
+
+      const key = analysis.offerKey;
+      const results =
+        analysis.mode === "demo" ? "demoAnalysesByKey" : "liveAnalysesByKey";
+      const queue =
+        item && state.queueItems[key] === item
+          ? withoutQueueItem(state, item.offerKey)
+          : null;
+      return {
+        [results]: { ...state[results], [key]: analysis },
+        ...queue,
+        ...(fromBatch && { batchSucceeded: state.batchSucceeded + 1 }),
+        ...(!fromBatch &&
+          queue?.queuedKeys.length === 0 && {
+            runnerStatus: "completed",
+            lastError: null,
+          }),
+      };
+    }),
 });
 
 /** Exposes the client-side Zustand state and analysis queue actions. */

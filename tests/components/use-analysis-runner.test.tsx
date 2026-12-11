@@ -1,10 +1,14 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
+import { toast } from "sonner";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_OPENROUTER_MODEL_ID } from "@/features/analysis/constants";
 import { ApiKeyProvider } from "@/features/analysis/context/api-key-context";
 import { useAnalysisRunner } from "@/features/analysis/hooks/use-analysis-runner";
 import { useAnalysisStore } from "@/features/analysis/store/analysis-store";
 import type { OfferKey } from "@/features/offers/types";
+import { getOfferKey } from "@/features/offers/filtering";
+import { INITIAL_DEMO_ANALYZED_KEYS } from "@/mocks/demo-analyses";
+import { MOCK_OFFERS } from "@/mocks/offers";
 
 const firstKey = "justjoin:first";
 const secondKey = "justjoin:second";
@@ -53,7 +57,7 @@ function waitForAbort(signal: AbortSignal) {
   });
 }
 
-function successfulAnalysis(offerKey: OfferKey) {
+function successfulAnalysis(offerKey: OfferKey, cached = false) {
   return Response.json({
     offerKey,
     result: {
@@ -65,7 +69,7 @@ function successfulAnalysis(offerKey: OfferKey) {
     },
     mode: "live",
     modelId: DEFAULT_OPENROUTER_MODEL_ID,
-    cached: false,
+    cached,
     analyzedAt: "2026-01-01T12:00:00Z",
   });
 }
@@ -78,6 +82,86 @@ afterEach(() => {
 });
 
 describe("useAnalysisRunner", () => {
+  it("removes existing and newly simulated Demo results without making Live requests", async () => {
+    const fetch = vi.spyOn(globalThis, "fetch");
+    const [cachedKey] = INITIAL_DEMO_ANALYZED_KEYS;
+    const newOffer = MOCK_OFFERS.find(
+      (offer) => !INITIAL_DEMO_ANALYZED_KEYS.includes(getOfferKey(offer)),
+    );
+    if (!cachedKey || !newOffer) throw new Error("Expected two Demo fixtures.");
+    const newKey = getOfferKey(newOffer);
+    useAnalysisStore.getState().addToQueue([cachedKey, newKey]);
+    const { result } = renderHook(useAnalysisRunner, {
+      wrapper: ApiKeyProvider,
+    });
+
+    await act(() => result.current.run());
+
+    expect(useAnalysisStore.getState()).toMatchObject({
+      queuedKeys: [],
+      runnerStatus: "completed",
+      batchSucceeded: 2,
+      batchTotal: 2,
+      demoAnalysesByKey: {
+        [cachedKey]: { mode: "demo" },
+        [newKey]: { mode: "demo" },
+      },
+      liveAnalysesByKey: {},
+    });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("removes fresh and cached successes while retaining a failed offer for retry", async () => {
+    const successToast = vi.spyOn(toast, "success");
+    const analyze = vi.fn((offerKey: OfferKey) => {
+      if (offerKey === secondKey) return new Response(null, { status: 404 });
+      return successfulAnalysis(offerKey, offerKey === firstKey);
+    });
+    mockLiveRequests(analyze);
+    const { result } = renderLiveRunner(2);
+
+    await act(() => result.current.run());
+
+    expect(result.current).toMatchObject({
+      status: "completed",
+      batchSucceeded: 2,
+      batchTotal: 3,
+      failedCount: 1,
+    });
+    expect(useAnalysisStore.getState()).toMatchObject({
+      queuedKeys: [secondKey],
+      liveAnalysesByKey: {
+        [firstKey]: { cached: true },
+        [thirdKey]: { cached: false },
+      },
+    });
+    expect(useAnalysisStore.getState().queueItems).toEqual({
+      [secondKey]: {
+        offerKey: secondKey,
+        status: "error",
+        error: "The requested offer was not found.",
+      },
+    });
+    expect(window.localStorage.getItem("ai-job-matcher-queue")).toBe(
+      JSON.stringify({ state: { queuedKeys: [secondKey] }, version: 0 }),
+    );
+    expect(successToast).not.toHaveBeenCalled();
+
+    analyze.mockImplementation((key) => successfulAnalysis(key));
+    await act(() => result.current.retryFailed());
+
+    expect(useAnalysisStore.getState()).toMatchObject({
+      queuedKeys: [],
+      queueItems: {},
+      runnerStatus: "completed",
+      batchSucceeded: 1,
+      batchTotal: 1,
+    });
+    expect(successToast).toHaveBeenCalledExactlyOnceWith(
+      "Analyzed 1 offer. Queue complete!",
+    );
+  });
+
   it.each([
     [401, "INVALID_API_KEY", "OpenRouter rejected the API key."],
     [
@@ -100,7 +184,7 @@ describe("useAnalysisRunner", () => {
 
       expect(result.current).toMatchObject({
         failedCount: 1,
-        completedCount: 0,
+        batchSucceeded: 0,
         status: "completed",
         lastError: error,
       });
@@ -114,12 +198,14 @@ describe("useAnalysisRunner", () => {
         [thirdKey]: { status: "idle", error: null },
       });
 
-      analyze.mockImplementation(successfulAnalysis);
+      expect(useAnalysisStore.getState().queuedKeys).toEqual(offerKeys);
+
+      analyze.mockImplementation((key) => successfulAnalysis(key));
       await act(() => result.current.retryFailed());
 
       expect(result.current).toMatchObject({
         failedCount: 0,
-        completedCount: 1,
+        batchSucceeded: 1,
         lastError: null,
       });
       expect(analyze.mock.calls.map(([key]) => key)).toEqual([
@@ -127,10 +213,14 @@ describe("useAnalysisRunner", () => {
         secondKey,
         firstKey,
       ]);
+      expect(useAnalysisStore.getState().queuedKeys).toEqual([
+        secondKey,
+        thirdKey,
+      ]);
     },
   );
 
-  it("keeps successful offers and resumes the in-flight and unstarted offers after cancellation", async () => {
+  it("keeps successful results and resumes the in-flight and unstarted offers after cancellation", async () => {
     const secondRequestStarted = Promise.withResolvers<void>();
     const analyze = vi.fn((offerKey: OfferKey, signal: AbortSignal) => {
       if (offerKey !== secondKey) return successfulAnalysis(offerKey);
@@ -143,28 +233,34 @@ describe("useAnalysisRunner", () => {
     await act(async () => {
       const batch = result.current.run();
       await secondRequestStarted.promise;
+      expect(useAnalysisStore.getState()).toMatchObject({
+        queuedKeys: [secondKey, thirdKey],
+        batchSucceeded: 1,
+        batchTotal: 3,
+      });
       result.current.cancel();
       await batch;
     });
 
     expect(result.current).toMatchObject({
       status: "cancelled",
-      completedCount: 1,
+      batchSucceeded: 1,
+      batchTotal: 3,
       failedCount: 0,
       lastError: null,
     });
-    expect(useAnalysisStore.getState().queueItems).toMatchObject({
-      [firstKey]: { status: "success" },
-      [secondKey]: { status: "cancelled" },
-      [thirdKey]: { status: "cancelled" },
+    expect(useAnalysisStore.getState().queueItems).toEqual({
+      [secondKey]: { offerKey: secondKey, status: "cancelled", error: null },
+      [thirdKey]: { offerKey: thirdKey, status: "cancelled", error: null },
     });
 
-    analyze.mockImplementation(successfulAnalysis);
+    analyze.mockImplementation((key) => successfulAnalysis(key));
     await act(() => result.current.run());
 
     expect(result.current).toMatchObject({
       status: "completed",
-      completedCount: 3,
+      batchSucceeded: 3,
+      batchTotal: 3,
       failedCount: 0,
       lastError: null,
     });

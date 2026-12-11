@@ -31,6 +31,7 @@ export type AnalysisQueuePanelProps = {
   toAnalyzeCount: number;
   /** Number of successful analyses. */
   completedCount: number;
+  batchTotal?: number;
   failedCount: number;
   errorMessage?: string | null;
   status: "idle" | "running" | "completed" | "cancelled";
@@ -54,6 +55,7 @@ export function AnalysisQueuePanel({
   cachedCount,
   toAnalyzeCount,
   completedCount,
+  batchTotal = totalCount,
   failedCount,
   errorMessage,
   status,
@@ -77,8 +79,8 @@ export function AnalysisQueuePanel({
   if (totalCount === 0 && isIdle) return null;
 
   const needsApiKey = mode === "live" && !hasApiKey && toAnalyzeCount > 0;
-  const progress = totalCount > 0 ? (completedCount / totalCount) * 100 : 0;
-  const progressCount = `${completedCount} / ${totalCount}`;
+  const progress = batchTotal > 0 ? (completedCount / batchTotal) * 100 : 0;
+  const progressCount = `${completedCount} / ${batchTotal}`;
   const progressBar = (
     <Progress
       aria-label="Analysis queue progress"

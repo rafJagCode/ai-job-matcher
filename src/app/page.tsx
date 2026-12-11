@@ -85,7 +85,8 @@ function Workspace() {
     analyzeSingle,
     cachedCount,
     toAnalyzeCount,
-    completedCount,
+    batchSucceeded,
+    batchTotal,
     failedCount,
     lastError,
     totalCount,
@@ -259,7 +260,8 @@ function Workspace() {
         totalCount={totalCount}
         cachedCount={cachedCount}
         toAnalyzeCount={toAnalyzeCount}
-        completedCount={completedCount}
+        completedCount={batchSucceeded}
+        batchTotal={batchTotal}
         failedCount={failedCount}
         errorMessage={lastError}
         status={status}

@@ -27,9 +27,11 @@ export type UseAnalysisRunnerResult = {
   refreshCacheStatus: () => Promise<void>;
   analyzeSingle: (offerKey: OfferKey) => Promise<void>;
   isCheckingCache: boolean;
+  cachedKeys: ReadonlySet<string>;
   cachedCount: number;
   toAnalyzeCount: number;
-  completedCount: number;
+  batchSucceeded: number;
+  batchTotal: number;
   failedCount: number;
   totalCount: number;
   status: AnalysisRunnerStatus;
@@ -45,8 +47,7 @@ type CacheStatusInput = Pick<
   "queuedKeys" | "modelId" | "userPrompt"
 >;
 type CachePreview = CacheStatusInput & {
-  cachedCount: number;
-  toAnalyzeCount: number;
+  cachedKeys: string[];
   isCheckingCache: boolean;
 };
 
@@ -184,17 +185,24 @@ function updateQueueItem(
 function isSameCacheInput(first: CacheStatusInput, second: CacheStatusInput) {
   return (
     first.queuedKeys === second.queuedKeys &&
-    first.modelId === second.modelId &&
-    first.userPrompt === second.userPrompt
+    isSameCacheConfiguration(first, second)
+  );
+}
+
+function isSameCacheConfiguration(
+  first: CacheStatusInput,
+  second: CacheStatusInput,
+) {
+  return (
+    first.modelId === second.modelId && first.userPrompt === second.userPrompt
   );
 }
 
 async function requestCacheStatus(
   { queuedKeys, modelId, userPrompt }: CacheStatusInput,
   signal: AbortSignal,
-): Promise<AnalyzeStatusResponse> {
+): Promise<AnalyzeStatusResponse["cached"]> {
   const cached: AnalyzeStatusResponse["cached"] = {};
-  const uncachedKeys: string[] = [];
 
   for (
     let start = 0;
@@ -214,10 +222,9 @@ async function requestCacheStatus(
 
     const result: AnalyzeStatusResponse = await response.json();
     Object.assign(cached, result.cached);
-    uncachedKeys.push(...result.uncachedKeys);
   }
 
-  return { cached, uncachedKeys };
+  return cached;
 }
 
 /**
@@ -236,6 +243,8 @@ export function useAnalysisRunner(): UseAnalysisRunnerResult {
     demoAnalysesByKey,
     status,
     lastError,
+    batchTotal,
+    batchSucceeded,
   } = useAnalysisStore(
     useShallow((state) => ({
       mode: state.mode,
@@ -246,6 +255,8 @@ export function useAnalysisRunner(): UseAnalysisRunnerResult {
       demoAnalysesByKey: state.demoAnalysesByKey,
       status: state.runnerStatus,
       lastError: state.lastError,
+      batchTotal: state.batchTotal,
+      batchSucceeded: state.batchSucceeded,
     })),
   );
   const abortController = useRef<AbortController | null>(null);
@@ -266,11 +277,6 @@ export function useAnalysisRunner(): UseAnalysisRunnerResult {
     const controller = new AbortController();
     cacheController.current = controller;
     const input = { queuedKeys, modelId, userPrompt };
-    const fallback = {
-      ...input,
-      cachedCount: 0,
-      toAnalyzeCount: queuedKeys.length,
-    };
     const isCurrent = () => {
       const state = useAnalysisStore.getState();
       return (
@@ -280,24 +286,27 @@ export function useAnalysisRunner(): UseAnalysisRunnerResult {
       );
     };
 
-    setCachePreview({ ...fallback, isCheckingCache: true });
+    setCachePreview((preview) => ({
+      ...input,
+      cachedKeys:
+        preview && isSameCacheConfiguration(preview, input)
+          ? preview.cachedKeys
+          : [],
+      isCheckingCache: true,
+    }));
     try {
-      const { cached, uncachedKeys } = await requestCacheStatus(
-        input,
-        controller.signal,
-      );
+      const cached = await requestCacheStatus(input, controller.signal);
       if (!isCurrent()) return;
 
       setManyLiveAnalyses(cached);
       setCachePreview({
         ...input,
-        cachedCount: Object.keys(cached).length,
-        toAnalyzeCount: uncachedKeys.length,
+        cachedKeys: Object.keys(cached),
         isCheckingCache: false,
       });
     } catch {
       if (!isCurrent()) return;
-      setCachePreview({ ...fallback, isCheckingCache: false });
+      setCachePreview({ ...input, cachedKeys: [], isCheckingCache: false });
       toast.error("Could not check the Live analysis cache.");
     } finally {
       if (cacheController.current === controller)
@@ -306,7 +315,7 @@ export function useAnalysisRunner(): UseAnalysisRunnerResult {
   }, []);
 
   useEffect(() => {
-    if (mode === "live" && queuedKeys.length > 0) {
+    if (mode === "live" && queuedKeys.length > 0 && status !== "running") {
       cacheTimer.current = setTimeout(
         () => void refreshCacheStatus(),
         CACHE_CHECK_DELAY_MS,
@@ -318,7 +327,7 @@ export function useAnalysisRunner(): UseAnalysisRunnerResult {
       cacheTimer.current = null;
       cacheController.current?.abort();
     };
-  }, [mode, queuedKeys, modelId, userPrompt, refreshCacheStatus]);
+  }, [mode, queuedKeys, modelId, userPrompt, status, refreshCacheStatus]);
 
   const cancel = useCallback(() => {
     const controller = abortController.current;
@@ -350,53 +359,36 @@ export function useAnalysisRunner(): UseAnalysisRunnerResult {
   ) {
     signal.throwIfAborted();
     if (state.mode === "demo") {
-      if (state.demoAnalysesByKey[offerKey]) return;
-      const analysis = await runDemoOfferSimulation(offerKey, { signal });
-      signal.throwIfAborted();
-      state.setDemoAnalysis(offerKey, analysis);
-    } else {
-      const { modelId, userPrompt } = state;
-      const analysis = await requestLiveAnalysis(
-        { offerKey, modelId, userPrompt },
-        hasApiKey ? apiKey : undefined,
-        signal,
+      return (
+        state.demoAnalysesByKey[offerKey] ??
+        runDemoOfferSimulation(offerKey, { signal })
       );
-      signal.throwIfAborted();
-      state.setLiveAnalysis(offerKey, analysis);
     }
+
+    const { modelId, userPrompt } = state;
+    return requestLiveAnalysis(
+      { offerKey, modelId, userPrompt },
+      hasApiKey ? apiKey : undefined,
+      signal,
+    );
   }
 
   async function runBatch(onlyFailed: boolean) {
     const state = useAnalysisStore.getState();
     if (abortController.current || state.runnerStatus === "running") return;
 
-    state.setLastError(null);
     const wasCancelled = state.runnerStatus === "cancelled";
-    const keys = state.queuedKeys.filter((key) => {
-      const itemStatus = state.queueItems[key]?.status;
-      if (onlyFailed) return itemStatus === "error";
-      return (
-        !wasCancelled || (itemStatus !== "success" && itemStatus !== "error")
-      );
-    });
+    const keys = state.queuedKeys.filter(
+      (key) => (state.queueItems[key]?.status === "error") === onlyFailed,
+    );
     if (keys.length === 0) return;
 
     const controller = new AbortController();
     const { signal } = controller;
     abortController.current = controller;
     userCancelledRef.current = false;
-    state.setRunnerStatus("running");
-    const items = keys.flatMap((offerKey) => {
-      const alreadyAnalyzed =
-        state.mode === "demo" && state.demoAnalysesByKey[offerKey];
-      const item: AnalysisQueueItem = {
-        offerKey,
-        status: alreadyAnalyzed ? "success" : "queued",
-        error: null,
-      };
-      state.setQueueItemState(offerKey, item);
-      return alreadyAnalyzed ? [] : [item];
-    });
+    const succeeded = wasCancelled && !onlyFailed ? state.batchSucceeded : 0;
+    const items = state.startBatch(keys, succeeded);
     let nextIndex = 0;
 
     async function worker() {
@@ -408,8 +400,9 @@ export function useAnalysisRunner(): UseAnalysisRunnerResult {
         if (!runningItem) continue;
 
         try {
-          await analyzeOffer(item.offerKey, state, signal);
-          updateQueueItem(runningItem, "success");
+          const analysis = await analyzeOffer(item.offerKey, state, signal);
+          signal.throwIfAborted();
+          state.completeAnalysis(analysis, runningItem, true);
         } catch (error) {
           if (signal.aborted) return;
 
@@ -454,6 +447,15 @@ export function useAnalysisRunner(): UseAnalysisRunnerResult {
                 ? "completed"
                 : "idle",
           });
+        } else if (current.queuedKeys.length === 0) {
+          const allSucceeded = current.batchSucceeded === current.batchTotal;
+          current.setRunnerStatus(allSucceeded ? "completed" : "idle");
+          if (allSucceeded) {
+            const count = current.batchSucceeded;
+            toast.success(
+              `Analyzed ${count} ${count === 1 ? "offer" : "offers"}. Queue complete!`,
+            );
+          }
         } else {
           const hasPendingItems = current.queuedKeys.some((key) => {
             const status = current.queueItems[key]?.status;
@@ -487,8 +489,15 @@ export function useAnalysisRunner(): UseAnalysisRunnerResult {
     const queuedItem = state.queueItems[offerKey];
     const runningItem = queuedItem && updateQueueItem(queuedItem, "running");
     try {
-      await analyzeOffer(offerKey, state, controller.signal);
-      if (runningItem) updateQueueItem(runningItem, "success");
+      const analysis = await analyzeOffer(offerKey, state, controller.signal);
+      controller.signal.throwIfAborted();
+      const current = useAnalysisStore.getState();
+      const finishesQueue =
+        runningItem &&
+        current.queueItems[offerKey] === runningItem &&
+        current.queuedKeys.length === 1;
+      state.completeAnalysis(analysis, runningItem, false);
+      if (finishesQueue) toast.success("Analyzed 1 offer. Queue complete!");
     } catch (error) {
       if (!controller.signal.aborted) {
         const message = analysisErrorMessage(error, state.mode);
@@ -500,27 +509,22 @@ export function useAnalysisRunner(): UseAnalysisRunnerResult {
     }
   }
 
-  const totalCount = queuedKeys.length;
+  const cacheInput = { queuedKeys, modelId, userPrompt };
   const livePreview =
-    cachePreview &&
-    isSameCacheInput(cachePreview, { queuedKeys, modelId, userPrompt })
+    cachePreview && isSameCacheConfiguration(cachePreview, cacheInput)
       ? cachePreview
       : null;
-  const cachedCount =
-    mode === "demo"
-      ? queuedKeys.filter((key) => demoAnalysesByKey[key]).length
-      : (livePreview?.cachedCount ?? 0);
-  const toAnalyzeCount =
-    mode === "live" && livePreview
-      ? livePreview.toAnalyzeCount
-      : totalCount - cachedCount;
+  const liveCachedKeys = new Set(livePreview?.cachedKeys);
+  const cachedKeys = new Set(
+    queuedKeys.filter((key) =>
+      mode === "demo"
+        ? Boolean(demoAnalysesByKey[key])
+        : liveCachedKeys.has(key),
+    ),
+  );
   const failedCount = queuedKeys.filter(
     (key) => queueItems[key]?.status === "error",
   ).length;
-  const completedCount = queuedKeys.filter(
-    (key) => queueItems[key]?.status === "success",
-  ).length;
-
   return {
     run: () => runBatch(false),
     cancel,
@@ -529,13 +533,18 @@ export function useAnalysisRunner(): UseAnalysisRunnerResult {
     analyzeSingle,
     isCheckingCache:
       mode === "live" &&
-      totalCount > 0 &&
-      (livePreview?.isCheckingCache ?? true),
-    cachedCount,
-    toAnalyzeCount,
-    completedCount,
+      queuedKeys.length > 0 &&
+      status !== "running" &&
+      (!livePreview ||
+        !isSameCacheInput(livePreview, cacheInput) ||
+        livePreview.isCheckingCache),
+    cachedKeys,
+    cachedCount: cachedKeys.size,
+    toAnalyzeCount: queuedKeys.length - cachedKeys.size,
+    batchSucceeded,
+    batchTotal,
     failedCount,
-    totalCount,
+    totalCount: queuedKeys.length,
     status,
     lastError,
   };
