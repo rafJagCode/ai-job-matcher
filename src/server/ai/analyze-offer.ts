@@ -1,13 +1,26 @@
+import {
+  ANALYSIS_SCHEMA_VERSION,
+  FIXED_SYSTEM_PROMPT,
+} from "@/features/analysis/constants";
+import { AnalysisOutputSchema } from "@/features/analysis/schemas";
 import type {
   AnalyzeStatusRequest,
   AnalyzeStatusResponse,
   OfferAnalysis,
   OpenRouterModelId,
 } from "@/features/analysis/types";
-import type { OfferKey } from "@/features/offers/types";
-import type { AnalysisCacheRepository } from "../repositories/analysis-cache-repository";
-import type { OfferRepository } from "../repositories/offer-repository";
-import type { callOpenRouterAnalysis } from "./openrouter";
+import type { OfferKey, UnifiedOffer } from "@/features/offers/types";
+import {
+  getAnalysisCacheRepository,
+  type AnalysisCacheEntry,
+  type AnalysisCacheRepository,
+} from "../repositories/analysis-cache-repository";
+import {
+  getOfferRepository,
+  type OfferRepository,
+} from "../repositories/offer-repository";
+import { buildCanonicalOfferPayload, computeAnalysisCacheKey } from "./hash";
+import { callOpenRouterAnalysis } from "./openrouter";
 
 /** Optional overrides for the configured repositories and model caller. */
 export type AnalyzeOfferDeps = {
@@ -37,6 +50,37 @@ export class AnalyzeOfferDomainError extends Error {
   }
 }
 
+function getCacheKey(
+  offer: UnifiedOffer,
+  {
+    userPrompt,
+    modelId,
+  }: Pick<AnalyzeSingleOfferInput, "userPrompt" | "modelId">,
+): string {
+  return computeAnalysisCacheKey({
+    offer,
+    systemPrompt: FIXED_SYSTEM_PROMPT,
+    userPrompt,
+    modelId,
+    schemaVersion: ANALYSIS_SCHEMA_VERSION,
+  });
+}
+
+function toOfferAnalysis(
+  offerKey: string,
+  entry: AnalysisCacheEntry,
+  cached: boolean,
+): OfferAnalysis {
+  return {
+    offerKey,
+    result: entry.result,
+    mode: "live",
+    modelId: entry.modelId,
+    cached,
+    analyzedAt: entry.createdAt,
+  };
+}
+
 /**
  * Loads the offer and derives its Live cache key using the fixed system prompt,
  * user prompt, model ID, and current schema version. Rejects with OFFER_NOT_FOUND
@@ -51,11 +95,56 @@ export class AnalyzeOfferDomainError extends Error {
  */
 export async function analyzeSingleOffer(
   input: AnalyzeSingleOfferInput,
-  deps?: AnalyzeOfferDeps,
+  deps: AnalyzeOfferDeps = {},
 ): Promise<OfferAnalysis> {
-  void input;
-  void deps;
-  throw new Error("Not implemented");
+  const { offerKey, userPrompt, modelId, signal } = input;
+  const offerRepository = deps.offerRepository ?? getOfferRepository();
+  const offer = await offerRepository.getOfferByKey(offerKey);
+
+  if (!offer) {
+    throw new AnalyzeOfferDomainError(
+      "OFFER_NOT_FOUND",
+      "The requested offer was not found.",
+    );
+  }
+
+  const cacheRepository = deps.cacheRepository ?? getAnalysisCacheRepository();
+  const cacheKey = getCacheKey(offer, input);
+  const cachedEntry = await cacheRepository.get(cacheKey);
+  if (cachedEntry) {
+    return toOfferAnalysis(offerKey, cachedEntry, true);
+  }
+
+  const apiKey = input.apiKey?.trim();
+  if (!apiKey) {
+    throw new AnalyzeOfferDomainError(
+      "MISSING_API_KEY",
+      "An OpenRouter API key is required for analysis.",
+    );
+  }
+
+  const callModel = deps.callModel ?? callOpenRouterAnalysis;
+  const result = AnalysisOutputSchema.parse(
+    await callModel({
+      apiKey,
+      modelId,
+      systemPrompt: FIXED_SYSTEM_PROMPT,
+      userPrompt,
+      offerPayload: buildCanonicalOfferPayload(offer),
+      signal,
+    }),
+  );
+  const entry: AnalysisCacheEntry = {
+    cacheKey,
+    offerKey,
+    modelId,
+    schemaVersion: ANALYSIS_SCHEMA_VERSION,
+    result,
+    createdAt: new Date().toISOString(),
+  };
+
+  await cacheRepository.set(entry);
+  return toOfferAnalysis(offerKey, entry, false);
 }
 
 /**
@@ -67,9 +156,33 @@ export async function analyzeSingleOffer(
  */
 export async function getAnalysisCacheStatus(
   input: AnalyzeStatusRequest,
-  deps?: Pick<AnalyzeOfferDeps, "offerRepository" | "cacheRepository">,
+  deps: Pick<AnalyzeOfferDeps, "offerRepository" | "cacheRepository"> = {},
 ): Promise<AnalyzeStatusResponse> {
-  void input;
-  void deps;
-  throw new Error("Not implemented");
+  const offerRepository = deps.offerRepository ?? getOfferRepository();
+  const cacheRepository = deps.cacheRepository ?? getAnalysisCacheRepository();
+  const offerKeys = [...new Set(input.offerKeys)];
+  const offers = await Promise.all(
+    offerKeys.map(async (offerKey) => ({
+      offerKey,
+      offer: await offerRepository.getOfferByKey(offerKey as OfferKey),
+    })),
+  );
+  const lookups = offers.flatMap(({ offerKey, offer }) =>
+    offer ? [{ offerKey, cacheKey: getCacheKey(offer, input) }] : [],
+  );
+  const cacheKeys = [...new Set(lookups.map(({ cacheKey }) => cacheKey))];
+  const entries = await cacheRepository.getMany(cacheKeys);
+  const cached: AnalyzeStatusResponse["cached"] = {};
+  const uncachedKeys: AnalyzeStatusResponse["uncachedKeys"] = [];
+
+  for (const { offerKey, cacheKey } of lookups) {
+    const entry = entries[cacheKey];
+    if (entry) {
+      cached[offerKey] = toOfferAnalysis(offerKey, entry, true);
+    } else {
+      uncachedKeys.push(offerKey);
+    }
+  }
+
+  return { cached, uncachedKeys };
 }
