@@ -1,6 +1,9 @@
 "use client";
 
-import { create } from "zustand";
+import { z } from "zod";
+import { create, type StateCreator } from "zustand";
+import { persist } from "zustand/middleware";
+import { JobSourceSchema } from "@/features/offers/schemas";
 import type { OfferKey } from "@/features/offers/types";
 import {
   DEMO_ANALYSES,
@@ -55,10 +58,25 @@ export type AnalysisStoreActions = {
   setManyLiveAnalyses: (analyses: Record<string, OfferAnalysis>) => void;
 };
 
-/** Exposes the client-side Zustand state and analysis queue actions. */
-export const useAnalysisStore = create<
-  AnalysisStoreState & AnalysisStoreActions
->((set, get) => ({
+type AnalysisStore = AnalysisStoreState & AnalysisStoreActions;
+
+const persistedQueueSchema = z.object({
+  queuedKeys: z.array(
+    z.templateLiteral([JobSourceSchema, ":", z.string().min(1)]),
+  ),
+});
+
+function createQueuedItem(offerKey: OfferKey): AnalysisQueueItem {
+  return { offerKey, status: "queued", error: null };
+}
+
+function createQueueItems(queuedKeys: OfferKey[]) {
+  return Object.fromEntries(
+    queuedKeys.map((key) => [key, createQueuedItem(key)]),
+  );
+}
+
+const createAnalysisState: StateCreator<AnalysisStore> = (set, get) => ({
   mode: "demo",
   modelId: DEFAULT_OPENROUTER_MODEL_ID,
   userPrompt: DEFAULT_USER_PROMPT,
@@ -82,12 +100,7 @@ export const useAnalysisStore = create<
         : {
             mode,
             runnerStatus: "idle",
-            queueItems: Object.fromEntries<AnalysisQueueItem>(
-              state.queuedKeys.map((key) => [
-                key,
-                { offerKey: key, status: "queued", error: null },
-              ]),
-            ),
+            queueItems: createQueueItems(state.queuedKeys),
           },
     ),
   setModelId: (modelId) => set({ modelId }),
@@ -101,7 +114,7 @@ export const useAnalysisStore = create<
       for (const key of keys) {
         if (queuedKeys.has(key)) continue;
         queuedKeys.add(key);
-        queueItems[key] = { offerKey: key, status: "queued", error: null };
+        queueItems[key] = createQueuedItem(key);
       }
 
       if (queuedKeys.size === state.queuedKeys.length) return state;
@@ -178,4 +191,23 @@ export const useAnalysisStore = create<
       },
     }));
   },
-}));
+});
+
+/** Exposes the client-side Zustand state and analysis queue actions. */
+export const useAnalysisStore = create<AnalysisStore>()(
+  persist(createAnalysisState, {
+    name: "ai-job-matcher-queue",
+    partialize: ({ queuedKeys }) => ({ queuedKeys }),
+    merge: (persistedState, currentState) => {
+      const parsed = persistedQueueSchema.safeParse(persistedState);
+      if (!parsed.success) return currentState;
+
+      const queuedKeys = [...new Set(parsed.data.queuedKeys)];
+      return {
+        ...currentState,
+        queuedKeys,
+        queueItems: createQueueItems(queuedKeys),
+      };
+    },
+  }),
+);

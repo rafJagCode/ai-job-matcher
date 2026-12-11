@@ -115,6 +115,8 @@ test("opens an offer from a paginated row and restores the drawer from its URL",
   await drawer
     .getByRole("button", { name: "Add to queue", exact: true })
     .click();
+  await page.reload();
+  await expect(drawer.getByRole("button", { name: "In queue" })).toBeVisible();
   await drawer.getByRole("button", { name: "Analyze offer" }).first().click();
   await expect(drawer.getByText("17 / 100", { exact: true })).toBeVisible();
   await drawer.getByRole("button", { name: "Close", exact: true }).click();
@@ -228,10 +230,15 @@ test("isolates Demo scores from Live mode and keeps the BYOK key in memory", asy
   ).toBeVisible();
   expect(
     await page.evaluate(() => ({
-      localStorage: localStorage.length,
+      queue: JSON.parse(localStorage.getItem("ai-job-matcher-queue") ?? "null"),
+      storageKeys: Object.keys(localStorage),
       sessionStorage: sessionStorage.length,
     })),
-  ).toEqual({ localStorage: 0, sessionStorage: 0 });
+  ).toEqual({
+    queue: { state: { queuedKeys: [] }, version: 0 },
+    storageKeys: ["ai-job-matcher-queue"],
+    sessionStorage: 0,
+  });
 
   await page.getByText("Demo Mode", { exact: true }).click();
   await expect(netguru.getByRole("cell", { name: "58 / 100" })).toBeVisible();
