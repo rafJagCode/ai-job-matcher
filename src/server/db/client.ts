@@ -1,18 +1,41 @@
+import { randomUUID } from "node:crypto";
+import * as fs from "node:fs/promises";
+import path from "node:path";
 import type { AnalysisCacheEntry } from "../repositories/analysis-cache-repository";
 
 /** The development cache file stores Live results indexed by cache key. */
 export type LocalAnalysisCacheFile = Record<string, AnalysisCacheEntry>;
 
+function getDefaultCachePath(): string {
+  return path.join(process.cwd(), ".cache", "analysis-cache.json");
+}
+
 /**
  * Reads the JSON record from filePath, defaulting to .cache/analysis-cache.json.
- * Treats a missing file as an empty cache and propagates invalid JSON and other
+ * Treats a missing or malformed file as an empty cache and propagates other
  * read failures.
  */
 export async function readLocalAnalysisCache(
-  filePath?: string,
+  filePath = getDefaultCachePath(),
 ): Promise<LocalAnalysisCacheFile> {
-  void filePath;
-  throw new Error("Not implemented");
+  try {
+    const data: unknown = JSON.parse(await fs.readFile(filePath, "utf8"));
+
+    if (typeof data !== "object" || data === null || Array.isArray(data)) {
+      return {};
+    }
+
+    return data as LocalAnalysisCacheFile;
+  } catch (error) {
+    if (
+      error instanceof SyntaxError ||
+      (error instanceof Error && "code" in error && error.code === "ENOENT")
+    ) {
+      return {};
+    }
+
+    throw error;
+  }
 }
 
 /**
@@ -23,9 +46,16 @@ export async function readLocalAnalysisCache(
  */
 export async function writeLocalAnalysisCache(
   data: LocalAnalysisCacheFile,
-  filePath?: string,
+  filePath = getDefaultCachePath(),
 ): Promise<void> {
-  void data;
-  void filePath;
-  throw new Error("Not implemented");
+  await fs.mkdir(path.dirname(filePath), { recursive: true });
+  const tempPath = `${filePath}.${randomUUID()}.tmp`;
+
+  try {
+    await fs.writeFile(tempPath, JSON.stringify(data), "utf8");
+    await fs.rename(tempPath, filePath);
+  } catch (error) {
+    await fs.unlink(tempPath).catch(() => undefined);
+    throw error;
+  }
 }
