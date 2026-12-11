@@ -93,15 +93,21 @@ function Workspace() {
   } = useAnalysisRunner();
 
   function queueFilteredOffers() {
-    const addedCount = allFilteredKeys.filter(
-      (key) => !queuedKeySet.has(key),
-    ).length;
-    addToQueue(allFilteredKeys);
-    if (addedCount === 0) {
-      toast.info("All filtered offers are already queued. Added 0 offers.");
+    const unanalyzedKeys = allFilteredKeys.filter(
+      (key) => !activeAnalysesByKey[key],
+    );
+    const analyzedCount = allFilteredKeys.length - unanalyzedKeys.length;
+    const newKeys = unanalyzedKeys.filter((key) => !queuedKeySet.has(key));
+    if (allFilteredKeys.length === 0) {
+      toast.info("No filtered offers to add.");
+    } else if (unanalyzedKeys.length === 0) {
+      toast.info("All filtered offers are already analyzed");
+    } else if (newKeys.length === 0) {
+      toast.info("All unanalyzed filtered offers are already queued.");
     } else {
+      addToQueue(newKeys);
       toast.success(
-        `Added ${addedCount} ${addedCount === 1 ? "offer" : "offers"} to the queue.`,
+        `Added ${newKeys.length} unanalyzed ${newKeys.length === 1 ? "offer" : "offers"} to queue${analyzedCount > 0 ? ` (${analyzedCount} already analyzed)` : ""}`,
       );
     }
   }
