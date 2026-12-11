@@ -36,6 +36,7 @@ export type UseOffersParams = {
 
 export type UseOffersResult = {
   items: UnifiedOffer[];
+  offersByKey: Record<string, UnifiedOffer>;
   /** Keys from all filtered pages, for adding the entire result to the queue. */
   allFilteredKeys: OfferKey[];
   totalCount: number;
@@ -104,16 +105,18 @@ export function useOffers(params: UseOffersParams): UseOffersResult {
   });
 
   const offers = query.data?.items ?? emptyOffers;
-  const selectedOffer = selectedOfferKey
-    ? offers.find((offer) => getOfferKey(offer) === selectedOfferKey)
-    : undefined;
   const allOffersQuery = useQuery({
     queryKey: ["offers", defaultServerFilters] as const,
     queryFn: ({ queryKey: [, filters], signal }) =>
       fetchOffers(filters, signal),
-    enabled: selectedOfferKey !== null && !selectedOffer && !query.isFetching,
     staleTime: 30_000,
   });
+  const allOffers = allOffersQuery.data?.items ?? emptyOffers;
+  const offersByKey = useMemo(
+    () =>
+      Object.fromEntries(allOffers.map((offer) => [getOfferKey(offer), offer])),
+    [allOffers],
+  );
   const { sorted, stats, allFilteredKeys } = useMemo(() => {
     const filtered = filterOffers(
       offers,
@@ -143,15 +146,15 @@ export function useOffers(params: UseOffersParams): UseOffersResult {
 
   return {
     ...paginated,
+    offersByKey,
     allFilteredKeys,
     availableOptions: query.data?.availableOptions ?? emptyOptions,
     stats,
-    selectedOffer:
-      selectedOffer ??
-      allOffersQuery.data?.items.find(
-        (offer) => getOfferKey(offer) === selectedOfferKey,
-      ) ??
-      null,
+    selectedOffer: selectedOfferKey
+      ? (offersByKey[selectedOfferKey] ??
+        offers.find((offer) => getOfferKey(offer) === selectedOfferKey) ??
+        null)
+      : null,
     isLoading: query.isLoading,
     isFetching: query.isFetching,
     error: query.error?.message ?? null,

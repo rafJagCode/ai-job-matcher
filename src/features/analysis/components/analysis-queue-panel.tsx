@@ -2,9 +2,9 @@
 
 import {
   AlertCircle,
-  ChevronDown,
-  ChevronUp,
-  Layers,
+  CheckCircle2,
+  ListTodo,
+  LoaderCircle,
   Play,
   TriangleAlert,
   X,
@@ -14,318 +14,412 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import type { AiMode } from "@/features/analysis/types";
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
+import { CompanyAvatar } from "@/features/offers/components/company-avatar";
+import { sourceNames } from "@/features/offers/components/offer-display";
+import type { OfferKey, UnifiedOffer } from "@/features/offers/types";
 import { cn } from "@/lib/utils";
+import { MAX_ANALYSIS_CONCURRENCY } from "../constants";
+import type { AnalysisRunnerStatus } from "../store/analysis-store";
+import type { AiMode, AnalysisQueueItem } from "../types";
 
 export type AnalysisQueuePanelProps = {
   mode: AiMode;
   hasApiKey: boolean;
-  totalCount: number;
+  queuedKeys: OfferKey[];
+  queueItems: Record<string, AnalysisQueueItem>;
+  offersByKey: Record<string, UnifiedOffer>;
+  cachedKeys: ReadonlySet<string>;
   cachedCount: number;
   toAnalyzeCount: number;
-  /** Number of successful analyses. */
-  completedCount: number;
-  batchTotal?: number;
+  batchTotal: number;
+  batchSucceeded: number;
   failedCount: number;
   errorMessage?: string | null;
-  status: "idle" | "running" | "completed" | "cancelled";
+  status: AnalysisRunnerStatus;
   concurrency: number;
-  isCollapsed: boolean;
-  onCollapsedChange: (collapsed: boolean) => void;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
   onConcurrencyChange: (concurrency: number) => void;
   onRun: () => void;
   onCancel: () => void;
   onRetryFailed: () => void;
   onClear: () => void;
+  onInspectOffer: (offerKey: OfferKey) => void;
+  onRemoveItem: (offerKey: OfferKey) => void;
   onOpenConfig?: () => void;
 };
 
-const concurrencyOptions = [1, 2, 3, 4, 5];
+const concurrencyOptions = Array.from(
+  { length: MAX_ANALYSIS_CONCURRENCY },
+  (_, index) => index + 1,
+);
+
+function QueueItemStatus({
+  item,
+  cached,
+}: {
+  item: AnalysisQueueItem | undefined;
+  cached: boolean;
+}) {
+  if (item?.status === "error") {
+    return (
+      <div className="space-y-1">
+        <Badge variant="destructive">Failed</Badge>
+        {item.error && (
+          <p className="text-xs wrap-anywhere text-destructive">{item.error}</p>
+        )}
+      </div>
+    );
+  }
+  if (item?.status === "running") {
+    return (
+      <Badge variant="outline">
+        <LoaderCircle aria-hidden="true" className="motion-safe:animate-spin" />
+        Analyzing...
+      </Badge>
+    );
+  }
+  if (item?.status === "cancelled") {
+    return <Badge variant="outline">Cancelled</Badge>;
+  }
+  return <Badge variant="secondary">{cached ? "Cached" : "Queued"}</Badge>;
+}
 
 export function AnalysisQueuePanel({
   mode,
   hasApiKey,
-  totalCount,
+  queuedKeys,
+  queueItems,
+  offersByKey,
+  cachedKeys,
   cachedCount,
   toAnalyzeCount,
-  completedCount,
-  batchTotal = totalCount,
+  batchTotal,
+  batchSucceeded,
   failedCount,
   errorMessage,
   status,
   concurrency,
-  isCollapsed,
-  onCollapsedChange,
+  open,
+  onOpenChange,
   onConcurrencyChange,
   onRun,
   onCancel,
   onRetryFailed,
   onClear,
+  onInspectOffer,
+  onRemoveItem,
   onOpenConfig,
 }: AnalysisQueuePanelProps) {
   const concurrencyId = useId();
-  const isIdle = status === "idle";
+  const triggerStatusId = useId();
+  const totalCount = queuedKeys.length;
   const isRunning = status === "running";
   const isCancelled = status === "cancelled";
   const hasError = failedCount > 0 || Boolean(errorMessage);
-  const showIdleControls = isIdle && !hasError;
-
-  if (totalCount === 0 && isIdle) return null;
-
-  const needsApiKey = mode === "live" && !hasApiKey && toAnalyzeCount > 0;
-  const progress = batchTotal > 0 ? (completedCount / batchTotal) * 100 : 0;
-  const progressCount = `${completedCount} / ${batchTotal}`;
-  const progressBar = (
-    <Progress
-      aria-label="Analysis queue progress"
-      value={progress}
-      className={cn(
-        "motion-reduce:[&_[data-slot=progress-indicator]]:transition-none",
-        isCollapsed && "min-w-8 flex-1 sm:w-16 sm:flex-none",
-        isRunning &&
-          "motion-safe:[&_[data-slot=progress-indicator]]:duration-300 motion-safe:[&_[data-slot=progress-track]]:animate-pulse",
-      )}
-    />
+  const showTrigger = totalCount > 0 || isRunning || failedCount > 0;
+  const missingKey = mode === "live" && !hasApiKey;
+  const needsApiKey = missingKey && toAnalyzeCount > 0;
+  const pendingKeys = queuedKeys.filter(
+    (key) => queueItems[key]?.status !== "error",
   );
+  const progress = batchTotal > 0 ? (batchSucceeded / batchTotal) * 100 : 0;
+  const progressCount = `${batchSucceeded} / ${batchTotal}`;
+  const warningClass =
+    "flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-900 dark:text-amber-200";
 
   return (
-    <section
-      aria-label="Analysis queue"
-      className={cn(
-        "fixed bottom-4 left-1/2 z-40 w-max max-w-[calc(100%-2rem)] -translate-x-1/2 border bg-card/95 text-card-foreground shadow-lg backdrop-blur-md",
-        isCollapsed ? "rounded-full py-1.5 pr-2 pl-3.5" : "rounded-xl p-3",
-        hasError && "border-destructive/60",
-      )}
-    >
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <div className="flex items-center gap-1.5">
-          {isCollapsed && hasError ? (
-            <AlertCircle
-              aria-hidden="true"
-              className="size-4 shrink-0 text-destructive"
-            />
-          ) : (
-            <Layers
-              aria-hidden="true"
-              className="size-4 shrink-0 text-amber-700 dark:text-primary"
-            />
-          )}
-          <h2 className="text-sm font-semibold">
-            {isRunning && !isCollapsed
-              ? "Analyzing offers..."
-              : "Analysis queue"}
-          </h2>
-          {isCollapsed && hasError ? (
-            <Badge variant="destructive" className="tabular-nums">
-              {failedCount > 0 ? `${failedCount} failed` : "Error"}
-            </Badge>
-          ) : (
-            (isIdle || isRunning || isCollapsed) && (
-              <Badge
-                variant="secondary"
-                className="rounded-sm border-border px-1.5 font-mono text-[0.6875rem] tabular-nums"
-              >
-                {isIdle ? totalCount : progressCount}
-              </Badge>
-            )
-          )}
-        </div>
-
-        {isCollapsed && progressBar}
-        {!isCollapsed && isIdle && (
-          <p className="text-xs text-muted-foreground tabular-nums">
-            {cachedCount} cached · {toAnalyzeCount} to analyze
-          </p>
-        )}
-        {!isCollapsed &&
-          (isCancelled || (status === "completed" && !hasError)) && (
-            <p
-              className="text-xs text-muted-foreground tabular-nums"
-              role="status"
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      {showTrigger && (
+        <>
+          <SheetTrigger asChild>
+            <Button
+              type="button"
+              size="lg"
+              className="fixed right-4 bottom-4 z-40 gap-2 rounded-full border border-primary-foreground/10 px-4 shadow-lg"
+              aria-describedby={
+                isRunning || failedCount > 0 ? triggerStatusId : undefined
+              }
             >
-              {isCancelled
-                ? `Cancelled (${progressCount} completed)`
-                : `${completedCount} succeeded · ${failedCount} failed`}
-            </p>
-          )}
-
-        <div
-          className={cn(
-            "ml-auto flex flex-wrap items-center gap-1",
-            !isCollapsed && "max-sm:w-full max-sm:gap-0.5",
-          )}
-        >
-          {!isCollapsed && showIdleControls && (
-            <>
-              <div className="mr-1 flex items-center gap-1.5 text-xs font-medium max-sm:mr-0 max-sm:gap-1">
-                <label htmlFor={concurrencyId} className="cursor-pointer">
-                  Concurrency
-                </label>
-                <Select<number>
-                  value={concurrency}
-                  onValueChange={(value) => {
-                    if (value !== null) onConcurrencyChange(value);
-                  }}
+              <ListTodo aria-hidden="true" />
+              <span className="tabular-nums">Queue ({totalCount})</span>
+              {isRunning && (
+                <progress
+                  aria-hidden="true"
+                  value={progress}
+                  max={100}
+                  className="h-1 w-12 appearance-none overflow-hidden rounded-full bg-primary-foreground/25 [&::-moz-progress-bar]:bg-primary-foreground [&::-webkit-progress-bar]:bg-transparent [&::-webkit-progress-value]:bg-primary-foreground"
+                />
+              )}
+              {failedCount > 0 && (
+                <Badge
+                  aria-hidden="true"
+                  variant="destructive"
+                  className="bg-destructive text-white tabular-nums"
                 >
-                  <SelectTrigger
-                    id={concurrencyId}
+                  {failedCount} failed
+                </Badge>
+              )}
+            </Button>
+          </SheetTrigger>
+          <span id={triggerStatusId} className="sr-only">
+            {isRunning && `${progressCount} analyzed. `}
+            {failedCount > 0 && `${failedCount} failed.`}
+          </span>
+        </>
+      )}
+
+      <SheetContent
+        side="bottom"
+        className="max-h-[65vh] gap-0 rounded-t-xl motion-reduce:animate-none data-closed:animate-none"
+      >
+        <SheetHeader className="mx-auto w-full max-w-5xl shrink-0 px-4 pt-4 pr-16 pb-3 text-left sm:px-6 sm:pr-16">
+          <SheetTitle className="text-lg font-semibold">
+            Analysis queue
+          </SheetTitle>
+          <SheetDescription className="tabular-nums">
+            {totalCount} queued · {cachedCount} cached · {toAnalyzeCount} to
+            analyze
+          </SheetDescription>
+        </SheetHeader>
+        <div className="min-h-0 overflow-y-auto overscroll-contain border-t">
+          <div className="mx-auto w-full max-w-5xl space-y-3 px-4 py-4 sm:px-6">
+            {hasError && (
+              <div
+                role="alert"
+                className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-destructive/50 bg-destructive/10 px-3 py-2 text-destructive"
+              >
+                <AlertCircle aria-hidden="true" className="size-4 shrink-0" />
+                <div className="min-w-0 flex-1 wrap-anywhere">
+                  <p className="font-semibold tabular-nums">
+                    {batchSucceeded} succeeded · {failedCount} failed
+                  </p>
+                  {errorMessage && <p>{errorMessage}</p>}
+                </div>
+                {mode === "live" && onOpenConfig && (
+                  <Button
+                    type="button"
+                    variant="outline"
                     size="sm"
-                    className="h-7 gap-0.5 px-1.5 text-xs max-sm:gap-0 max-sm:px-1 max-sm:[&_svg]:size-3"
+                    onClick={onOpenConfig}
                   >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent
-                    side="top"
-                    align="end"
-                    alignItemWithTrigger={false}
-                    className="min-w-16"
+                    Configure key
+                  </Button>
+                )}
+              </div>
+            )}
+            {needsApiKey && (
+              <div className={warningClass}>
+                <TriangleAlert aria-hidden="true" className="size-4 shrink-0" />
+                <p className="flex-1">
+                  Live analysis requires an OpenRouter API key.
+                </p>
+                {!hasError && onOpenConfig && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={onOpenConfig}
+                  >
+                    Configure key
+                  </Button>
+                )}
+              </div>
+            )}
+            {mode === "live" && toAnalyzeCount >= 10 && (
+              <p className={warningClass}>
+                <TriangleAlert aria-hidden="true" className="size-4 shrink-0" />
+                Large batch: {toAnalyzeCount} API requests
+              </p>
+            )}
+            {(totalCount > 0 || isRunning) && (
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="mr-1 flex items-center gap-2">
+                  <label
+                    htmlFor={concurrencyId}
+                    className={cn(
+                      "text-xs font-medium",
+                      !isRunning && "cursor-pointer",
+                    )}
+                  >
+                    Concurrency
+                  </label>
+                  <select
+                    id={concurrencyId}
+                    className="h-8 cursor-pointer rounded-md border border-input bg-background px-2 text-sm focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-default disabled:opacity-50"
+                    value={concurrency}
+                    disabled={isRunning}
+                    onChange={(event) =>
+                      onConcurrencyChange(Number(event.target.value))
+                    }
                   >
                     {concurrencyOptions.map((option) => (
-                      <SelectItem key={option} value={option}>
+                      <option
+                        key={option}
+                        value={option}
+                        className="cursor-pointer"
+                      >
                         {option}
-                      </SelectItem>
+                      </option>
                     ))}
-                  </SelectContent>
-                </Select>
+                  </select>
+                </div>
+                {isRunning ? (
+                  <Button type="button" variant="outline" onClick={onCancel}>
+                    Cancel
+                  </Button>
+                ) : (
+                  <>
+                    {pendingKeys.length > 0 && (
+                      <Button
+                        type="button"
+                        disabled={
+                          missingKey &&
+                          pendingKeys.some((key) => !cachedKeys.has(key))
+                        }
+                        onClick={onRun}
+                      >
+                        <Play aria-hidden="true" data-icon="inline-start" />
+                        {isCancelled || hasError
+                          ? "Run remaining"
+                          : "Run analysis"}
+                      </Button>
+                    )}
+                    {failedCount > 0 && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={
+                          missingKey &&
+                          queuedKeys.some(
+                            (key) =>
+                              queueItems[key]?.status === "error" &&
+                              !cachedKeys.has(key),
+                          )
+                        }
+                        onClick={onRetryFailed}
+                      >
+                        Retry failed
+                      </Button>
+                    )}
+                    <Button type="button" variant="ghost" onClick={onClear}>
+                      Clear queue
+                    </Button>
+                  </>
+                )}
               </div>
-              <Button
-                type="button"
-                className="h-9 border-amber-700/25 max-sm:gap-1 max-sm:px-2 max-sm:text-xs max-sm:[&_svg]:size-3.5"
-                disabled={
-                  needsApiKey || (toAnalyzeCount === 0 && cachedCount === 0)
-                }
-                onClick={onRun}
-              >
-                <Play aria-hidden="true" />
-                Run analysis
-              </Button>
-            </>
-          )}
-          {!isCollapsed && isRunning && (
-            <Button type="button" variant="outline" onClick={onCancel}>
-              Cancel
-            </Button>
-          )}
-          {!isCollapsed && !isRunning && !showIdleControls && (
-            <>
-              {isCancelled && (
-                <Button
-                  type="button"
-                  className="border-amber-500/30 bg-amber-500/15 text-amber-900 hover:bg-amber-500/25 dark:text-amber-200"
-                  disabled={needsApiKey}
-                  onClick={onRun}
-                >
-                  <Play aria-hidden="true" />
-                  Run remaining
-                </Button>
-              )}
-              {hasError && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={failedCount === 0}
-                  onClick={onRetryFailed}
-                >
-                  Retry failed
-                </Button>
-              )}
-              {hasError && mode === "live" && onOpenConfig && (
-                <Button type="button" variant="outline" onClick={onOpenConfig}>
-                  Configure key
-                </Button>
-              )}
-              <Button type="button" variant="ghost" onClick={onClear}>
-                Clear
-              </Button>
-            </>
-          )}
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            className={cn("ml-auto", !isCollapsed && isIdle && "max-sm:size-6")}
-            aria-expanded={!isCollapsed}
-            aria-label={
-              isCollapsed ? "Expand analysis queue" : "Collapse analysis queue"
-            }
-            onClick={() => onCollapsedChange(!isCollapsed)}
-          >
-            {isCollapsed ? (
-              <ChevronUp aria-hidden="true" />
-            ) : (
-              <ChevronDown aria-hidden="true" />
             )}
-          </Button>
-          {!isCollapsed && showIdleControls && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              className="max-sm:size-6"
-              aria-label="Clear queue"
-              onClick={onClear}
-            >
-              <X aria-hidden="true" />
-            </Button>
-          )}
-        </div>
-      </div>
+            {isRunning && (
+              <div className="space-y-1">
+                <p className="flex justify-between font-medium tabular-nums">
+                  <span>Progress</span>
+                  <span>{progressCount}</span>
+                </p>
+                <Progress
+                  aria-label="Analysis queue progress"
+                  value={progress}
+                />
+              </div>
+            )}
+            {isCancelled && (
+              <p
+                role="status"
+                className="text-xs text-muted-foreground tabular-nums"
+              >
+                Cancelled ({progressCount} completed)
+              </p>
+            )}
 
-      {!isCollapsed && hasError && (
-        <div
-          role="alert"
-          className="mt-2 flex items-start gap-1.5 rounded-md border border-destructive/60 bg-destructive/10 px-2 py-1.5 text-xs"
-        >
-          <AlertCircle
-            aria-hidden="true"
-            className="mt-0.5 size-3.5 shrink-0 text-destructive"
-          />
-          <div className="min-w-0 wrap-break-word">
-            <p className="font-semibold tabular-nums">
-              {completedCount} succeeded · {failedCount} failed
-            </p>
-            {errorMessage && <p>{errorMessage}</p>}
+            {totalCount > 0 ? (
+              <ul
+                aria-label="Queued offers"
+                className="divide-y rounded-lg border"
+              >
+                {queuedKeys.map((key) => {
+                  const offer = offersByKey[key];
+                  const title = offer?.title ?? key;
+                  return (
+                    <li
+                      key={key}
+                      className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-3 py-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto]"
+                    >
+                      <div className="col-span-2 flex min-w-0 items-center gap-3 sm:col-span-1">
+                        <CompanyAvatar
+                          company={offer?.company ?? ""}
+                          url={offer?.companyLogoUrl ?? null}
+                        />
+                        <div className="min-w-0 space-y-1">
+                          <p className="font-medium wrap-anywhere">{title}</p>
+                          {offer && (
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                              <span className="wrap-anywhere">
+                                {offer.company}
+                              </span>
+                              <Badge variant="outline">
+                                {sourceNames[offer.source]}
+                              </Badge>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                      <QueueItemStatus
+                        item={queueItems[key]}
+                        cached={cachedKeys.has(key)}
+                      />
+                      <div className="flex items-center justify-end gap-1">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={!offer}
+                          onClick={() => onInspectOffer(key)}
+                        >
+                          Details
+                        </Button>
+                        <Button
+                          type="button"
+                          size="icon-sm"
+                          variant="ghost"
+                          aria-label={`Remove ${title}`}
+                          onClick={() => onRemoveItem(key)}
+                        >
+                          <X aria-hidden="true" />
+                        </Button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              !isRunning && (
+                <div
+                  role="status"
+                  className="flex items-center justify-center gap-2 rounded-lg border border-dashed px-3 py-6 text-muted-foreground"
+                >
+                  {status === "completed" && !hasError ? (
+                    <>
+                      <CheckCircle2
+                        aria-hidden="true"
+                        className="size-5 text-emerald-600 dark:text-emerald-400"
+                      />
+                      All queued offers analyzed!
+                    </>
+                  ) : (
+                    "Your queue is empty."
+                  )}
+                </div>
+              )
+            )}
           </div>
         </div>
-      )}
-      {!isCollapsed && !isIdle && <div className="mt-2">{progressBar}</div>}
-      {!isCollapsed && !hasError && (isIdle || isCancelled) && needsApiKey && (
-        <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-amber-500/25 bg-amber-500/10 px-2 py-1 text-xs text-amber-900 dark:text-amber-200">
-          <p className="flex flex-1 items-center gap-1.5">
-            <TriangleAlert aria-hidden="true" className="size-3.5 shrink-0" />
-            Live analysis requires an OpenRouter API key.
-          </p>
-          {onOpenConfig && (
-            <Button
-              type="button"
-              variant="outline"
-              size="xs"
-              onClick={onOpenConfig}
-            >
-              Set API key
-            </Button>
-          )}
-        </div>
-      )}
-      {!isCollapsed &&
-        showIdleControls &&
-        !needsApiKey &&
-        mode === "live" &&
-        toAnalyzeCount >= 10 && (
-          <Badge
-            variant="outline"
-            className="mt-2 border-amber-500/25 bg-amber-500/10 text-amber-900 dark:text-amber-200"
-          >
-            <TriangleAlert aria-hidden="true" />
-            Large batch: {toAnalyzeCount} API requests
-          </Badge>
-        )}
-    </section>
+      </SheetContent>
+    </Sheet>
   );
 }

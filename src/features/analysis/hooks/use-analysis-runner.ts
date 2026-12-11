@@ -33,7 +33,6 @@ export type UseAnalysisRunnerResult = {
   batchSucceeded: number;
   batchTotal: number;
   failedCount: number;
-  totalCount: number;
   status: AnalysisRunnerStatus;
   lastError: string | null;
 };
@@ -544,7 +543,6 @@ export function useAnalysisRunner(): UseAnalysisRunnerResult {
     batchSucceeded,
     batchTotal,
     failedCount,
-    totalCount: queuedKeys.length,
     status,
     lastError,
   };

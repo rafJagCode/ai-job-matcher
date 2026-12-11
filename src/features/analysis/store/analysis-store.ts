@@ -36,7 +36,7 @@ export type AnalysisStoreState = {
   /** Results from Live analysis and Live cache hits. */
   liveAnalysesByKey: Record<string, OfferAnalysis>;
   concurrency: number;
-  isQueueCollapsed: boolean;
+  isQueueOpen: boolean;
   runnerStatus: AnalysisRunnerStatus;
   batchTotal: number;
   batchSucceeded: number;
@@ -53,7 +53,7 @@ export type AnalysisStoreActions = {
   toggleQueueKey: (key: OfferKey) => void;
   clearQueue: () => void;
   setConcurrency: (concurrency: number) => void;
-  setQueueCollapsed: (collapsed: boolean) => void;
+  setQueueOpen: (open: boolean) => void;
   startBatch: (keys: OfferKey[], succeeded: number) => AnalysisQueueItem[];
   setRunnerStatus: (status: AnalysisRunnerStatus) => void;
   setLastError: (message: string | null) => void;
@@ -109,7 +109,7 @@ const createAnalysisState: StateCreator<AnalysisStore> = (set, get) => ({
   ),
   liveAnalysesByKey: {},
   concurrency: DEFAULT_ANALYSIS_CONCURRENCY,
-  isQueueCollapsed: false,
+  isQueueOpen: false,
   runnerStatus: "idle",
   batchTotal: 0,
   batchSucceeded: 0,
@@ -163,7 +163,6 @@ const createAnalysisState: StateCreator<AnalysisStore> = (set, get) => ({
             batchTotal: 0,
             batchSucceeded: 0,
             lastError: null,
-            isQueueCollapsed: false,
           }),
       };
     }),
@@ -180,7 +179,6 @@ const createAnalysisState: StateCreator<AnalysisStore> = (set, get) => ({
       batchTotal: 0,
       batchSucceeded: 0,
       lastError: null,
-      isQueueCollapsed: false,
     }),
   setConcurrency: (concurrency) =>
     set({
@@ -191,7 +189,7 @@ const createAnalysisState: StateCreator<AnalysisStore> = (set, get) => ({
             Math.max(1, Math.trunc(concurrency)),
           ),
     }),
-  setQueueCollapsed: (isQueueCollapsed) => set({ isQueueCollapsed }),
+  setQueueOpen: (isQueueOpen) => set({ isQueueOpen }),
   startBatch: (keys, batchSucceeded) => {
     const items = createQueueItems(keys);
     set((state) => ({

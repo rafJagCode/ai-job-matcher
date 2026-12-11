@@ -18,6 +18,7 @@ import { OffersTable } from "@/features/offers/components/offers-table";
 import { getOfferKey } from "@/features/offers/filtering";
 import { useOfferQueryParams } from "@/features/offers/hooks/use-offer-query-params";
 import { useOffers } from "@/features/offers/hooks/use-offers";
+import type { OfferKey } from "@/features/offers/types";
 
 function Workspace() {
   const [configurationOpen, setConfigurationOpen] = useState(false);
@@ -31,7 +32,7 @@ function Workspace() {
     demoAnalysesByKey,
     liveAnalysesByKey,
     concurrency,
-    isQueueCollapsed,
+    isQueueOpen,
     setMode,
     setModelId,
     setUserPrompt,
@@ -40,7 +41,7 @@ function Workspace() {
     toggleQueueKey,
     clearQueue,
     setConcurrency,
-    setQueueCollapsed,
+    setQueueOpen,
   } = useAnalysisStore();
   const activeAnalysesByKey =
     mode === "demo" ? demoAnalysesByKey : liveAnalysesByKey;
@@ -60,6 +61,7 @@ function Workspace() {
   } = useOfferQueryParams();
   const {
     items,
+    offersByKey,
     allFilteredKeys,
     availableOptions,
     stats,
@@ -83,15 +85,20 @@ function Workspace() {
     cancel,
     retryFailed,
     analyzeSingle,
+    cachedKeys,
     cachedCount,
     toAnalyzeCount,
     batchSucceeded,
     batchTotal,
     failedCount,
     lastError,
-    totalCount,
     status,
   } = useAnalysisRunner();
+
+  function inspectQueuedOffer(key: OfferKey) {
+    setQueueOpen(false);
+    setSelectedOfferKey(key);
+  }
 
   function queueFilteredOffers() {
     const unanalyzedKeys = allFilteredKeys.filter(
@@ -237,7 +244,7 @@ function Workspace() {
           />
         </main>
 
-        <footer className={totalCount > 0 ? "pb-44 sm:pb-36" : "pb-5"}>
+        <footer className="pb-20">
           <Separator />
           <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs text-muted-foreground">
             <span className="inline-flex items-center gap-2">
@@ -257,22 +264,27 @@ function Workspace() {
       <AnalysisQueuePanel
         mode={mode}
         hasApiKey={hasApiKey}
-        totalCount={totalCount}
+        queuedKeys={queuedKeys}
+        queueItems={queueItems}
+        offersByKey={offersByKey}
+        cachedKeys={cachedKeys}
         cachedCount={cachedCount}
         toAnalyzeCount={toAnalyzeCount}
-        completedCount={batchSucceeded}
+        batchSucceeded={batchSucceeded}
         batchTotal={batchTotal}
         failedCount={failedCount}
         errorMessage={lastError}
         status={status}
         concurrency={concurrency}
-        isCollapsed={isQueueCollapsed}
-        onCollapsedChange={setQueueCollapsed}
+        open={isQueueOpen && selectedOfferKey === null && !configurationOpen}
+        onOpenChange={setQueueOpen}
         onConcurrencyChange={setConcurrency}
         onRun={() => void run()}
         onCancel={cancel}
         onRetryFailed={() => void retryFailed()}
         onClear={clearQueue}
+        onInspectOffer={inspectQueuedOffer}
+        onRemoveItem={removeFromQueue}
         onOpenConfig={() => setConfigurationOpen(true)}
       />
     </div>
