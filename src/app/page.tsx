@@ -134,10 +134,9 @@ export default function Home() {
     sortDir: SortDirection;
   }>({ sortBy: "publishedAt", sortDir: "desc" });
 
+  const filteredOffers = mode === "demo" ? MOCK_OFFERS : noOffers;
   const pageOffers = useMemo(() => {
-    if (mode !== "demo") return noOffers;
-
-    const sorted = [...MOCK_OFFERS].sort((first, second) => {
+    const sorted = [...filteredOffers].sort((first, second) => {
       const a = demoSortValue(first, sortBy);
       const b = demoSortValue(second, sortBy);
       if (a === null) return b === null ? 0 : 1;
@@ -151,8 +150,8 @@ export default function Home() {
     });
 
     return sorted.slice((page - 1) * pageSize, page * pageSize);
-  }, [mode, page, sortBy, sortDir]);
-  const totalFiltered = mode === "demo" ? MOCK_OFFERS.length : 0;
+  }, [filteredOffers, page, sortBy, sortDir]);
+  const totalFiltered = filteredOffers.length;
   const scores = mode === "demo" ? initialDemoScores : [];
   const analyzedCount = scores.length;
   const averageScore = analyzedCount
@@ -244,8 +243,9 @@ export default function Home() {
               onSortChange={changeSort}
               onResetFilters={resetFilters}
               onAddFilteredToQueue={() =>
-                toast.info(
-                  "Adding offers to the queue will be available in a later update.",
+                setQueuedKeys(
+                  (previous) =>
+                    new Set([...previous, ...filteredOffers.map(getOfferKey)]),
                 )
               }
             />
