@@ -50,6 +50,7 @@ type OffersFiltersProps = {
   onSortChange: (sortBy: OfferSortField, sortDir: SortDirection) => void;
   onResetFilters: () => void;
   onAddFilteredToQueue: () => void;
+  isAddFilteredDisabled: boolean;
 };
 
 type FilterOption<Value extends string> = { value: Value; label: string };
@@ -244,6 +245,7 @@ export function OffersFilters({
   onSortChange,
   onResetFilters,
   onAddFilteredToQueue,
+  isAddFilteredDisabled,
 }: OffersFiltersProps) {
   const searchRef = useRef<HTMLInputElement>(null);
   const [areFiltersOpen, setAreFiltersOpen] = useState(false);
@@ -320,7 +322,7 @@ export function OffersFilters({
           size="lg"
           className="h-auto min-h-9 justify-self-end py-1.5 text-left text-xs leading-tight whitespace-normal sm:text-sm"
           onClick={onAddFilteredToQueue}
-          disabled={totalFiltered === 0}
+          disabled={totalFiltered === 0 || isAddFilteredDisabled}
         >
           <ListPlus aria-hidden="true" className="size-4" />
           <span>Add filtered to queue</span>

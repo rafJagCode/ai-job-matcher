@@ -1,267 +1,108 @@
 "use client";
 
 import { Database } from "lucide-react";
-import { useQueryState } from "nuqs";
-import {
-  type ComponentProps,
-  Suspense,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { Suspense, useState } from "react";
 import { toast } from "sonner";
 import { AppHeader } from "@/components/layout/app-header";
 import { OffersTableSkeleton } from "@/components/shared/loading-skeleton";
 import { Separator } from "@/components/ui/separator";
-import {
-  AnalysisQueuePanel,
-  type AnalysisQueuePanelProps,
-} from "@/features/analysis/components/analysis-queue-panel";
+import { AnalysisQueuePanel } from "@/features/analysis/components/analysis-queue-panel";
 import { ByokKeyDialog } from "@/features/analysis/components/byok-key-dialog";
-import {
-  DEFAULT_OPENROUTER_MODEL_ID,
-  DEFAULT_USER_PROMPT,
-} from "@/features/analysis/constants";
-import type {
-  AiMode,
-  OfferAnalysis,
-  OpenRouterModelId,
-} from "@/features/analysis/types";
+import { useApiKey } from "@/features/analysis/context/api-key-context";
+import { useAnalysisRunner } from "@/features/analysis/hooks/use-analysis-runner";
+import { useAnalysisStore } from "@/features/analysis/store/analysis-store";
 import { AnalyticsSummary } from "@/features/analytics/components/analytics-summary";
 import { OfferDetailDrawer } from "@/features/offers/components/offer-detail-drawer";
-import { getOfferKey } from "@/features/offers/components/offer-display";
 import { OffersFilters } from "@/features/offers/components/offers-filters";
 import { OffersTable } from "@/features/offers/components/offers-table";
-import { OfferFiltersSchema } from "@/features/offers/schemas";
-import type {
-  OfferKey,
-  OfferSortField,
-  SortDirection,
-  UnifiedOffer,
-} from "@/features/offers/types";
-import {
-  DEMO_ANALYSES,
-  INITIAL_DEMO_ANALYZED_KEYS,
-} from "@/mocks/demo-analyses";
-import { MOCK_OFFERS } from "@/mocks/offers";
+import { getOfferKey } from "@/features/offers/filtering";
+import { useOfferQueryParams } from "@/features/offers/hooks/use-offer-query-params";
+import { useOffers } from "@/features/offers/hooks/use-offers";
 
-const initialDemoAnalyses = Object.fromEntries<OfferAnalysis>(
-  INITIAL_DEMO_ANALYZED_KEYS.flatMap((key) => {
-    const analysis = DEMO_ANALYSES[key];
-    return analysis ? [[key, analysis]] : [];
-  }),
-);
-const initialDemoScores = Object.values(initialDemoAnalyses).map(
-  ({ result }) => result.matchScore,
-);
-const noAnalyses: Record<string, OfferAnalysis> = {};
-const noOffers: UnifiedOffer[] = [];
-const pageSize = 6;
-
-function demoSortValue(offer: UnifiedOffer, field: OfferSortField) {
-  switch (field) {
-    case "matchScore":
-      return initialDemoAnalyses[getOfferKey(offer)]?.result.matchScore ?? null;
-    case "salary":
-      return offer.salaryMonthlyMax ?? offer.salaryMonthlyMin;
-    default:
-      return offer[field];
-  }
-}
-
-const scoreBuckets = [
-  { label: "0-24", min: 0, max: 24 },
-  { label: "25-49", min: 25, max: 49 },
-  { label: "50-74", min: 50, max: 74 },
-  { label: "75-100", min: 75, max: 100 },
-];
-
-const availableLocations = [
-  ...new Set(MOCK_OFFERS.flatMap((offer) => offer.locations)),
-].sort((first, second) => first.localeCompare(second, "en"));
-const availableSkills = [
-  ...new Set(
-    MOCK_OFFERS.flatMap((offer) => offer.skills.map((skill) => skill.name)),
-  ),
-].sort((first, second) => first.localeCompare(second, "en"));
-
-function OfferResults({
-  mode,
-  ...tableProps
-}: Omit<ComponentProps<typeof OffersTable>, "onSelectOffer"> & {
-  mode: AiMode;
-}) {
-  const [selectedOfferKey, setSelectedOfferKey] = useQueryState("offer");
-  const selectedOffer =
-    mode === "demo" && selectedOfferKey
-      ? (MOCK_OFFERS.find((offer) => getOfferKey(offer) === selectedOfferKey) ??
-        null)
-      : null;
-
-  return (
-    <>
-      <OffersTable
-        {...tableProps}
-        onSelectOffer={(offer) => void setSelectedOfferKey(getOfferKey(offer))}
-      />
-      <OfferDetailDrawer
-        offer={selectedOffer}
-        analysis={
-          selectedOfferKey
-            ? (tableProps.analysesByKey[selectedOfferKey] ?? null)
-            : null
-        }
-        isQueued={
-          selectedOfferKey !== null &&
-          tableProps.queuedKeys.has(selectedOfferKey)
-        }
-        open={selectedOffer !== null}
-        onOpenChange={(open) => {
-          if (!open) void setSelectedOfferKey(null);
-        }}
-        onToggleQueue={tableProps.onToggleQueue}
-        onAnalyzeOffer={() =>
-          toast.info("Offer analysis will be available in a later update.")
-        }
-      />
-    </>
-  );
-}
-
-export default function Home() {
-  const [mode, setMode] = useState<AiMode>("demo");
+function Workspace() {
   const [configurationOpen, setConfigurationOpen] = useState(false);
-  const [apiKey, setApiKey] = useState("");
-  const [modelId, setModelId] = useState<OpenRouterModelId>(
-    DEFAULT_OPENROUTER_MODEL_ID,
-  );
-  const [userPrompt, setUserPrompt] = useState(DEFAULT_USER_PROMPT);
-  const [filters, setFilters] = useState(() => OfferFiltersSchema.parse({}));
-  const [page, setPage] = useState(1);
-  const [queuedKeys, setQueuedKeys] = useState(() => new Set<OfferKey>());
-  const [concurrency, setConcurrency] = useState(2);
-  const [isCollapsed, setIsCollapsed] = useState(false);
-  const [queueStatus, setQueueStatus] =
-    useState<AnalysisQueuePanelProps["status"]>("idle");
-  const [completedCount, setCompletedCount] = useState(0);
-  const [failedCount, setFailedCount] = useState(0);
-  const queueTimer = useRef<number | null>(null);
-  const [{ sortBy, sortDir }, setSort] = useState<{
-    sortBy: OfferSortField;
-    sortDir: SortDirection;
-  }>({ sortBy: "publishedAt", sortDir: "desc" });
+  const { apiKey, hasApiKey, setApiKey, clearApiKey } = useApiKey();
+  const {
+    mode,
+    modelId,
+    userPrompt,
+    queuedKeys,
+    queueItems,
+    demoAnalysesByKey,
+    liveAnalysesByKey,
+    concurrency,
+    isQueueCollapsed,
+    setMode,
+    setModelId,
+    setUserPrompt,
+    addToQueue,
+    removeFromQueue,
+    toggleQueueKey,
+    clearQueue,
+    setConcurrency,
+    setQueueCollapsed,
+  } = useAnalysisStore();
+  const activeAnalysesByKey =
+    mode === "demo" ? demoAnalysesByKey : liveAnalysesByKey;
+  const queuedKeySet = new Set(queuedKeys);
+  const {
+    filters,
+    sortBy,
+    sortDir,
+    page,
+    pageSize,
+    selectedOfferKey,
+    setFilters,
+    setSort,
+    setPage,
+    setSelectedOfferKey,
+    resetFilters,
+  } = useOfferQueryParams();
+  const {
+    items,
+    allFilteredKeys,
+    availableOptions,
+    stats,
+    selectedOffer,
+    isLoading,
+    isFetching,
+    error,
+    refetch,
+  } = useOffers({
+    filters,
+    sortBy,
+    sortDir,
+    page,
+    pageSize,
+    selectedOfferKey,
+    analysesByKey: activeAnalysesByKey,
+    queuedKeys,
+  });
+  const {
+    run,
+    cancel,
+    retryFailed,
+    analyzeSingle,
+    cachedCount,
+    toAnalyzeCount,
+    completedCount,
+    failedCount,
+    totalCount,
+    status,
+  } = useAnalysisRunner();
 
-  useEffect(() => {
-    return () => {
-      if (queueTimer.current !== null) {
-        window.clearInterval(queueTimer.current);
-        queueTimer.current = null;
-      }
-    };
-  }, []);
-
-  const filteredOffers = mode === "demo" ? MOCK_OFFERS : noOffers;
-  const pageOffers = useMemo(() => {
-    const sorted = [...filteredOffers].sort((first, second) => {
-      const a = demoSortValue(first, sortBy);
-      const b = demoSortValue(second, sortBy);
-      if (a === null) return b === null ? 0 : 1;
-      if (b === null) return -1;
-
-      const comparison =
-        typeof a === "number" && typeof b === "number"
-          ? a - b
-          : String(a).localeCompare(String(b), "en");
-      return sortDir === "asc" ? comparison : -comparison;
-    });
-
-    return sorted.slice((page - 1) * pageSize, page * pageSize);
-  }, [filteredOffers, page, sortBy, sortDir]);
-  const totalFiltered = filteredOffers.length;
-  const cachedCount =
-    mode === "demo"
-      ? [...queuedKeys].filter((key) => key in initialDemoAnalyses).length
-      : 0;
-  const toAnalyzeCount = queuedKeys.size - cachedCount;
-  const scores = mode === "demo" ? initialDemoScores : [];
-  const analyzedCount = scores.length;
-  const averageScore = analyzedCount
-    ? scores.reduce((sum, score) => sum + score, 0) / analyzedCount
-    : null;
-  const distribution = scoreBuckets.map(({ label, min, max }) => ({
-    label,
-    count: scores.filter((score) => score >= min && score <= max).length,
-  }));
-
-  function resetFilters() {
-    setFilters(OfferFiltersSchema.parse({}));
-    setPage(1);
-  }
-
-  function changeSort(sortBy: OfferSortField, sortDir: SortDirection) {
-    setSort({ sortBy, sortDir });
-    setPage(1);
-  }
-
-  function stopQueuePreview() {
-    if (queueTimer.current !== null) {
-      window.clearInterval(queueTimer.current);
-      queueTimer.current = null;
+  function queueFilteredOffers() {
+    const addedCount = allFilteredKeys.filter(
+      (key) => !queuedKeySet.has(key),
+    ).length;
+    addToQueue(allFilteredKeys);
+    if (addedCount === 0) {
+      toast.info("All filtered offers are already queued. Added 0 offers.");
+    } else {
+      toast.success(
+        `Added ${addedCount} ${addedCount === 1 ? "offer" : "offers"} to the queue.`,
+      );
     }
-  }
-
-  function resetQueuePreview() {
-    stopQueuePreview();
-    setQueueStatus("idle");
-    setCompletedCount(0);
-    setFailedCount(0);
-  }
-
-  function setOffersQueued(keys: OfferKey[], checked: boolean) {
-    const next = new Set(queuedKeys);
-    for (const key of keys) {
-      if (checked) next.add(key);
-      else next.delete(key);
-    }
-    if (next.size === queuedKeys.size) return;
-
-    resetQueuePreview();
-    if (queuedKeys.size === 0) setIsCollapsed(false);
-    setQueuedKeys(next);
-  }
-
-  function runQueuePreview(retryFailed = false) {
-    if (queueTimer.current !== null || queuedKeys.size === 0) return;
-    if (mode === "live" && !apiKey && toAnalyzeCount > 0) {
-      setConfigurationOpen(true);
-      return;
-    }
-
-    const startingCount = retryFailed
-      ? completedCount - failedCount
-      : cachedCount;
-    const batchSize = retryFailed ? failedCount : toAnalyzeCount;
-    setCompletedCount(startingCount);
-    setFailedCount(0);
-
-    if (batchSize === 0) {
-      setQueueStatus("completed");
-      return;
-    }
-
-    setQueueStatus("running");
-    let processed = 0;
-    queueTimer.current = window.setInterval(() => {
-      processed = Math.min(processed + concurrency, batchSize);
-      setCompletedCount(startingCount + processed);
-      if (processed < batchSize) return;
-
-      stopQueuePreview();
-      // Simulate one failure in larger batches so Retry failed can be previewed.
-      setFailedCount(!retryFailed && batchSize >= 5 ? 1 : 0);
-      setQueueStatus("completed");
-    }, 850);
   }
 
   return (
@@ -269,11 +110,10 @@ export default function Home() {
       <AppHeader
         mode={mode}
         onModeChange={(nextMode) => {
-          resetQueuePreview();
           setMode(nextMode);
           setPage(1);
         }}
-        hasApiKey={Boolean(apiKey)}
+        hasApiKey={hasApiKey}
         onConfigureAi={() => setConfigurationOpen(true)}
       />
       <ByokKeyDialog
@@ -290,7 +130,7 @@ export default function Home() {
           toast.success("AI configuration saved.");
         }}
         onClearKey={() => {
-          setApiKey("");
+          clearApiKey();
           toast.success("OpenRouter API key cleared.");
         }}
       />
@@ -314,109 +154,131 @@ export default function Home() {
           </div>
 
           <AnalyticsSummary
-            totalFiltered={totalFiltered}
-            analyzedCount={analyzedCount}
-            averageScore={averageScore}
-            strongMatches={scores.filter((score) => score >= 75).length}
-            distribution={distribution}
+            {...stats}
+            averageScore={
+              stats.averageScore !== null
+                ? Math.round(stats.averageScore)
+                : null
+            }
+            isLoading={isLoading}
           />
 
           <section
             aria-label="Job offers"
+            aria-busy={isFetching}
             className="rounded-lg border bg-card text-card-foreground"
           >
             <OffersFilters
               filters={filters}
               sortBy={sortBy}
               sortDir={sortDir}
-              totalFiltered={totalFiltered}
-              availableLocations={availableLocations}
-              availableSkills={availableSkills}
+              totalFiltered={stats.totalFiltered}
+              availableLocations={availableOptions.locations}
+              availableSkills={availableOptions.skills}
               onFiltersChange={setFilters}
-              onSortChange={changeSort}
+              onSortChange={setSort}
               onResetFilters={resetFilters}
-              onAddFilteredToQueue={() =>
-                setOffersQueued(filteredOffers.map(getOfferKey), true)
-              }
+              onAddFilteredToQueue={queueFilteredOffers}
+              isAddFilteredDisabled={isFetching || error !== null}
             />
-            <Suspense
-              fallback={
-                <div className="p-3 sm:p-5">
-                  <OffersTableSkeleton />
-                </div>
+            <OffersTable
+              offers={items}
+              analysesByKey={activeAnalysesByKey}
+              queuedKeys={queuedKeySet}
+              queueItems={queueItems}
+              page={page}
+              pageSize={pageSize}
+              totalCount={stats.totalFiltered}
+              sortBy={sortBy}
+              sortDir={sortDir}
+              isLoading={isLoading}
+              error={error}
+              onRetry={refetch}
+              onToggleQueue={toggleQueueKey}
+              onToggleAllVisible={(keys, checked) => {
+                if (checked) addToQueue(keys);
+                else keys.forEach(removeFromQueue);
+              }}
+              onPageChange={setPage}
+              onSelectOffer={(offer) => setSelectedOfferKey(getOfferKey(offer))}
+              onSortChange={(field) =>
+                setSort(
+                  field,
+                  field === sortBy && sortDir === "desc" ? "asc" : "desc",
+                )
               }
-            >
-              <OfferResults
-                mode={mode}
-                offers={pageOffers}
-                analysesByKey={
-                  mode === "demo" ? initialDemoAnalyses : noAnalyses
-                }
-                queuedKeys={queuedKeys}
-                page={page}
-                pageSize={pageSize}
-                totalCount={totalFiltered}
-                sortBy={sortBy}
-                sortDir={sortDir}
-                onToggleQueue={(key) =>
-                  setOffersQueued([key], !queuedKeys.has(key))
-                }
-                onToggleAllVisible={setOffersQueued}
-                onPageChange={setPage}
-                onSortChange={(field) =>
-                  changeSort(
-                    field,
-                    field === sortBy && sortDir === "desc" ? "asc" : "desc",
-                  )
-                }
-                onResetFilters={mode === "demo" ? resetFilters : undefined}
-              />
-            </Suspense>
+              onResetFilters={resetFilters}
+            />
           </section>
+          <OfferDetailDrawer
+            offer={selectedOffer}
+            analysis={
+              selectedOfferKey
+                ? (activeAnalysesByKey[selectedOfferKey] ?? null)
+                : null
+            }
+            isQueued={
+              selectedOfferKey !== null && queuedKeySet.has(selectedOfferKey)
+            }
+            open={selectedOffer !== null}
+            onOpenChange={(open) => {
+              if (!open) setSelectedOfferKey(null);
+            }}
+            onToggleQueue={toggleQueueKey}
+            onAnalyzeOffer={(offer) => void analyzeSingle(getOfferKey(offer))}
+          />
         </main>
 
-        <footer className={queuedKeys.size > 0 ? "pb-44 sm:pb-36" : "pb-5"}>
+        <footer className={totalCount > 0 ? "pb-44 sm:pb-36" : "pb-5"}>
           <Separator />
           <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs text-muted-foreground">
             <span className="inline-flex items-center gap-2">
               <Database aria-hidden="true" className="size-3.5" />
-              {mode === "demo" ? "Sample dataset" : "Real offers"}
+              Sample dataset
             </span>
             <span className="inline-flex items-center gap-2" role="status">
               <span
                 aria-hidden="true"
                 className="size-1.5 rounded-full bg-primary"
               />
-              {mode === "demo" ? "Demo environment" : "Live environment"}
+              {mode === "demo" ? "Demo environment" : "Live (BYOK) environment"}
             </span>
           </div>
         </footer>
       </div>
       <AnalysisQueuePanel
         mode={mode}
-        hasApiKey={Boolean(apiKey)}
-        totalCount={queuedKeys.size}
+        hasApiKey={hasApiKey}
+        totalCount={totalCount}
         cachedCount={cachedCount}
         toAnalyzeCount={toAnalyzeCount}
         completedCount={completedCount}
         failedCount={failedCount}
-        status={queueStatus}
+        status={status}
         concurrency={concurrency}
-        isCollapsed={isCollapsed}
-        onCollapsedChange={setIsCollapsed}
+        isCollapsed={isQueueCollapsed}
+        onCollapsedChange={setQueueCollapsed}
         onConcurrencyChange={setConcurrency}
-        onRun={() => runQueuePreview()}
-        onCancel={() => {
-          stopQueuePreview();
-          setQueueStatus("cancelled");
-        }}
-        onRetryFailed={() => runQueuePreview(true)}
-        onClear={() => {
-          resetQueuePreview();
-          setQueuedKeys(new Set());
-        }}
+        onRun={() => void run()}
+        onCancel={cancel}
+        onRetryFailed={() => void retryFailed()}
+        onClear={clearQueue}
         onOpenConfig={() => setConfigurationOpen(true)}
       />
     </div>
+  );
+}
+
+export default function Home() {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto max-w-[100rem] px-5 py-7">
+          <OffersTableSkeleton />
+        </div>
+      }
+    >
+      <Workspace />
+    </Suspense>
   );
 }

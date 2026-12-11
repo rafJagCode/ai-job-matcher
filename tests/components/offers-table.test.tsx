@@ -64,6 +64,7 @@ function renderTable(overrides: Partial<Props> = {}) {
       offers={[frontendOffer, backendOffer]}
       analysesByKey={{ [frontendAnalysis.offerKey]: frontendAnalysis }}
       queuedKeys={new Set()}
+      queueItems={{}}
       page={1}
       pageSize={20}
       totalCount={2}

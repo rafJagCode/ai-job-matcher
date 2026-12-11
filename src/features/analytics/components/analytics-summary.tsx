@@ -202,7 +202,7 @@ export function AnalyticsSummary({
                   "—"
                 ) : (
                   <>
-                    {Math.round(averageScore)}{" "}
+                    {averageScore}{" "}
                     <span className="font-mono text-xs font-normal tracking-normal text-muted-foreground">
                       /100
                     </span>

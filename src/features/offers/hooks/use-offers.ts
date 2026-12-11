@@ -29,6 +29,7 @@ export type UseOffersParams = {
   sortDir: SortDirection;
   page: number;
   pageSize: number;
+  selectedOfferKey: OfferKey | null;
   analysesByKey: Record<string, OfferAnalysis>;
   queuedKeys: OfferKey[];
 };
@@ -42,6 +43,7 @@ export type UseOffersResult = {
   pageSize: number;
   availableOptions: AvailableFilterOptions;
   stats: AnalyticsStats;
+  selectedOffer: UnifiedOffer | null;
   isLoading: boolean;
   isFetching: boolean;
   error: string | null;
@@ -52,6 +54,10 @@ type ServerOfferFilters = Omit<OfferFilters, "onlyAnalyzed" | "onlyInQueue">;
 type OffersResponse = Pick<UseOffersResult, "items" | "availableOptions">;
 
 const defaultFilters = OfferFiltersSchema.parse({});
+const defaultServerFilters = OfferFiltersSchema.omit({
+  onlyAnalyzed: true,
+  onlyInQueue: true,
+}).parse({});
 const emptyOffers: UnifiedOffer[] = [];
 const emptyOptions: AvailableFilterOptions = { locations: [], skills: [] };
 
@@ -80,33 +86,16 @@ async function fetchOffers(
  * filters, sorting, and page. Totals and analytics cover the full filtered set.
  */
 export function useOffers(params: UseOffersParams): UseOffersResult {
+  const { onlyAnalyzed, onlyInQueue, ...serverFilters } = params.filters;
   const {
-    search,
-    sources,
-    workModes,
-    experienceLevels,
-    employmentTypes,
-    skills,
-    locations,
-    salaryMin,
-    salaryMax,
-    onlyWithSalary,
-    onlyAnalyzed,
-    onlyInQueue,
-  } = params.filters;
-  const serverFilters: ServerOfferFilters = {
-    search,
-    sources,
-    workModes,
-    experienceLevels,
-    employmentTypes,
-    skills,
-    locations,
-    salaryMin,
-    salaryMax,
-    onlyWithSalary,
-  };
-  const { sortBy, sortDir, analysesByKey, queuedKeys, page, pageSize } = params;
+    sortBy,
+    sortDir,
+    analysesByKey,
+    queuedKeys,
+    page,
+    pageSize,
+    selectedOfferKey,
+  } = params;
   const query = useQuery({
     queryKey: ["offers", serverFilters] as const,
     queryFn: ({ queryKey: [, filters], signal }) =>
@@ -115,6 +104,16 @@ export function useOffers(params: UseOffersParams): UseOffersResult {
   });
 
   const offers = query.data?.items ?? emptyOffers;
+  const selectedOffer = selectedOfferKey
+    ? offers.find((offer) => getOfferKey(offer) === selectedOfferKey)
+    : undefined;
+  const allOffersQuery = useQuery({
+    queryKey: ["offers", defaultServerFilters] as const,
+    queryFn: ({ queryKey: [, filters], signal }) =>
+      fetchOffers(filters, signal),
+    enabled: selectedOfferKey !== null && !selectedOffer && !query.isFetching,
+    staleTime: 30_000,
+  });
   const { sorted, stats, allFilteredKeys } = useMemo(() => {
     const filtered = filterOffers(
       offers,
@@ -147,6 +146,12 @@ export function useOffers(params: UseOffersParams): UseOffersResult {
     allFilteredKeys,
     availableOptions: query.data?.availableOptions ?? emptyOptions,
     stats,
+    selectedOffer:
+      selectedOffer ??
+      allOffersQuery.data?.items.find(
+        (offer) => getOfferKey(offer) === selectedOfferKey,
+      ) ??
+      null,
     isLoading: query.isLoading,
     isFetching: query.isFetching,
     error: query.error?.message ?? null,

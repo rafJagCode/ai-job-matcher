@@ -26,7 +26,10 @@ import { OffersTableSkeleton } from "@/components/shared/loading-skeleton";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { MatchScoreBadge } from "@/features/analysis/components/match-score-badge";
-import type { OfferAnalysis } from "@/features/analysis/types";
+import type {
+  AnalysisQueueItem,
+  OfferAnalysis,
+} from "@/features/analysis/types";
 import { cn } from "@/lib/utils";
 import type {
   OfferKey,
@@ -47,6 +50,7 @@ type OffersTableProps = {
   offers: UnifiedOffer[];
   analysesByKey: Record<string, OfferAnalysis>;
   queuedKeys: Set<string>;
+  queueItems: Record<string, AnalysisQueueItem>;
   page: number;
   pageSize: number;
   totalCount: number;
@@ -203,8 +207,8 @@ function OfferCheckbox({
 function OfferScore({
   offer,
   analysesByKey,
-  queuedKeys,
-}: Pick<OffersTableProps, "analysesByKey" | "queuedKeys"> & {
+  queueItems,
+}: Pick<OffersTableProps, "analysesByKey" | "queueItems"> & {
   offer: UnifiedOffer;
 }) {
   const key = getOfferKey(offer);
@@ -212,7 +216,7 @@ function OfferScore({
   return (
     <MatchScoreBadge
       score={analysesByKey[key]?.result.matchScore ?? null}
-      status={queuedKeys.has(key) ? "queued" : undefined}
+      status={queueItems[key]?.status}
     />
   );
 }
@@ -221,7 +225,10 @@ const features = tableFeatures({
   coreRowModel: getCoreRowModel(),
   tableMeta:
     metaHelper<
-      Pick<OffersTableProps, "analysesByKey" | "queuedKeys" | "onToggleQueue">
+      Pick<
+        OffersTableProps,
+        "analysesByKey" | "queuedKeys" | "queueItems" | "onToggleQueue"
+      >
     >(),
 });
 
@@ -361,6 +368,7 @@ export function OffersTable({
   offers,
   analysesByKey,
   queuedKeys,
+  queueItems,
   page,
   pageSize,
   totalCount,
@@ -376,7 +384,7 @@ export function OffersTable({
   onResetFilters,
   onRetry,
 }: OffersTableProps) {
-  const meta = { analysesByKey, queuedKeys, onToggleQueue };
+  const meta = { analysesByKey, queuedKeys, queueItems, onToggleQueue };
   const table = useReactTable({
     features,
     columns,
