@@ -1,18 +1,41 @@
 "use client";
 
-import {
-  BriefcaseBusiness,
-  ChartNoAxesColumnIncreasing,
-  Database,
-} from "lucide-react";
+import { BriefcaseBusiness, Database } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { AppHeader } from "@/components/layout/app-header";
 import { Separator } from "@/components/ui/separator";
 import type { AiMode } from "@/features/analysis/types";
+import { AnalyticsSummary } from "@/features/analytics/components/analytics-summary";
+import {
+  DEMO_ANALYSES,
+  INITIAL_DEMO_ANALYZED_KEYS,
+} from "@/mocks/demo-analyses";
+import { MOCK_OFFERS } from "@/mocks/offers";
+
+const initialDemoScores = INITIAL_DEMO_ANALYZED_KEYS.flatMap((key) => {
+  const analysis = DEMO_ANALYSES[key];
+  return analysis ? [analysis.result.matchScore] : [];
+});
+
+const scoreBuckets = [
+  { label: "0-24", min: 0, max: 24 },
+  { label: "25-49", min: 25, max: 49 },
+  { label: "50-74", min: 50, max: 74 },
+  { label: "75-100", min: 75, max: 100 },
+];
 
 export default function Home() {
   const [mode, setMode] = useState<AiMode>("demo");
+  const scores = mode === "demo" ? initialDemoScores : [];
+  const analyzedCount = scores.length;
+  const averageScore = analyzedCount
+    ? scores.reduce((sum, score) => sum + score, 0) / analyzedCount
+    : null;
+  const distribution = scoreBuckets.map(({ label, min, max }) => ({
+    label,
+    count: scores.filter((score) => score >= min && score <= max).length,
+  }));
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -43,19 +66,13 @@ export default function Home() {
             </p>
           </div>
 
-          <section aria-labelledby="analytics-heading">
-            <h2
-              id="analytics-heading"
-              className="mb-3 flex items-center gap-2 font-mono text-[0.6875rem] font-semibold tracking-widest text-muted-foreground uppercase"
-            >
-              <ChartNoAxesColumnIncreasing
-                aria-hidden="true"
-                className="size-4"
-              />
-              Analytics overview
-            </h2>
-            <div className="min-h-28 rounded-lg border border-dashed bg-card" />
-          </section>
+          <AnalyticsSummary
+            totalFiltered={mode === "demo" ? MOCK_OFFERS.length : 0}
+            analyzedCount={analyzedCount}
+            averageScore={averageScore}
+            strongMatches={scores.filter((score) => score >= 75).length}
+            distribution={distribution}
+          />
 
           <section
             aria-labelledby="offers-heading"
