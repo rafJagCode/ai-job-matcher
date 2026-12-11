@@ -117,7 +117,7 @@ const clearedFilters = Object.fromEntries(
 /** Uses nuqs to read and update offer state in the URL, including drawer selection. */
 export function useOfferQueryParams(): UseOfferQueryParamsResult {
   const [{ sortBy, sortDir, page, pageSize, offer, ...filters }, setQuery] =
-    useQueryStates(queryParsers, { shallow: true });
+    useQueryStates(queryParsers, { shallow: true, history: "push" });
 
   return {
     filters,
@@ -126,10 +126,33 @@ export function useOfferQueryParams(): UseOfferQueryParamsResult {
     page,
     pageSize,
     selectedOfferKey: offer,
-    setFilters: (next) => void setQuery({ ...next, page: 1 }),
+    setFilters: (next) => {
+      const { search, ...nextFilters } = next;
+      const filterKeys = Object.keys(
+        nextFilters,
+      ) as (keyof typeof nextFilters)[];
+      const changedNonSearchFilter = filterKeys.some((key) => {
+        const previous = filters[key];
+        const value = nextFilters[key];
+        return Array.isArray(previous) && Array.isArray(value)
+          ? previous.length !== value.length ||
+              value.some((entry, index) => entry !== previous[index])
+          : previous !== value;
+      });
+
+      if (changedNonSearchFilter) {
+        void setQuery({ ...next, page: 1 });
+      } else if (search !== filters.search) {
+        void setQuery({ search, page: 1 }, { history: "replace" });
+      }
+    },
     setSort: (sortBy, sortDir) => void setQuery({ sortBy, sortDir, page: 1 }),
-    setPage: (page) => void setQuery({ page }),
-    setSelectedOfferKey: (offer) => void setQuery({ offer }),
+    setPage: (nextPage) => {
+      if (nextPage !== page) void setQuery({ page: nextPage });
+    },
+    setSelectedOfferKey: (key) => {
+      if (key !== offer) void setQuery({ offer: key });
+    },
     resetFilters: () => void setQuery({ ...clearedFilters, page: 1 }),
   };
 }

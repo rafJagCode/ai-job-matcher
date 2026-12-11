@@ -27,7 +27,7 @@ test("loads the Demo workspace with initial scores and analytics", async ({
   await expect(table.getByText("Not analyzed")).toHaveCount(4);
 });
 
-test("keeps search and work mode filters in the URL across reloads", async ({
+test("restores work mode filters with Back and keeps search typing in one entry", async ({
   page,
 }) => {
   await page.goto("/");
@@ -37,6 +37,9 @@ test("keeps search and work mode filters in the URL across reloads", async ({
   const hybrid = table.getByRole("row", { name: /Fullstack Developer/ });
 
   await expect(table).toBeVisible();
+  const initialHistoryLength = await page.evaluate(() => history.length);
+  await search.fill("P");
+  await expect(page).toHaveURL((url) => url.searchParams.get("search") === "P");
   await search.fill("Python");
   await expect(page).toHaveURL(
     (url) => url.searchParams.get("search") === "Python",
@@ -44,6 +47,7 @@ test("keeps search and work mode filters in the URL across reloads", async ({
   await expect(netguru).toBeVisible();
   await expect(hybrid).toBeVisible();
   await expect(table.getByRole("row")).toHaveCount(3);
+  expect(await page.evaluate(() => history.length)).toBe(initialHistoryLength);
 
   await page.getByRole("button", { name: "Work mode", exact: true }).click();
   await page.getByRole("checkbox", { name: "Remote", exact: true }).click();
@@ -60,6 +64,18 @@ test("keeps search and work mode filters in the URL across reloads", async ({
   await expect(
     page.getByRole("checkbox", { name: "Remote", exact: true }),
   ).toBeChecked();
+
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(page).toHaveURL((url) => !url.search);
+
+  await page.goBack();
+  await expect(search).toHaveValue("Python");
+  await expect(hybrid).toHaveCount(0);
+
+  await page.goBack();
+  await expect(search).toHaveValue("Python");
+  await expect(hybrid).toBeVisible();
 });
 
 test("opens an offer from a paginated row and restores the drawer from its URL", async ({
@@ -82,6 +98,18 @@ test("opens an offer from a paginated row and restores the drawer from its URL",
     drawer.getByRole("heading", { name: "Job description" }),
   ).toBeVisible();
 
+  await page.goBack();
+  await expect(drawer).toBeHidden();
+  await expect(page).toHaveURL(
+    (url) =>
+      !url.searchParams.has("offer") && url.searchParams.get("page") === "2",
+  );
+  await page.goBack();
+  await expect(page).toHaveURL((url) => !url.search);
+  await page.goForward();
+  await page.goForward();
+  await expect(drawer).toBeVisible();
+
   await page.reload();
   await expect(drawer).toBeVisible();
   await drawer
@@ -97,6 +125,9 @@ test("opens an offer from a paginated row and restores the drawer from its URL",
   );
   await expect(row.getByRole("cell", { name: "17 / 100" })).toBeVisible();
   await expect(row.getByText("Queued", { exact: true })).toHaveCount(0);
+
+  await page.goBack();
+  await expect(drawer).toBeVisible();
 });
 
 test("queues all filtered pages, runs the Demo batch, and updates scores", async ({
@@ -152,6 +183,11 @@ test("queues all filtered pages, runs the Demo batch, and updates scores", async
       !url.searchParams.has("page"),
   );
   await expect(scoreColumn).toHaveAttribute("aria-sort", "descending");
+  await page.goBack();
+  await expect(page).toHaveURL(
+    (url) =>
+      !url.searchParams.has("sortBy") && url.searchParams.get("page") === "2",
+  );
 });
 
 test("isolates Demo scores from Live mode and keeps the BYOK key in memory", async ({
