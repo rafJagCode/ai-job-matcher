@@ -99,6 +99,8 @@ export const OfferFiltersSchema = z.object({
   salaryMin: z.number().nonnegative().nullable().default(null),
   salaryMax: z.number().nonnegative().nullable().default(null),
   onlyWithSalary: z.boolean().default(false),
+  onlyAnalyzed: z.boolean().default(false),
+  onlyInQueue: z.boolean().default(false),
 });
 
 export const OfferQuerySchema = OfferFiltersSchema.extend({
