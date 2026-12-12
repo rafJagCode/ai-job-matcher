@@ -9,9 +9,10 @@ import {
   Search,
   SlidersHorizontal,
 } from "lucide-react";
+import Link from "next/link";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import {
@@ -300,7 +301,7 @@ export function OffersFilters({
 
   return (
     <div className="space-y-3 border-b p-3 sm:p-5">
-      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <BriefcaseBusiness
             aria-hidden="true"
@@ -317,16 +318,28 @@ export function OffersFilters({
             {totalFiltered}
           </Badge>
         </div>
-        <Button
-          type="button"
-          size="lg"
-          className="h-auto min-h-9 justify-self-end py-1.5 text-left text-xs leading-tight whitespace-normal sm:text-sm"
-          onClick={onAddFilteredToQueue}
-          disabled={totalFiltered === 0 || isAddFilteredDisabled}
-        >
-          <ListPlus aria-hidden="true" className="size-4" />
-          <span>Add filtered to queue</span>
-        </Button>
+        <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+          <Button
+            type="button"
+            size="lg"
+            className="grow text-xs sm:text-sm"
+            onClick={onAddFilteredToQueue}
+            disabled={totalFiltered === 0 || isAddFilteredDisabled}
+          >
+            <ListPlus aria-hidden="true" className="size-4" />
+            Add filtered to analysis
+          </Button>
+          <Link
+            href="/analysis"
+            prefetch={false}
+            className={cn(
+              buttonVariants({ variant: "outline", size: "lg" }),
+              "grow text-xs sm:text-sm",
+            )}
+          >
+            Go to analysis →
+          </Link>
+        </div>
       </div>
 
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">

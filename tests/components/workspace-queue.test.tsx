@@ -136,7 +136,7 @@ describe("Workspace queue", () => {
     const successToast = vi.spyOn(toast, "success");
     renderWorkspace(new URLSearchParams({ search: "Developer" }));
     const addFiltered = screen.getByRole("button", {
-      name: "Add filtered to queue",
+      name: "Add filtered to analysis",
     });
     await waitFor(() => expect(addFiltered).toBeEnabled());
 

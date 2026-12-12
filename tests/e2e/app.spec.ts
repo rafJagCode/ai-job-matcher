@@ -242,7 +242,7 @@ test("queues unanalyzed offers across filtered pages and updates scores after th
   await expect(page.getByRole("button", { name: /^Queue \(/ })).toHaveCount(0);
 
   await javaCheckbox.click();
-  await page.getByRole("button", { name: "Add filtered to queue" }).click();
+  await page.getByRole("button", { name: "Add filtered to analysis" }).click();
   await expect(
     page.getByText("Added 1 unanalyzed offer to queue (1 already analyzed)"),
   ).toBeVisible();
