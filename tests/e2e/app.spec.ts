@@ -1,5 +1,10 @@
 import { expect, test } from "@playwright/test";
 
+const netguruKey =
+  "justjoin:netguru-senior-fullstack-engineer-node-js-python-typescript---freelance-poznan-javascript";
+const dataScientistKey =
+  "justjoin:sii-senior-data-scientist---adtech-healthcare-f-m-x--wroclaw-ai";
+
 test("loads the Demo workspace with initial scores and analytics", async ({
   page,
 }) => {
@@ -89,10 +94,8 @@ test("opens an offer from a paginated row and restores the drawer from its URL",
   await row.getByRole("button", { name: /Senior Data Scientist/ }).click();
 
   const drawer = page.getByRole("dialog", { name: /Senior Data Scientist/ });
-  const offerKey =
-    "justjoin:sii-senior-data-scientist---adtech-healthcare-f-m-x--wroclaw-ai";
   await expect(page).toHaveURL(
-    (url) => url.searchParams.get("offer") === offerKey,
+    (url) => url.searchParams.get("offer") === dataScientistKey,
   );
   await expect(
     drawer.getByRole("heading", { name: "Job description" }),
@@ -104,8 +107,13 @@ test("opens an offer from a paginated row and restores the drawer from its URL",
     (url) =>
       !url.searchParams.has("offer") && url.searchParams.get("page") === "2",
   );
+  await expect(row).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL((url) => !url.search);
+  await expect(
+    page.getByRole("button", { name: "Previous page" }),
+  ).toBeDisabled();
+  await expect(row).toHaveCount(0);
   await page.goForward();
   await page.goForward();
   await expect(drawer).toBeVisible();
@@ -126,10 +134,57 @@ test("opens an offer from a paginated row and restores the drawer from its URL",
       !url.searchParams.has("offer") && url.searchParams.get("page") === "2",
   );
   await expect(row.getByRole("cell", { name: "17 / 100" })).toBeVisible();
-  await expect(row.getByText("Queued", { exact: true })).toHaveCount(0);
+  await expect(
+    row.getByRole("checkbox", { name: /^Queue Senior Data Scientist/ }),
+  ).not.toBeChecked();
 
   await page.goBack();
   await expect(drawer).toBeVisible();
+});
+
+test("restores a reloaded shortlist and returns between the queue and offer drawers", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const row = page.getByRole("row", { name: /Senior Fullstack Engineer/ });
+  const checkbox = row.getByRole("checkbox", {
+    name: /^Queue Senior Fullstack Engineer/,
+  });
+  const trigger = page.getByRole("button", { name: "Queue (1)", exact: true });
+  const queue = page.getByRole("dialog", { name: "Analysis queue" });
+  const offer = page.getByRole("dialog", { name: /Senior Fullstack Engineer/ });
+
+  await checkbox.click();
+  await expect(checkbox).toBeChecked();
+  await page.reload();
+  await expect(checkbox).toBeChecked();
+  await trigger.click();
+  await expect(
+    queue.getByRole("list", { name: "Queued offers" }),
+  ).toContainText("Senior Fullstack Engineer");
+  await queue.getByRole("button", { name: "Details", exact: true }).click();
+  await expect(queue).toBeHidden();
+  await expect(offer).toBeVisible();
+  await expect(offer.getByRole("button", { name: "In queue" })).toBeVisible();
+  await expect(page).toHaveURL(
+    (url) => url.searchParams.get("offer") === netguruKey,
+  );
+
+  await offer.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(offer).toBeHidden();
+  await expect(queue).toBeVisible();
+  await expect(page).toHaveURL((url) => !url.searchParams.has("offer"));
+
+  await queue.getByRole("button", { name: "Details", exact: true }).click();
+  await offer.getByRole("button", { name: "Queue (1)", exact: true }).click();
+  await expect(offer).toBeHidden();
+  await expect(queue).toBeVisible();
+  await queue.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(queue).toBeHidden();
+  await expect(offer).toBeVisible();
+  await expect(page).toHaveURL(
+    (url) => url.searchParams.get("offer") === netguruKey,
+  );
 });
 
 test("queues unanalyzed offers across filtered pages and updates scores after the Demo batch", async ({
