@@ -6,6 +6,7 @@ type EmptyStateProps = {
   title: string;
   description: string;
   icon?: ReactNode;
+  action?: ReactNode;
   actionLabel?: string;
   onAction?: () => void;
 };
@@ -14,6 +15,7 @@ export function EmptyState({
   title,
   description,
   icon = <Inbox className="size-5" />,
+  action,
   actionLabel,
   onAction,
 }: EmptyStateProps) {
@@ -29,11 +31,12 @@ export function EmptyState({
         <h3 className="text-sm font-semibold">{title}</h3>
         <p className="text-sm text-muted-foreground">{description}</p>
       </div>
-      {actionLabel && onAction && (
-        <Button type="button" variant="outline" onClick={onAction}>
-          {actionLabel}
-        </Button>
-      )}
+      {action ??
+        (actionLabel && onAction && (
+          <Button type="button" variant="outline" onClick={onAction}>
+            {actionLabel}
+          </Button>
+        ))}
     </div>
   );
 }

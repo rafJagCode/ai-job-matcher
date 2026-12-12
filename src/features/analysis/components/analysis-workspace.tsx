@@ -1,0 +1,445 @@
+"use client";
+
+import {
+  AlertCircle,
+  ArrowLeft,
+  KeyRound,
+  LoaderCircle,
+  Play,
+  TriangleAlert,
+  X,
+} from "lucide-react";
+import Link from "next/link";
+import { useState } from "react";
+import { EmptyState } from "@/components/shared/empty-state";
+import { OffersTableSkeleton } from "@/components/shared/loading-skeleton";
+import { Badge } from "@/components/ui/badge";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Progress } from "@/components/ui/progress";
+import { CompanyAvatar } from "@/features/offers/components/company-avatar";
+import { OfferDetailDrawer } from "@/features/offers/components/offer-detail-drawer";
+import {
+  getOfferKey,
+  sourceNames,
+  workModeLabels,
+} from "@/features/offers/components/offer-display";
+import { formatOfferSalary } from "@/features/offers/salary";
+import type { OfferKey } from "@/features/offers/types";
+import { cn } from "@/lib/utils";
+import { MAX_ANALYSIS_CONCURRENCY, OPENROUTER_MODELS } from "../constants";
+import { useApiKey } from "../context/api-key-context";
+import { useAnalysisRunner } from "../hooks/use-analysis-runner";
+import { activeAnalyses, useAnalysisStore } from "../store/analysis-store";
+import type { AnalysisQueueItem } from "../types";
+import { MatchScoreBadge } from "./match-score-badge";
+
+const warningClass =
+  "flex flex-wrap items-center gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-amber-900 dark:text-amber-200";
+
+function AnalysisControls() {
+  const {
+    mode,
+    queuedKeys,
+    queueItems,
+    concurrency,
+    setConcurrency,
+    setConfigOpen,
+    clearCompleted,
+    clearQueue,
+  } = useAnalysisStore();
+  const { hasApiKey } = useApiKey();
+  const {
+    status,
+    toAnalyzeCount,
+    cachedKeys,
+    completedCount,
+    failedCount,
+    lastError,
+    batchTotal,
+    batchSucceeded,
+    isCheckingCache,
+    isLoadingOffers,
+    run,
+    cancel,
+    retryFailed,
+  } = useAnalysisRunner();
+
+  const running = status === "running";
+  const hasError = failedCount > 0 || Boolean(lastError);
+  const needsKey = mode === "live" && !hasApiKey && toAnalyzeCount > 0;
+  const cannotRun = needsKey || isLoadingOffers || isCheckingCache;
+  // The runner includes newly finished analyses in cachedKeys. Count each offer once.
+  const cached = queuedKeys.filter(
+    (key) => cachedKeys.has(key) && queueItems[key]?.status !== "success",
+  ).length;
+  const counts = {
+    Total: queuedKeys.length,
+    Pending: Math.max(0, toAnalyzeCount - failedCount),
+    Cached: cached,
+    Done: completedCount - cached,
+    Failed: failedCount,
+  };
+  const configureKey = (
+    <Button variant="outline" size="sm" onClick={() => setConfigOpen(true)}>
+      Configure key
+    </Button>
+  );
+
+  return (
+    <Card className="rounded-lg border px-4 ring-0 sm:px-5">
+      <dl className="grid grid-cols-3 gap-y-3 sm:grid-cols-5 sm:divide-x">
+        {Object.entries(counts).map(([label, count]) => (
+          <div key={label} className="space-y-1 sm:px-5 sm:first:pl-0">
+            <dt className="text-xs text-muted-foreground">{label}</dt>
+            <dd
+              className={cn(
+                "text-2xl font-semibold tracking-tight tabular-nums",
+                label === "Failed" && count > 0 && "text-destructive",
+              )}
+            >
+              {count}
+            </dd>
+          </div>
+        ))}
+      </dl>
+
+      {hasError && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center gap-3 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-destructive"
+        >
+          <AlertCircle aria-hidden="true" className="size-4" />
+          <div className="min-w-36 flex-1 wrap-anywhere">
+            <p className="font-semibold">
+              {failedCount > 0
+                ? `${failedCount} ${failedCount === 1 ? "analysis" : "analyses"} failed`
+                : "Analysis stopped"}
+            </p>
+            {lastError && <p>{lastError}</p>}
+          </div>
+          {mode === "live" && configureKey}
+        </div>
+      )}
+      {needsKey && (
+        <div className={warningClass}>
+          <TriangleAlert aria-hidden="true" className="size-4" />
+          <p className="min-w-36 flex-1">
+            Live analysis requires an OpenRouter API key.
+          </p>
+          {!hasError && configureKey}
+        </div>
+      )}
+      {mode === "live" && toAnalyzeCount >= 10 && (
+        <div className={warningClass}>
+          <TriangleAlert aria-hidden="true" className="size-4" />
+          <p>
+            This large batch will send {toAnalyzeCount} API requests. OpenRouter
+            charges may apply.
+          </p>
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center gap-2 border-t pt-4">
+        <label
+          className={cn(
+            "mr-2 flex items-center gap-2 text-sm font-medium",
+            !running && "cursor-pointer",
+          )}
+        >
+          Concurrency
+          <select
+            className="h-8 cursor-pointer rounded-md border border-input bg-background px-2 focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-default disabled:opacity-50"
+            value={concurrency}
+            disabled={running}
+            onChange={(event) => setConcurrency(Number(event.target.value))}
+          >
+            {Array.from({ length: MAX_ANALYSIS_CONCURRENCY }, (_, index) => (
+              <option className="cursor-pointer" key={index} value={index + 1}>
+                {index + 1}
+              </option>
+            ))}
+          </select>
+        </label>
+        {running ? (
+          <Button variant="outline" onClick={cancel}>
+            Cancel
+          </Button>
+        ) : (
+          <Button
+            disabled={cannotRun || toAnalyzeCount === 0}
+            onClick={() => void run()}
+          >
+            <Play aria-hidden="true" />
+            {status === "cancelled" ? "Run remaining" : "Run analysis"}
+          </Button>
+        )}
+        {failedCount > 0 && (
+          <Button
+            variant="outline"
+            disabled={running || cannotRun}
+            onClick={() => void retryFailed()}
+          >
+            Retry failed
+          </Button>
+        )}
+        {isCheckingCache && (
+          <span role="status" className="text-xs text-muted-foreground">
+            Checking cache…
+          </span>
+        )}
+        <div className="flex flex-wrap gap-1 sm:ml-auto">
+          {completedCount > 0 && (
+            <Button variant="ghost" disabled={running} onClick={clearCompleted}>
+              Clear completed
+            </Button>
+          )}
+          <Button
+            variant="ghost"
+            disabled={running || !queuedKeys.length}
+            onClick={clearQueue}
+          >
+            Clear all
+          </Button>
+        </div>
+      </div>
+      {(running || batchTotal > 0) && (
+        <div className="space-y-2">
+          <p className="flex justify-between text-xs font-medium tabular-nums">
+            <span>Progress</span>
+            <span>
+              {batchSucceeded} / {batchTotal} succeeded
+            </span>
+          </p>
+          <Progress
+            aria-label="Analysis progress"
+            value={batchTotal ? (batchSucceeded / batchTotal) * 100 : 0}
+          />
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function OfferStatus({
+  item,
+  score,
+  running,
+}: {
+  item: AnalysisQueueItem | undefined;
+  score: number | undefined;
+  running: boolean;
+}) {
+  if (score !== undefined) return <MatchScoreBadge score={score} />;
+  if (item?.status === "running") {
+    return (
+      <Badge variant="outline">
+        <LoaderCircle aria-hidden="true" className="motion-safe:animate-spin" />
+        Analyzing...
+      </Badge>
+    );
+  }
+  if (item?.status === "error") {
+    return (
+      <div className="space-y-1">
+        <Badge variant="destructive">Failed</Badge>
+        {item.error && (
+          <p className="text-xs wrap-anywhere text-destructive">{item.error}</p>
+        )}
+      </div>
+    );
+  }
+  if (item?.status === "cancelled")
+    return <Badge variant="outline">Cancelled</Badge>;
+  return (
+    <Badge variant="secondary">
+      {running && item?.status === "queued" ? "Queued" : "Pending"}
+    </Badge>
+  );
+}
+
+export function AnalysisWorkspace() {
+  const [selectedOfferKey, setSelectedOfferKey] = useState<OfferKey | null>(
+    null,
+  );
+  const state = useAnalysisStore();
+  const {
+    mode,
+    modelId,
+    queuedKeys,
+    queueItems,
+    lastOffersQuery,
+    setConfigOpen,
+    toggleQueueKey,
+    removeFromQueue,
+  } = state;
+  const activeAnalysesByKey = activeAnalyses(state);
+  const { offersByKey, isLoadingOffers, analyzeSingle, status } =
+    useAnalysisRunner();
+  const selectedOffer = selectedOfferKey
+    ? (offersByKey[selectedOfferKey] ?? null)
+    : null;
+  const offersHref = lastOffersQuery ? `/${lastOffersQuery}` : "/";
+  const model = OPENROUTER_MODELS.find((option) => option.id === modelId);
+
+  return (
+    <main className="mx-auto w-full max-w-7xl space-y-6 px-[1.125rem] py-7 sm:px-4 md:px-6 lg:px-10">
+      <Link
+        href={offersHref}
+        className="inline-flex cursor-pointer items-center gap-2 rounded-sm text-sm text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+      >
+        <ArrowLeft aria-hidden="true" className="size-4" />
+        Back to offers
+      </Link>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="space-y-2.5">
+          <p className="flex items-center gap-2 font-mono text-[0.6875rem] font-semibold tracking-widest text-muted-foreground">
+            <span
+              aria-hidden="true"
+              className="size-1.5 rounded-full bg-primary"
+            />
+            AI EVALUATION
+          </p>
+          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+            Analysis workspace
+          </h1>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <Badge variant="secondary">
+            {mode === "demo" ? "Demo" : "Live"} · {model?.label ?? modelId}
+          </Badge>
+          <Button variant="outline" onClick={() => setConfigOpen(true)}>
+            <KeyRound aria-hidden="true" /> Configure AI &amp; Key
+          </Button>
+        </div>
+      </div>
+
+      <AnalysisControls />
+      {isLoadingOffers ? (
+        <OffersTableSkeleton />
+      ) : queuedKeys.length === 0 ? (
+        <EmptyState
+          title="No offers added for analysis"
+          description="Add offers from the dashboard to compare their match scores here."
+          action={
+            <Link className={buttonVariants()} href={offersHref}>
+              Browse offers
+            </Link>
+          }
+        />
+      ) : (
+        <div className="md:overflow-hidden md:rounded-lg md:border md:bg-card">
+          <table
+            aria-label="Queued offers"
+            className="block w-full table-fixed text-left text-sm md:table"
+          >
+            <thead className="bg-muted/50 text-xs text-muted-foreground max-md:sr-only">
+              <tr className="border-b [&>th]:px-4 [&>th]:py-3 [&>th]:font-medium">
+                <th scope="col">Offer</th>
+                <th scope="col" className="w-[26%]">
+                  Work mode &amp; salary
+                </th>
+                <th scope="col" className="w-[21%]">
+                  Status
+                </th>
+                <th scope="col" className="w-36 text-right">
+                  Actions
+                </th>
+              </tr>
+            </thead>
+            <tbody className="block space-y-3 md:table-row-group md:space-y-0 md:divide-y">
+              {queuedKeys.map((key) => {
+                const offer = offersByKey[key];
+                const title = offer?.title ?? key;
+                return (
+                  <tr
+                    key={key}
+                    className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-lg border bg-card p-4 md:table-row md:border-0 md:[&>td]:p-4"
+                  >
+                    <td className="col-span-2">
+                      <div className="flex items-center gap-3">
+                        <CompanyAvatar
+                          company={offer?.company ?? ""}
+                          url={offer?.companyLogoUrl ?? null}
+                        />
+                        <div className="min-w-0 space-y-1">
+                          <p className="font-medium wrap-anywhere">{title}</p>
+                          <div className="flex flex-wrap items-center gap-2 text-xs wrap-anywhere text-muted-foreground">
+                            {offer ? (
+                              <>
+                                <span>{offer.company}</span>
+                                <Badge variant="outline">
+                                  {sourceNames[offer.source]}
+                                </Badge>
+                              </>
+                            ) : (
+                              "Offer unavailable"
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="col-span-2 text-xs leading-relaxed wrap-anywhere">
+                      {offer && (
+                        <>
+                          <p>{workModeLabels[offer.workMode]}</p>
+                          <p className="text-muted-foreground">
+                            {formatOfferSalary(offer)}
+                          </p>
+                        </>
+                      )}
+                    </td>
+                    <td>
+                      <OfferStatus
+                        item={queueItems[key]}
+                        score={activeAnalysesByKey[key]?.result.matchScore}
+                        running={status === "running"}
+                      />
+                    </td>
+                    <td>
+                      <div className="flex justify-end gap-1">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={!offer}
+                          onClick={() => setSelectedOfferKey(key)}
+                        >
+                          Details
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={`Remove ${title}`}
+                          onClick={() => removeFromQueue(key)}
+                        >
+                          <X aria-hidden="true" />
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <OfferDetailDrawer
+        offer={selectedOffer}
+        analysis={
+          selectedOfferKey
+            ? (activeAnalysesByKey[selectedOfferKey] ?? null)
+            : null
+        }
+        isQueued={
+          selectedOfferKey !== null && queuedKeys.includes(selectedOfferKey)
+        }
+        open={selectedOffer !== null}
+        onOpenChange={(open) => {
+          if (!open) setSelectedOfferKey(null);
+        }}
+        onAnalyzeOffer={(offer) => void analyzeSingle(getOfferKey(offer))}
+        onToggleQueue={toggleQueueKey}
+      />
+    </main>
+  );
+}

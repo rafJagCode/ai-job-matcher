@@ -1,6 +1,7 @@
 "use client";
 
 import { Database } from "lucide-react";
+import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { AppHeader } from "@/components/layout/app-header";
@@ -20,6 +21,7 @@ import { useOffers } from "@/features/offers/hooks/use-offers";
 import type { OfferKey } from "@/features/offers/types";
 
 function Workspace() {
+  const searchParams = useSearchParams();
   const returnToQueue = useRef(false);
   const returnToOfferKey = useRef<OfferKey | null>(null);
   const { hasApiKey } = useApiKey();
@@ -27,6 +29,7 @@ function Workspace() {
     mode,
     isConfigOpen,
     setConfigOpen,
+    setLastOffersQuery,
     queuedKeys,
     queueItems,
     demoAnalysesByKey,
@@ -93,6 +96,10 @@ function Workspace() {
     lastError,
     status,
   } = useAnalysisRunner(activeOfferKeys);
+
+  useEffect(() => {
+    setLastOffersQuery(window.location.search);
+  }, [searchParams, setLastOffersQuery]);
 
   useEffect(() => {
     if (selectedOfferKey === null) {
