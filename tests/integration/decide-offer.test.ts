@@ -10,6 +10,8 @@ import {
 } from "@/features/analysis/constants";
 import { getOfferKey } from "@/features/offers/filtering";
 import type { UnifiedOffer } from "@/features/offers/types";
+import { DEMO_DECISIONS } from "@/mocks/demo-decisions";
+import { MOCK_OFFERS } from "@/mocks/offers";
 import {
   buildCanonicalOfferPayload,
   computeDecisionCacheKey,
@@ -229,4 +231,21 @@ describe("callOpenRouterDecision", () => {
       code,
     });
   });
+});
+
+it("provides a precomputed demo decision for every offer", () => {
+  expect(Object.keys(DEMO_DECISIONS)).toEqual(MOCK_OFFERS.map(getOfferKey));
+  for (const [offerKey, fixture] of Object.entries(DEMO_DECISIONS)) {
+    expect(fixture).toMatchObject({
+      offerKey,
+      mode: "demo",
+      modelId: "demo-simulated",
+      decisionPrompt: DEFAULT_DECISION_PROMPT,
+      cached: false,
+    });
+    const [min, max] =
+      fixture.decision === "pass" ? [0.75, 0.96] : [0.08, 0.35];
+    expect(fixture.probability).toBeGreaterThanOrEqual(min);
+    expect(fixture.probability).toBeLessThanOrEqual(max);
+  }
 });
