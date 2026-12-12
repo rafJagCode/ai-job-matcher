@@ -131,7 +131,7 @@ test("filters the queue locally and restores the selection with Back", async ({
     page.getByRole("link", { name: "Go to analysis →" }),
   ).toHaveAttribute("href", "/analysis");
   await expect(all).toHaveAttribute("aria-pressed", "true");
-  await row.getByRole("checkbox").click();
+  await row.getByRole("button", { name: /to analysis queue$/ }).click();
   await page.getByRole("button", { name: "Next page" }).click();
   await expect(page).toHaveURL(/page=2/);
   const initialRequests = requests.length;
@@ -164,7 +164,7 @@ test("opens an offer from a paginated row and restores the drawer from its URL",
   await page.getByRole("button", { name: "Next page" }).click();
   await expect(page).toHaveURL((url) => url.searchParams.get("page") === "2");
   const row = table.getByRole("row", { name: /Senior Data Scientist/ });
-  await row.getByRole("button", { name: /Senior Data Scientist/ }).click();
+  await row.getByRole("button", { name: /^Senior Data Scientist/ }).click();
 
   const drawer = page.getByRole("dialog", { name: /Senior Data Scientist/ });
   await expect(page).toHaveURL(
@@ -208,8 +208,8 @@ test("opens an offer from a paginated row and restores the drawer from its URL",
   );
   await expect(row.getByRole("cell", { name: "17 / 100" })).toBeVisible();
   await expect(
-    row.getByRole("checkbox", { name: /^Queue Senior Data Scientist/ }),
-  ).not.toBeChecked();
+    row.getByRole("button", { name: /to analysis queue$/ }),
+  ).toHaveAttribute("aria-pressed", "false");
 
   await page.goBack();
   await expect(drawer).toBeVisible();
@@ -220,17 +220,15 @@ test("restores a reloaded shortlist and returns between the queue and offer draw
 }) => {
   await page.goto("/");
   const row = page.getByRole("row", { name: /Senior Fullstack Engineer/ });
-  const checkbox = row.getByRole("checkbox", {
-    name: /^Queue Senior Fullstack Engineer/,
-  });
+  const queueButton = row.getByRole("button", { name: /to analysis queue$/ });
   const trigger = page.getByRole("button", { name: "Queue (1)", exact: true });
   const queue = page.getByRole("dialog", { name: "Analysis queue" });
   const offer = page.getByRole("dialog", { name: /Senior Fullstack Engineer/ });
 
-  await checkbox.click();
-  await expect(checkbox).toBeChecked();
+  await queueButton.click();
+  await expect(queueButton).toHaveAttribute("aria-pressed", "true");
   await page.reload();
-  await expect(checkbox).toBeChecked();
+  await expect(queueButton).toHaveAttribute("aria-pressed", "true");
   await trigger.click();
   await expect(
     queue.getByRole("list", { name: "Queued offers" }),
@@ -269,23 +267,25 @@ test("queues unanalyzed offers across filtered pages and updates scores after th
   const javaRow = table.getByRole("row", {
     name: /Senior Java Back-End Developer/,
   });
-  const selectVisible = table.getByRole("checkbox", {
-    name: "Queue all offers on this page",
+  const visibleButtons = table.getByRole("button", {
+    name: /to analysis queue$/,
   });
-  const javaCheckbox = javaRow.getByRole("checkbox", {
-    name: /^Queue Senior Java/,
+  const javaButton = javaRow.getByRole("button", {
+    name: /to analysis queue$/,
   });
 
   await expect(javaRow.getByText("Not analyzed")).toBeVisible();
-  await selectVisible.click();
-  await expect(javaCheckbox).toBeChecked();
+  await expect(visibleButtons).toHaveCount(2);
+  for (const button of await visibleButtons.all()) await button.click();
+  await expect(javaButton).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "Queue (2)", exact: true }).click();
   await expect(queue.getByText(/1 cached.*1 to analyze/)).toBeVisible();
   await queue.getByRole("button", { name: "Close", exact: true }).click();
-  await selectVisible.click();
+  await expect(visibleButtons).toHaveCount(2);
+  for (const button of await visibleButtons.all()) await button.click();
   await expect(page.getByRole("button", { name: /^Queue \(/ })).toHaveCount(0);
 
-  await javaCheckbox.click();
+  await javaButton.click();
   await page.getByRole("button", { name: "Add filtered to analysis" }).click();
   await expect(
     page.getByText("Added 1 unanalyzed offer to queue (1 already analyzed)"),
@@ -298,7 +298,7 @@ test("queues unanalyzed offers across filtered pages and updates scores after th
   );
   await queue.getByRole("button", { name: "Close", exact: true }).click();
   await expect(javaRow.getByRole("cell", { name: "32 / 100" })).toBeVisible();
-  await expect(javaCheckbox).not.toBeChecked();
+  await expect(javaButton).toHaveAttribute("aria-pressed", "false");
 
   await page.getByRole("button", { name: "Next page" }).click();
   await expect(
@@ -341,7 +341,7 @@ test("isolates Demo scores from Live mode and keeps the BYOK key in memory", asy
   await expect(table.getByText("Not analyzed")).toHaveCount(6);
   await expect(analytics.getByText("42 /100", { exact: true })).toHaveCount(0);
   await netguru
-    .getByRole("button", { name: /Senior Fullstack Engineer/ })
+    .getByRole("button", { name: /^Senior Fullstack Engineer/ })
     .click();
   const offerDrawer = page.getByRole("dialog", {
     name: /Senior Fullstack Engineer/,
@@ -428,7 +428,7 @@ test("loads cached Live scores into the table, analytics, and offer drawer witho
   ).toBeVisible();
 
   await netguru
-    .getByRole("button", { name: /Senior Fullstack Engineer/ })
+    .getByRole("button", { name: /^Senior Fullstack Engineer/ })
     .click();
   const drawer = page.getByRole("dialog", {
     name: /Senior Fullstack Engineer/,
