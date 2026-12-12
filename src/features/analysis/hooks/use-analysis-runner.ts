@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useShallow } from "zustand/react/shallow";
 import type { OfferKey } from "@/features/offers/types";
@@ -41,12 +41,9 @@ const CACHE_CHECK_DELAY_MS = 250;
 const MAX_CACHE_STATUS_KEYS = 200;
 const RATE_LIMIT_RETRY_DELAY_MS = 1000;
 
-type CacheStatusInput = Pick<
-  AnalysisStoreState,
-  "queuedKeys" | "modelId" | "userPrompt"
->;
+type CacheConfiguration = Pick<AnalysisStoreState, "modelId" | "userPrompt">;
+type CacheStatusInput = CacheConfiguration & { offerKeys: OfferKey[] };
 type CachePreview = CacheStatusInput & {
-  cachedKeys: string[];
   isCheckingCache: boolean;
 };
 
@@ -183,14 +180,14 @@ function updateQueueItem(
 
 function isSameCacheInput(first: CacheStatusInput, second: CacheStatusInput) {
   return (
-    first.queuedKeys === second.queuedKeys &&
+    first.offerKeys === second.offerKeys &&
     isSameCacheConfiguration(first, second)
   );
 }
 
 function isSameCacheConfiguration(
-  first: CacheStatusInput,
-  second: CacheStatusInput,
+  first: CacheConfiguration,
+  second: CacheConfiguration,
 ) {
   return (
     first.modelId === second.modelId && first.userPrompt === second.userPrompt
@@ -198,22 +195,22 @@ function isSameCacheConfiguration(
 }
 
 async function requestCacheStatus(
-  { queuedKeys, modelId, userPrompt }: CacheStatusInput,
+  { offerKeys, modelId, userPrompt }: CacheStatusInput,
   signal: AbortSignal,
 ): Promise<AnalyzeStatusResponse["cached"]> {
   const cached: AnalyzeStatusResponse["cached"] = {};
 
   for (
     let start = 0;
-    start < queuedKeys.length;
+    start < offerKeys.length;
     start += MAX_CACHE_STATUS_KEYS
   ) {
     signal.throwIfAborted();
-    const offerKeys = queuedKeys.slice(start, start + MAX_CACHE_STATUS_KEYS);
+    const batch = offerKeys.slice(start, start + MAX_CACHE_STATUS_KEYS);
     const response = await fetch("/api/analyze/status", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ offerKeys, modelId, userPrompt }),
+      body: JSON.stringify({ offerKeys: batch, modelId, userPrompt }),
       signal,
     });
     if (!response.ok)
@@ -231,7 +228,9 @@ async function requestCacheStatus(
  * use precomputed fixtures. Live runs check the cache and send the in-memory
  * API key in request headers when model execution is needed.
  */
-export function useAnalysisRunner(): UseAnalysisRunnerResult {
+export function useAnalysisRunner(
+  activeOfferKeys: OfferKey[] = [],
+): UseAnalysisRunnerResult {
   const { apiKey, hasApiKey } = useApiKey();
   const {
     mode,
@@ -240,6 +239,7 @@ export function useAnalysisRunner(): UseAnalysisRunnerResult {
     modelId,
     userPrompt,
     demoAnalysesByKey,
+    liveAnalysesByKey,
     status,
     lastError,
     batchTotal,
@@ -252,6 +252,7 @@ export function useAnalysisRunner(): UseAnalysisRunnerResult {
       modelId: state.modelId,
       userPrompt: state.userPrompt,
       demoAnalysesByKey: state.demoAnalysesByKey,
+      liveAnalysesByKey: state.liveAnalysesByKey,
       status: state.runnerStatus,
       lastError: state.lastError,
       batchTotal: state.batchTotal,
@@ -263,61 +264,73 @@ export function useAnalysisRunner(): UseAnalysisRunnerResult {
   const cacheController = useRef<AbortController | null>(null);
   const cacheTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [cachePreview, setCachePreview] = useState<CachePreview | null>(null);
+  const activeOfferKeysJson = JSON.stringify(activeOfferKeys);
+  const activeKeys = useMemo(
+    (): OfferKey[] => JSON.parse(activeOfferKeysJson),
+    [activeOfferKeysJson],
+  );
+  const hasActiveOffers = activeKeys.length > 0;
+  const cacheOfferKeys = hasActiveOffers ? activeKeys : queuedKeys;
+  const shouldCheckCache =
+    mode === "live" &&
+    cacheOfferKeys.length > 0 &&
+    (hasActiveOffers || status !== "running");
 
   const refreshCacheStatus = useCallback(async () => {
     if (cacheTimer.current !== null) clearTimeout(cacheTimer.current);
     cacheTimer.current = null;
     cacheController.current?.abort();
 
-    const { mode, queuedKeys, modelId, userPrompt, setManyLiveAnalyses } =
-      useAnalysisStore.getState();
-    if (mode === "demo" || queuedKeys.length === 0) return;
+    const state = useAnalysisStore.getState();
+    const { mode, queuedKeys, modelId, userPrompt } = state;
+    const offerKeys = hasActiveOffers ? activeKeys : queuedKeys;
+    if (mode === "demo" || offerKeys.length === 0) return;
 
     const controller = new AbortController();
     cacheController.current = controller;
-    const input = { queuedKeys, modelId, userPrompt };
+    const input = { offerKeys, modelId, userPrompt };
     const isCurrent = () => {
       const state = useAnalysisStore.getState();
       return (
         !controller.signal.aborted &&
         state.mode === "live" &&
-        isSameCacheInput(input, state)
+        isSameCacheConfiguration(input, state) &&
+        (hasActiveOffers || state.queuedKeys === offerKeys)
       );
     };
 
-    setCachePreview((preview) => ({
-      ...input,
-      cachedKeys:
-        preview && isSameCacheConfiguration(preview, input)
-          ? preview.cachedKeys
-          : [],
-      isCheckingCache: true,
-    }));
+    setCachePreview({ ...input, isCheckingCache: true });
     try {
-      const cached = await requestCacheStatus(input, controller.signal);
-      if (!isCurrent()) return;
+      let cached: AnalyzeStatusResponse["cached"];
+      let previousAnalyses: AnalysisStoreState["liveAnalysesByKey"];
+      // Recheck if a Live analysis finished after the server read the cache.
+      do {
+        previousAnalyses = useAnalysisStore.getState().liveAnalysesByKey;
+        cached = await requestCacheStatus(input, controller.signal);
+        if (!isCurrent()) return;
+      } while (
+        hasActiveOffers &&
+        previousAnalyses !== useAnalysisStore.getState().liveAnalysesByKey
+      );
 
-      setManyLiveAnalyses(cached);
-      setCachePreview({
-        ...input,
-        cachedKeys: Object.keys(cached),
-        isCheckingCache: false,
-      });
+      if (hasActiveOffers) state.replaceLiveAnalyses(cached);
+      else state.setManyLiveAnalyses(cached);
+      setCachePreview({ ...input, isCheckingCache: false });
     } catch {
       if (!isCurrent()) return;
-      setCachePreview({ ...input, cachedKeys: [], isCheckingCache: false });
+      setCachePreview({ ...input, isCheckingCache: false });
       toast.error("Could not check the Live analysis cache.");
     } finally {
       if (cacheController.current === controller)
         cacheController.current = null;
     }
-  }, []);
+  }, [activeKeys, hasActiveOffers]);
 
   useEffect(() => {
-    if (mode === "live" && queuedKeys.length > 0 && status !== "running") {
+    if (shouldCheckCache) {
       cacheTimer.current = setTimeout(
         () => void refreshCacheStatus(),
-        CACHE_CHECK_DELAY_MS,
+        hasActiveOffers ? 0 : CACHE_CHECK_DELAY_MS,
       );
     }
 
@@ -326,7 +339,14 @@ export function useAnalysisRunner(): UseAnalysisRunnerResult {
       cacheTimer.current = null;
       cacheController.current?.abort();
     };
-  }, [mode, queuedKeys, modelId, userPrompt, status, refreshCacheStatus]);
+  }, [
+    cacheOfferKeys,
+    hasActiveOffers,
+    modelId,
+    userPrompt,
+    refreshCacheStatus,
+    shouldCheckCache,
+  ]);
 
   const cancel = useCallback(() => {
     const controller = abortController.current;
@@ -340,6 +360,7 @@ export function useAnalysisRunner(): UseAnalysisRunnerResult {
     const unsubscribe = useAnalysisStore.subscribe((state, previous) => {
       if (
         state.mode !== previous.mode ||
+        (state.mode === "live" && !isSameCacheConfiguration(state, previous)) ||
         (state.runnerStatus === "idle" && previous.runnerStatus === "running")
       ) {
         abortController.current?.abort();
@@ -498,7 +519,10 @@ export function useAnalysisRunner(): UseAnalysisRunnerResult {
       state.completeAnalysis(analysis, runningItem, false);
       if (finishesQueue) toast.success("Analyzed 1 offer. Queue complete!");
     } catch (error) {
-      if (!controller.signal.aborted) {
+      if (controller.signal.aborted) {
+        if (runningItem && queuedItem)
+          updateQueueItem(runningItem, queuedItem.status, queuedItem.error);
+      } else {
         const message = analysisErrorMessage(error, state.mode);
         if (runningItem) updateQueueItem(runningItem, "error", message);
         toast.error(message);
@@ -508,18 +532,9 @@ export function useAnalysisRunner(): UseAnalysisRunnerResult {
     }
   }
 
-  const cacheInput = { queuedKeys, modelId, userPrompt };
-  const livePreview =
-    cachePreview && isSameCacheConfiguration(cachePreview, cacheInput)
-      ? cachePreview
-      : null;
-  const liveCachedKeys = new Set(livePreview?.cachedKeys);
+  const analysesByKey = mode === "demo" ? demoAnalysesByKey : liveAnalysesByKey;
   const cachedKeys = new Set(
-    queuedKeys.filter((key) =>
-      mode === "demo"
-        ? Boolean(demoAnalysesByKey[key])
-        : liveCachedKeys.has(key),
-    ),
+    queuedKeys.filter((key) => Boolean(analysesByKey[key])),
   );
   const failedCount = queuedKeys.filter(
     (key) => queueItems[key]?.status === "error",
@@ -531,12 +546,14 @@ export function useAnalysisRunner(): UseAnalysisRunnerResult {
     refreshCacheStatus,
     analyzeSingle,
     isCheckingCache:
-      mode === "live" &&
-      queuedKeys.length > 0 &&
-      status !== "running" &&
-      (!livePreview ||
-        !isSameCacheInput(livePreview, cacheInput) ||
-        livePreview.isCheckingCache),
+      shouldCheckCache &&
+      (!cachePreview ||
+        !isSameCacheInput(cachePreview, {
+          offerKeys: cacheOfferKeys,
+          modelId,
+          userPrompt,
+        }) ||
+        cachePreview.isCheckingCache),
     cachedKeys,
     cachedCount: cachedKeys.size,
     toAnalyzeCount: queuedKeys.length - cachedKeys.size,

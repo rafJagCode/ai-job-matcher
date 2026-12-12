@@ -61,6 +61,7 @@ export type AnalysisStoreActions = {
   setDemoAnalysis: (key: OfferKey, analysis: OfferAnalysis) => void;
   setLiveAnalysis: (key: OfferKey, analysis: OfferAnalysis) => void;
   setManyLiveAnalyses: (analyses: Record<string, OfferAnalysis>) => void;
+  replaceLiveAnalyses: (analyses: Record<string, OfferAnalysis>) => void;
   completeAnalysis: (
     analysis: OfferAnalysis,
     item: AnalysisQueueItem | undefined,
@@ -128,9 +129,17 @@ const createAnalysisState: StateCreator<AnalysisStore> = (set, get) => ({
             queueItems: createQueueItems(state.queuedKeys),
           },
     ),
-  setModelId: (modelId) => set({ modelId }),
-  setUserPrompt: (userPrompt) => set({ userPrompt }),
-  resetUserPrompt: () => set({ userPrompt: DEFAULT_USER_PROMPT }),
+  setModelId: (modelId) =>
+    set((state) =>
+      state.modelId === modelId ? state : { modelId, liveAnalysesByKey: {} },
+    ),
+  setUserPrompt: (userPrompt) =>
+    set((state) =>
+      state.userPrompt === userPrompt
+        ? state
+        : { userPrompt, liveAnalysesByKey: {} },
+    ),
+  resetUserPrompt: () => get().setUserPrompt(DEFAULT_USER_PROMPT),
   addToQueue: (keys) =>
     set((state) => {
       const queuedKeys = new Set(state.queuedKeys);
@@ -229,6 +238,14 @@ const createAnalysisState: StateCreator<AnalysisStore> = (set, get) => ({
       },
     }));
   },
+  replaceLiveAnalyses: (analyses) =>
+    set({
+      liveAnalysesByKey: Object.fromEntries(
+        Object.entries(analyses).filter(
+          ([, analysis]) => analysis.mode === "live",
+        ),
+      ),
+    }),
   completeAnalysis: (analysis, item, fromBatch) =>
     set((state) => {
       if (state.mode !== analysis.mode) return state;

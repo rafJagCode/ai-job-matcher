@@ -1,4 +1,9 @@
 import { expect, test } from "@playwright/test";
+import {
+  DEFAULT_OPENROUTER_MODEL_ID,
+  DEFAULT_USER_PROMPT,
+} from "../../src/features/analysis/constants";
+import type { OfferAnalysis } from "../../src/features/analysis/types";
 
 const netguruKey =
   "justjoin:netguru-senior-fullstack-engineer-node-js-python-typescript---freelance-poznan-javascript";
@@ -275,6 +280,9 @@ test("queues unanalyzed offers across filtered pages and updates scores after th
 test("isolates Demo scores from Live mode and keeps the BYOK key in memory", async ({
   page,
 }) => {
+  await page.route("**/api/analyze/status", (route) =>
+    route.fulfill({ json: { cached: {}, uncachedKeys: [] } }),
+  );
   await page.goto("/");
   const table = page.getByRole("table", { name: "Job offers" });
   const analytics = page.getByRole("region", { name: "Analytics overview" });
@@ -325,5 +333,64 @@ test("isolates Demo scores from Live mode and keeps the BYOK key in memory", asy
   await page.reload();
   await expect(
     page.getByRole("button", { name: "Configure AI & Key (No key)" }),
+  ).toBeVisible();
+});
+
+test("loads cached Live scores into the table, analytics, and offer drawer without a key or queue", async ({
+  page,
+}) => {
+  const cached: OfferAnalysis = {
+    offerKey: netguruKey,
+    result: {
+      matchScore: 91,
+      reasoning: "Strong alignment with TypeScript and backend tooling.",
+      strengths: [],
+      gaps: [],
+      uncertainties: [],
+    },
+    mode: "live",
+    modelId: DEFAULT_OPENROUTER_MODEL_ID,
+    cached: true,
+    analyzedAt: "2026-01-01T12:00:00Z",
+  };
+  await page.route("**/api/analyze/status", (route) =>
+    route.fulfill({
+      json: { cached: { [netguruKey]: cached }, uncachedKeys: [] },
+    }),
+  );
+  await page.goto("/");
+  const netguru = page.getByRole("row", { name: /Senior Fullstack Engineer/ });
+  await expect(netguru.getByRole("cell", { name: "58 / 100" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Configure AI & Key (No key)" }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Queue \(/ })).toHaveCount(0);
+
+  const statusRequest = page.waitForRequest("**/api/analyze/status");
+  await page.getByRole("button", { name: "Live (BYOK)" }).click();
+  const request = await statusRequest;
+  expect(request.method()).toBe("POST");
+  expect(request.headers()).not.toHaveProperty("x-openrouter-api-key");
+  expect(request.postDataJSON()).toEqual({
+    offerKeys: expect.arrayContaining([netguruKey, dataScientistKey]),
+    modelId: DEFAULT_OPENROUTER_MODEL_ID,
+    userPrompt: DEFAULT_USER_PROMPT,
+  });
+  await expect(netguru.getByRole("cell", { name: "91 / 100" })).toBeVisible();
+  await expect(
+    page
+      .getByRole("region", { name: "Analytics overview" })
+      .getByText("91 /100", { exact: true }),
+  ).toBeVisible();
+
+  await netguru
+    .getByRole("button", { name: /Senior Fullstack Engineer/ })
+    .click();
+  const drawer = page.getByRole("dialog", {
+    name: /Senior Fullstack Engineer/,
+  });
+  await expect(drawer.getByText(cached.result.reasoning)).toBeVisible();
+  await expect(
+    drawer.getByRole("button", { name: "Add to queue", exact: true }),
   ).toBeVisible();
 });

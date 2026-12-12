@@ -82,6 +82,7 @@ function Workspace() {
     analysesByKey: activeAnalysesByKey,
     queuedKeys,
   });
+  const activeOfferKeys = Object.keys(offersByKey) as OfferKey[];
   const {
     run,
     cancel,
@@ -95,7 +96,7 @@ function Workspace() {
     failedCount,
     lastError,
     status,
-  } = useAnalysisRunner();
+  } = useAnalysisRunner(activeOfferKeys);
 
   useEffect(() => {
     if (selectedOfferKey === null) {
