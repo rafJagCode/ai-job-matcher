@@ -11,6 +11,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { GlobalByokKeyDialog } from "@/features/analysis/components/byok-key-dialog";
 import { ModeSwitcher } from "@/features/analysis/components/mode-switcher";
 import { useApiKey } from "@/features/analysis/context/api-key-context";
 import { useAnalysisRunner } from "@/features/analysis/hooks/use-analysis-runner";
@@ -87,6 +88,7 @@ export function AppHeader() {
                   size="lg"
                   className="relative size-9 bg-card text-[0.8125rem] sm:w-auto dark:bg-card"
                   aria-label={`Configure AI & Key (${keyStatus})`}
+                  aria-haspopup="dialog"
                   onClick={() => setConfigOpen(true)}
                 />
               }
@@ -138,6 +140,7 @@ export function AppHeader() {
           </Tooltip>
         </div>
       </div>
+      <GlobalByokKeyDialog />
     </header>
   );
 }

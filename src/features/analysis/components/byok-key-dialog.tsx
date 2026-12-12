@@ -1,7 +1,8 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import { Eye, EyeOff, KeyRound } from "lucide-react";
-import { type FormEvent, useId, useRef, useState } from "react";
+import { type FormEvent, type Ref, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,26 +14,25 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import {
+  DEFAULT_ANALYSIS_MODELS,
+  DEFAULT_DECISION_MODELS,
+  DEFAULT_DECISION_PROMPT,
   DEFAULT_USER_PROMPT,
-  OPENROUTER_MODELS,
 } from "@/features/analysis/constants";
 import type { AiMode, OpenRouterModelId } from "@/features/analysis/types";
 import { useApiKey } from "../context/api-key-context";
+import { OpenRouterModelsResponseSchema } from "../schemas";
 import { useAnalysisStore } from "../store/analysis-store";
+import { ModelCombobox } from "./model-combobox";
 
 type AiConfiguration = {
   apiKey: string;
   modelId: OpenRouterModelId;
   userPrompt: string;
+  decisionModelId: OpenRouterModelId;
+  decisionPrompt: string;
 };
 
 type ByokKeyDialogProps = AiConfiguration & {
@@ -43,40 +43,115 @@ type ByokKeyDialogProps = AiConfiguration & {
   onClearKey: () => void;
 };
 
-const modelItems = OPENROUTER_MODELS.map(({ id, label }) => ({
-  value: id,
+type PromptFieldProps = {
+  label: string;
+  value: string;
+  defaultValue: string;
+  inputRef: Ref<HTMLTextAreaElement>;
+  error?: string;
+  onChange: (value: string) => void;
+};
+
+function PromptField({
   label,
-}));
+  value,
+  defaultValue,
+  inputRef,
+  error,
+  onChange,
+}: PromptFieldProps) {
+  const id = useId();
+  return (
+    <div role="group" aria-labelledby={`${id}-label`} className="space-y-1.5">
+      <div className="flex min-h-7 flex-wrap items-center justify-between gap-x-2">
+        <Label id={`${id}-label`} htmlFor={id} className="cursor-pointer">
+          {label}
+        </Label>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="text-muted-foreground"
+          onClick={() => onChange(defaultValue)}
+        >
+          Reset to default
+        </Button>
+      </div>
+      <Textarea
+        ref={inputRef}
+        id={id}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        required
+        aria-invalid={Boolean(error)}
+        aria-describedby={error ? `${id}-error` : undefined}
+        className="max-h-52 min-h-24 resize-y"
+      />
+      {error && (
+        <p id={`${id}-error`} className="text-sm text-destructive" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
 
 function ConfigurationForm({
   apiKey,
   modelId,
   userPrompt,
+  decisionModelId,
+  decisionPrompt,
   onSave,
   onClearKey,
 }: Omit<ByokKeyDialogProps, "open" | "onOpenChange" | "mode">) {
   const [draftApiKey, setDraftApiKey] = useState(apiKey);
   const [draftModelId, setDraftModelId] = useState(modelId);
-  const [draftPrompt, setDraftPrompt] = useState(userPrompt);
+  const [draftUserPrompt, setDraftUserPrompt] = useState(userPrompt);
+  const [draftDecisionModelId, setDraftDecisionModelId] =
+    useState(decisionModelId);
+  const [draftDecisionPrompt, setDraftDecisionPrompt] =
+    useState(decisionPrompt);
   const [showKey, setShowKey] = useState(false);
-  const [promptInvalid, setPromptInvalid] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
   const id = useId();
   const keyInput = useRef<HTMLInputElement>(null);
-  const promptInput = useRef<HTMLTextAreaElement>(null);
+  const userPromptInput = useRef<HTMLTextAreaElement>(null);
+  const decisionPromptInput = useRef<HTMLTextAreaElement>(null);
+  const {
+    data: catalog,
+    isPending,
+    isError,
+  } = useQuery({
+    queryKey: ["openrouter-models"],
+    queryFn: async ({ signal }) => {
+      const response = await fetch("/api/models", { signal });
+      if (!response.ok) throw new Error("Unable to load OpenRouter models.");
+      return OpenRouterModelsResponseSchema.parse(await response.json());
+    },
+    staleTime: 60 * 60 * 1000,
+    retry: false,
+  });
 
   function submitConfiguration(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const prompt = draftPrompt.trim();
-    if (!prompt) {
-      setPromptInvalid(true);
-      promptInput.current?.focus();
+    setSubmitted(true);
+    const screeningCriteria = draftDecisionPrompt.trim();
+    const developerProfile = draftUserPrompt.trim();
+    if (!screeningCriteria || !developerProfile) {
+      const invalidInput = screeningCriteria
+        ? userPromptInput
+        : decisionPromptInput;
+      invalidInput.current?.focus();
       return;
     }
 
     onSave({
       apiKey: draftApiKey.trim(),
       modelId: draftModelId,
-      userPrompt: prompt,
+      userPrompt: developerProfile,
+      decisionModelId: draftDecisionModelId,
+      decisionPrompt: screeningCriteria,
     });
   }
 
@@ -85,11 +160,6 @@ function ConfigurationForm({
     setShowKey(false);
     onClearKey();
     keyInput.current?.focus();
-  }
-
-  function changePrompt(value: string) {
-    setDraftPrompt(value);
-    setPromptInvalid(false);
   }
 
   return (
@@ -142,78 +212,51 @@ function ConfigurationForm({
         </div>
       </div>
 
-      <div className="space-y-2">
-        <Label htmlFor={`${id}-model`} className="cursor-pointer">
-          Model
-        </Label>
-        <Select<OpenRouterModelId>
-          items={modelItems}
-          value={draftModelId}
-          onValueChange={(value) => {
-            if (value !== null) setDraftModelId(value);
-          }}
-        >
-          <SelectTrigger
-            id={`${id}-model`}
-            className="w-full data-[size=default]:h-10"
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent alignItemWithTrigger={false}>
-            {OPENROUTER_MODELS.map(({ id, label, description }) => (
-              <SelectItem
-                key={id}
-                value={id}
-                label={label}
-                className="px-2.5 py-2 pr-8"
-              >
-                <span className="block whitespace-normal">
-                  <span className="block font-medium">{label}</span>
-                  <span className="block text-xs text-muted-foreground">
-                    {description}
-                  </span>
-                </span>
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-
-      <div className="space-y-1.5">
-        <div className="flex min-h-7 flex-wrap items-center justify-between gap-x-2">
-          <Label htmlFor={`${id}-prompt`} className="cursor-pointer">
-            Developer profile &amp; preferences
-          </Label>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="text-muted-foreground"
-            onClick={() => changePrompt(DEFAULT_USER_PROMPT)}
-          >
-            Reset to default
-          </Button>
-        </div>
-        <Textarea
-          ref={promptInput}
-          id={`${id}-prompt`}
-          value={draftPrompt}
-          onChange={(event) => changePrompt(event.target.value)}
-          required
-          aria-invalid={promptInvalid}
-          aria-describedby={promptInvalid ? `${id}-prompt-error` : undefined}
-          className="max-h-52 min-h-24 resize-y"
-        />
-        {promptInvalid && (
-          <p
-            id={`${id}-prompt-error`}
-            className="text-sm text-destructive"
-            role="alert"
-          >
-            Enter your developer profile and preferences.
-          </p>
-        )}
-      </div>
+      <ModelCombobox
+        label="Analysis model"
+        models={catalog?.analysisModels ?? DEFAULT_ANALYSIS_MODELS}
+        defaults={DEFAULT_ANALYSIS_MODELS}
+        value={draftModelId}
+        onChange={setDraftModelId}
+      />
+      <ModelCombobox
+        label="Decision model"
+        models={catalog?.decisionModels ?? DEFAULT_DECISION_MODELS}
+        defaults={DEFAULT_DECISION_MODELS}
+        value={draftDecisionModelId}
+        onChange={setDraftDecisionModelId}
+      />
+      {(isPending || isError || catalog?.isFallback) && (
+        <p role="status" className="text-xs text-muted-foreground">
+          {isPending
+            ? "Loading OpenRouter models…"
+            : "Live catalog unavailable. Showing default models."}
+        </p>
+      )}
+      <PromptField
+        label="Screening criteria (Decision prompt)"
+        value={draftDecisionPrompt}
+        defaultValue={DEFAULT_DECISION_PROMPT}
+        inputRef={decisionPromptInput}
+        onChange={setDraftDecisionPrompt}
+        error={
+          submitted && !draftDecisionPrompt.trim()
+            ? "Enter your screening criteria."
+            : undefined
+        }
+      />
+      <PromptField
+        label="Developer profile (Analysis prompt)"
+        value={draftUserPrompt}
+        defaultValue={DEFAULT_USER_PROMPT}
+        inputRef={userPromptInput}
+        onChange={setDraftUserPrompt}
+        error={
+          submitted && !draftUserPrompt.trim()
+            ? "Enter your developer profile and preferences."
+            : undefined
+        }
+      />
 
       <Button type="submit" size="lg" className="px-3.5">
         Save configuration
@@ -230,8 +273,12 @@ export function GlobalByokKeyDialog() {
     mode,
     modelId,
     userPrompt,
+    decisionModelId,
+    decisionPrompt,
     setModelId,
     setUserPrompt,
+    setDecisionModelId,
+    setDecisionPrompt,
   } = useAnalysisStore();
 
   return (
@@ -242,10 +289,14 @@ export function GlobalByokKeyDialog() {
       apiKey={apiKey}
       modelId={modelId}
       userPrompt={userPrompt}
+      decisionModelId={decisionModelId}
+      decisionPrompt={decisionPrompt}
       onSave={(next) => {
         setApiKey(next.apiKey);
         setModelId(next.modelId);
         setUserPrompt(next.userPrompt);
+        setDecisionModelId(next.decisionModelId);
+        setDecisionPrompt(next.decisionPrompt);
         toast.success("AI configuration saved.");
       }}
       onClearKey={() => {
@@ -269,7 +320,7 @@ export function ByokKeyDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         initialFocus={titleRef}
-        className="max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl bg-card text-card-foreground sm:max-w-md sm:p-5 data-closed:animate-none"
+        className="max-h-[85vh] overflow-y-auto overscroll-contain rounded-2xl bg-card text-card-foreground supports-[height:100dvh]:max-h-[85dvh] sm:max-w-lg sm:p-5 data-closed:animate-none"
       >
         <DialogHeader className="gap-3">
           <span className="flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">

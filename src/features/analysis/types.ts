@@ -31,12 +31,6 @@ export type DecisionVerdict = z.infer<typeof DecisionVerdictSchema>;
 export type OfferDecision = z.infer<typeof OfferDecisionSchema>;
 export type DecisionFilter = z.infer<typeof DecisionFilterSchema>;
 
-export type OpenRouterModelOption = {
-  id: OpenRouterModelId;
-  label: string;
-  description: string;
-};
-
 export type AnalysisItemStatus =
   "idle" | "queued" | "running" | "success" | "error" | "cancelled";
 

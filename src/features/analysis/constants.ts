@@ -9,31 +9,6 @@ export const MAX_ANALYSIS_CONCURRENCY = 5;
 export const DEFAULT_OPENROUTER_MODEL_ID = "openai/gpt-4o-mini";
 export const DEFAULT_DECISION_MODEL_ID = "google/gemini-decision-1";
 
-export const OPENROUTER_MODEL_IDS = [
-  "openai/gpt-4o-mini",
-  "openai/gpt-4.1-mini",
-  "google/gemini-2.0-flash-001",
-] as const;
-
-export const OPENROUTER_MODELS = [
-  {
-    id: OPENROUTER_MODEL_IDS[0],
-    label: "GPT-4o mini",
-    description: "OpenAI's compact GPT-4o model for everyday analysis.",
-  },
-  {
-    id: OPENROUTER_MODEL_IDS[1],
-    label: "GPT-4.1 mini",
-    description:
-      "OpenAI's compact GPT-4.1 model for detailed instruction following.",
-  },
-  {
-    id: OPENROUTER_MODEL_IDS[2],
-    label: "Gemini 2.0 Flash",
-    description: "Google's Gemini 2.0 model designed for fast responses.",
-  },
-];
-
 export const DEFAULT_ANALYSIS_MODELS: OpenRouterModelCatalogItem[] = [
   {
     id: DEFAULT_OPENROUTER_MODEL_ID,
