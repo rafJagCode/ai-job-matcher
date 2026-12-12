@@ -13,10 +13,12 @@ import {
   ArrowUp,
   ArrowUpDown,
   Building2,
+  Check,
   ChevronLeft,
   ChevronRight,
   CircleHelp,
   MapPin,
+  Plus,
   Radio,
 } from "lucide-react";
 import { Fragment, type MouseEvent } from "react";
@@ -24,7 +26,6 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { ErrorState } from "@/components/shared/error-state";
 import { OffersTableSkeleton } from "@/components/shared/loading-skeleton";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { MatchScoreBadge } from "@/features/analysis/components/match-score-badge";
 import type {
   AnalysisQueueItem,
@@ -59,7 +60,6 @@ type OffersTableProps = {
   isLoading?: boolean;
   error?: string | null;
   onToggleQueue: (offerKey: OfferKey) => void;
-  onToggleAllVisible: (offerKeys: OfferKey[], checked: boolean) => void;
   onSelectOffer: (offer: UnifiedOffer) => void;
   onPageChange: (page: number) => void;
   onSortChange: (sortBy: OfferSortField) => void;
@@ -76,7 +76,6 @@ const workModeIcons = {
 
 const tagClass =
   "rounded-sm border px-1.5 py-0.5 font-mono text-[0.625rem] text-muted-foreground";
-const checkboxClass = "not-data-checked:border-muted-foreground/75";
 const rowClass =
   "cursor-pointer transition-colors hover:bg-muted/50 has-focus-visible:bg-muted/50";
 
@@ -184,23 +183,43 @@ function OfferSkills({ skills }: { skills: UnifiedOffer["skills"] }) {
   );
 }
 
-function OfferCheckbox({
+function OfferQueueButton({
   offer,
   queuedKeys,
   onToggleQueue,
 }: Pick<OffersTableProps, "queuedKeys" | "onToggleQueue"> & {
   offer: UnifiedOffer;
 }) {
-  const key = getOfferKey(offer);
+  const offerKey = getOfferKey(offer);
+  const queued = queuedKeys.has(offerKey);
+  const Icon = queued ? Check : Plus;
+  const label = queued ? "Added" : "Add";
 
   return (
-    <Checkbox
-      aria-label={`Queue ${offer.title} at ${offer.company}`}
-      checked={queuedKeys.has(key)}
-      onCheckedChange={() => onToggleQueue(key)}
-      onClick={(event) => event.stopPropagation()}
-      className={checkboxClass}
-    />
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      aria-label={`${label} ${offer.title} at ${offer.company} to analysis queue`}
+      aria-pressed={queued}
+      className={cn(
+        "w-20 rounded-full",
+        queued &&
+          "border-amber-500/40 bg-amber-500/10 text-amber-900 hover:bg-amber-500/20 hover:text-amber-900 dark:border-amber-400/40 dark:bg-amber-400/10 dark:text-amber-200 dark:hover:bg-amber-400/20 dark:hover:text-amber-200",
+      )}
+      onClick={(event) => {
+        event.stopPropagation();
+        onToggleQueue(offerKey);
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.stopPropagation();
+        }
+      }}
+    >
+      <Icon aria-hidden="true" />
+      {label}
+    </Button>
   );
 }
 
@@ -234,13 +253,6 @@ const features = tableFeatures({
 
 const columns: ColumnDef<typeof features, UnifiedOffer>[] = [
   {
-    id: "queue",
-    cell: ({ row, table }) =>
-      table.options.meta && (
-        <OfferCheckbox offer={row.original} {...table.options.meta} />
-      ),
-  },
-  {
     id: "title",
     header: "Job offer",
     cell: ({ row }) => <OfferHeading offer={row.original} />,
@@ -266,6 +278,14 @@ const columns: ColumnDef<typeof features, UnifiedOffer>[] = [
     cell: ({ row, table }) =>
       table.options.meta && (
         <OfferScore offer={row.original} {...table.options.meta} />
+      ),
+  },
+  {
+    id: "queue",
+    header: "Queue",
+    cell: ({ row, table }) =>
+      table.options.meta && (
+        <OfferQueueButton offer={row.original} {...table.options.meta} />
       ),
   },
   {
@@ -377,7 +397,6 @@ export function OffersTable({
   isLoading,
   error,
   onToggleQueue,
-  onToggleAllVisible,
   onSelectOffer,
   onPageChange,
   onSortChange,
@@ -438,33 +457,17 @@ export function OffersTable({
     );
   }
 
-  const visibleKeys = rows.map(({ original }) => getOfferKey(original));
-  const allQueued = visibleKeys.every((key) => queuedKeys.has(key));
-  const someQueued = visibleKeys.some((key) => queuedKeys.has(key));
-  const selectAll = (
-    <Checkbox
-      aria-label="Queue all offers on this page"
-      checked={allQueued}
-      indeterminate={someQueued && !allQueued}
-      onCheckedChange={(checked) => onToggleAllVisible(visibleKeys, checked)}
-      className={cn(
-        checkboxClass,
-        "data-indeterminate:border-primary data-indeterminate:bg-primary data-indeterminate:before:h-0.5 data-indeterminate:before:w-2 data-indeterminate:before:rounded-full data-indeterminate:before:bg-primary-foreground dark:data-indeterminate:bg-primary data-indeterminate:[&_[data-slot=checkbox-indicator]]:hidden",
-      )}
-    />
-  );
-
   return (
     <>
       <table className="hidden w-full table-fixed text-left md:table">
         <caption className="sr-only">Job offers</caption>
         <colgroup>
-          <col className="w-11 lg:w-13" />
           <col />
           <col className="w-[15%]" />
           <col className="w-[15%]" />
-          <col className="w-[19%]" />
+          <col className="w-[15%] lg:w-[19%]" />
           <col className="w-30 lg:w-[16%]" />
+          <col className="w-22" />
           <col className="w-8 lg:w-13" />
         </colgroup>
         <thead className="border-b bg-muted/40 font-mono text-[0.6875rem] tracking-wide text-muted-foreground uppercase">
@@ -495,12 +498,8 @@ export function OffersTable({
                           : "descending"
                         : undefined
                     }
-                    className={cn(
-                      "h-9 pr-2 font-medium",
-                      id === "queue" && "pl-4 lg:pl-5",
-                    )}
+                    className="h-9 pr-2 font-medium first:pl-4 lg:first:pl-5"
                   >
-                    {id === "queue" && selectAll}
                     {id === "open" && (
                       <span className="sr-only">Open offer</span>
                     )}
@@ -538,10 +537,7 @@ export function OffersTable({
               {row.getAllCells().map((cell) => (
                 <td
                   key={cell.id}
-                  className={cn(
-                    "h-[4.25rem] py-3 pr-2 align-middle",
-                    cell.column.id === "queue" && "pl-4 lg:pl-5",
-                  )}
+                  className="h-[4.25rem] py-3 pr-2 align-middle first:pl-4 lg:first:pl-5"
                 >
                   {flexRender(cell.column.columnDef.cell, cell.getContext())}
                 </td>
@@ -551,44 +547,36 @@ export function OffersTable({
         </tbody>
       </table>
 
-      <div className="space-y-2.5 p-3 md:hidden">
-        <label className="flex w-fit cursor-pointer items-center gap-2 px-1 py-1 text-xs text-muted-foreground">
-          {selectAll}
-          Queue all on this page
-        </label>
-        <ul className="space-y-2.5" aria-label="Job offers">
-          {rows.map(({ id, original: offer }) => (
-            <li
-              key={id}
-              onClick={(event) => openOffer(event, offer)}
-              className={cn(
-                rowClass,
-                "grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-2 gap-y-3 rounded-lg border p-3",
-                queuedKeys.has(id) && "border-primary/40 bg-primary/5",
-              )}
-            >
-              <div className="pt-2">
-                <OfferCheckbox offer={offer} {...meta} />
-              </div>
-              <OfferHeading offer={offer} />
-              <ChevronRight
-                aria-hidden="true"
-                className="mt-2 size-4 text-muted-foreground"
-              />
-              <div className="col-start-2 col-end-4 space-y-2.5">
+      <ul className="space-y-2.5 p-3 md:hidden" aria-label="Job offers">
+        {rows.map(({ id, original: offer }) => (
+          <li
+            key={id}
+            onClick={(event) => openOffer(event, offer)}
+            className={cn(
+              rowClass,
+              "grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-2 gap-y-3 rounded-lg border p-3",
+              queuedKeys.has(id) && "border-primary/40 bg-primary/5",
+            )}
+          >
+            <OfferHeading offer={offer} />
+            <ChevronRight
+              aria-hidden="true"
+              className="mt-2 size-4 text-muted-foreground"
+            />
+            <div className="col-span-2 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
                 <OfferScore offer={offer} {...meta} />
-                <div className="grid grid-cols-2 gap-3">
-                  <OfferWorkMode offer={offer} />
-                  <OfferSalary offer={offer} />
-                </div>
-                {offer.skills.length > 0 && (
-                  <OfferSkills skills={offer.skills} />
-                )}
+                <OfferQueueButton offer={offer} {...meta} />
               </div>
-            </li>
-          ))}
-        </ul>
-      </div>
+              <div className="grid grid-cols-2 gap-3">
+                <OfferWorkMode offer={offer} />
+                <OfferSalary offer={offer} />
+              </div>
+              {offer.skills.length > 0 && <OfferSkills skills={offer.skills} />}
+            </div>
+          </li>
+        ))}
+      </ul>
 
       <OffersPagination
         page={page}

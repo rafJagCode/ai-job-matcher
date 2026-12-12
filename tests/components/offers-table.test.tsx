@@ -59,25 +59,28 @@ const frontendAnalysis: OfferAnalysis = {
 };
 
 function renderTable(overrides: Partial<Props> = {}) {
+  const onParentKeyDown = vi.fn();
   render(
-    <OffersTable
-      offers={[frontendOffer, backendOffer]}
-      analysesByKey={{ [frontendAnalysis.offerKey]: frontendAnalysis }}
-      queuedKeys={new Set()}
-      queueItems={{}}
-      page={1}
-      pageSize={20}
-      totalCount={2}
-      sortBy="publishedAt"
-      sortDir="desc"
-      onToggleQueue={vi.fn()}
-      onToggleAllVisible={vi.fn()}
-      onSelectOffer={vi.fn()}
-      onPageChange={vi.fn()}
-      onSortChange={vi.fn()}
-      {...overrides}
-    />,
+    <div onKeyDown={onParentKeyDown}>
+      <OffersTable
+        offers={[frontendOffer, backendOffer]}
+        analysesByKey={{ [frontendAnalysis.offerKey]: frontendAnalysis }}
+        queuedKeys={new Set()}
+        queueItems={{}}
+        page={1}
+        pageSize={20}
+        totalCount={2}
+        sortBy="publishedAt"
+        sortDir="desc"
+        onToggleQueue={vi.fn()}
+        onSelectOffer={vi.fn()}
+        onPageChange={vi.fn()}
+        onSortChange={vi.fn()}
+        {...overrides}
+      />
+    </div>,
   );
+  return { onParentKeyDown };
 }
 
 function desktopTable() {
@@ -157,22 +160,44 @@ describe("OffersTable", () => {
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
-  it("toggles the queue from a row checkbox without opening the offer", async () => {
-    const user = userEvent.setup();
-    const onToggleQueue = vi.fn();
-    const onSelectOffer = vi.fn();
-    renderTable({ onToggleQueue, onSelectOffer });
+  describe.each(["table", "list"])("queue actions in the offers %s", (role) => {
+    it.each([
+      { label: "Add", queued: false },
+      { label: "Added", queued: true },
+    ])(
+      "toggles $label by click, Enter, and Space without opening the offer",
+      async ({ label, queued }) => {
+        const user = userEvent.setup();
+        const onToggleQueue = vi.fn();
+        const onSelectOffer = vi.fn();
+        const offerKey = "justjoin:frontend-engineer";
+        const { onParentKeyDown } = renderTable({
+          queuedKeys: new Set(queued ? [offerKey] : []),
+          onToggleQueue,
+          onSelectOffer,
+        });
 
-    await user.click(
-      desktopTable().getByRole("checkbox", {
-        name: "Queue Frontend Engineer at Example Studio",
-      }),
-    );
+        const offers = within(screen.getByRole(role, { name: "Job offers" }));
+        expect(offers.queryByRole("checkbox")).not.toBeInTheDocument();
+        const button = offers.getByRole("button", {
+          name: `${label} Frontend Engineer at Example Studio to analysis queue`,
+          pressed: queued,
+        });
+        expect(button).toHaveTextContent(label);
 
-    expect(onToggleQueue).toHaveBeenCalledExactlyOnceWith(
-      "justjoin:frontend-engineer",
+        await user.click(button);
+        expect(onToggleQueue).toHaveBeenCalledExactlyOnceWith(offerKey);
+
+        button.focus();
+        for (const key of ["{Enter}", "[Space]"]) {
+          onToggleQueue.mockClear();
+          await user.keyboard(key);
+          expect(onToggleQueue).toHaveBeenCalledExactlyOnceWith(offerKey);
+        }
+        expect(onParentKeyDown).not.toHaveBeenCalled();
+        expect(onSelectOffer).not.toHaveBeenCalled();
+      },
     );
-    expect(onSelectOffer).not.toHaveBeenCalled();
   });
 
   it("selects the offer and focuses its title button when a desktop row is clicked", async () => {

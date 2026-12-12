@@ -244,10 +244,6 @@ function Workspace() {
               error={error}
               onRetry={refetch}
               onToggleQueue={toggleQueueKey}
-              onToggleAllVisible={(keys, checked) => {
-                if (checked) addToQueue(keys);
-                else keys.forEach(removeFromQueue);
-              }}
               onPageChange={setPage}
               onSelectOffer={(offer) => setSelectedOfferKey(getOfferKey(offer))}
               onSortChange={(field) =>
