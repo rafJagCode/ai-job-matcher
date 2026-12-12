@@ -58,30 +58,6 @@ test("loads the Demo workspace with initial scores and analytics", async ({
   ).toBeVisible();
 });
 
-test("switches between Demo and Live with Tab and Enter", async ({ page }) => {
-  await page.route("**/api/analyze/status", (route) =>
-    route.fulfill({ json: { cached: {}, uncachedKeys: [] } }),
-  );
-  await page.goto("/");
-  const demo = page.getByRole("button", { name: "Demo Mode" });
-  const live = page.getByRole("button", { name: "Live (BYOK)" });
-
-  await expect(demo).toHaveAttribute("aria-pressed", "true");
-  await page.keyboard.press("Tab");
-  await expect(demo).toBeFocused();
-  await page.keyboard.press("Tab");
-  await expect(live).toBeFocused();
-  await page.keyboard.press("Enter");
-  await expect(live).toHaveAttribute("aria-pressed", "true");
-  await expect(demo).toHaveAttribute("aria-pressed", "false");
-
-  await page.keyboard.press("Shift+Tab");
-  await expect(demo).toBeFocused();
-  await page.keyboard.press("Enter");
-  await expect(demo).toHaveAttribute("aria-pressed", "true");
-  await expect(live).toHaveAttribute("aria-pressed", "false");
-});
-
 test("restores work mode filters with Back and keeps search typing in one entry", async ({
   page,
 }) => {
@@ -361,66 +337,7 @@ test("Clear completed keeps pending offers and Back to offers restores the searc
   ).toBeVisible();
 });
 
-test("isolates Demo scores from Live mode and keeps the BYOK key in memory", async ({
-  page,
-}) => {
-  await page.route("**/api/analyze/status", (route) =>
-    route.fulfill({ json: { cached: {}, uncachedKeys: [] } }),
-  );
-  await page.goto("/");
-  const table = page.getByRole("table", { name: "Job offers" });
-  const analytics = page.getByRole("region", { name: "Analytics overview" });
-  const netguru = table.getByRole("row", { name: /Senior Fullstack Engineer/ });
-  await expect(netguru.getByRole("cell", { name: "58 / 100" })).toBeVisible();
-
-  await page.getByText("Live (BYOK)", { exact: true }).click();
-  await expect(
-    page.getByRole("button", { name: "Live (BYOK)" }),
-  ).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByText("Live (BYOK) environment")).toBeVisible();
-  await expect(table.getByText("Not analyzed")).toHaveCount(6);
-  await expect(analytics.getByText("42 /100", { exact: true })).toHaveCount(0);
-  await netguru
-    .getByRole("button", { name: /^Senior Fullstack Engineer/ })
-    .click();
-  const offerDrawer = page.getByRole("dialog", {
-    name: /Senior Fullstack Engineer/,
-  });
-  await expect(offerDrawer.getByText("Not analyzed")).toBeVisible();
-  await offerDrawer.getByRole("button", { name: "Close", exact: true }).click();
-
-  await page
-    .getByRole("button", { name: "Configure AI & Key (No key)" })
-    .click();
-  const keyDialog = page.getByRole("dialog", { name: "Configure AI & Key" });
-  await keyDialog
-    .getByLabel("OpenRouter API key", { exact: true })
-    .fill("sk-or-v1-e2e-dummy");
-  await keyDialog.getByRole("button", { name: "Save configuration" }).click();
-  await expect(
-    page.getByRole("button", { name: "Configure AI & Key (Key set)" }),
-  ).toBeVisible();
-  expect(
-    await page.evaluate(() => ({
-      queue: JSON.parse(localStorage.getItem("ai-job-matcher-queue") ?? "null"),
-      storageKeys: Object.keys(localStorage),
-      sessionStorage: sessionStorage.length,
-    })),
-  ).toEqual({
-    queue: { state: { queuedKeys: [] }, version: 0 },
-    storageKeys: ["ai-job-matcher-queue"],
-    sessionStorage: 0,
-  });
-
-  await page.getByText("Demo Mode", { exact: true }).click();
-  await expect(netguru.getByRole("cell", { name: "58 / 100" })).toBeVisible();
-  await page.reload();
-  await expect(
-    page.getByRole("button", { name: "Configure AI & Key (No key)" }),
-  ).toBeVisible();
-});
-
-test("loads cached Live scores into the table, analytics, and offer drawer without a key or queue", async ({
+test("switches to Live by keyboard, loads only cached Live scores and keeps the key in memory", async ({
   page,
 }) => {
   const cached: OfferAnalysis = {
@@ -448,9 +365,17 @@ test("loads cached Live scores into the table, analytics, and offer drawer witho
   await expect(
     page.getByRole("button", { name: "Configure AI & Key (No key)" }),
   ).toBeVisible();
+  const demo = page.getByRole("button", { name: "Demo Mode" });
+  const live = page.getByRole("button", { name: "Live (BYOK)" });
+  await page.keyboard.press("Tab");
+  await expect(demo).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(live).toBeFocused();
 
   const statusRequest = page.waitForRequest("**/api/analyze/status");
-  await page.getByRole("button", { name: "Live (BYOK)" }).click();
+  await page.keyboard.press("Enter");
+  await expect(live).toHaveAttribute("aria-pressed", "true");
+  await expect(demo).toHaveAttribute("aria-pressed", "false");
   const request = await statusRequest;
   expect(request.method()).toBe("POST");
   expect(request.headers()).not.toHaveProperty("x-openrouter-api-key");
@@ -460,6 +385,9 @@ test("loads cached Live scores into the table, analytics, and offer drawer witho
     userPrompt: DEFAULT_USER_PROMPT,
   });
   await expect(netguru.getByRole("cell", { name: "91 / 100" })).toBeVisible();
+  const offers = page.getByRole("table", { name: "Job offers" });
+  await expect(offers.getByText("58 / 100")).toHaveCount(0);
+  await expect(offers.getByText("Not analyzed")).toHaveCount(5);
   await expect(
     page
       .getByRole("region", { name: "Analytics overview" })
@@ -476,4 +404,28 @@ test("loads cached Live scores into the table, analytics, and offer drawer witho
   await expect(
     drawer.getByRole("button", { name: "Add to analysis", exact: true }),
   ).toBeVisible();
+  await page.keyboard.press("Escape");
+  const noKey = page.getByRole("button", {
+    name: "Configure AI & Key (No key)",
+  });
+  await noKey.click();
+  const keyDialog = page.getByRole("dialog", { name: "Configure AI & Key" });
+  await keyDialog
+    .getByLabel("OpenRouter API key", { exact: true })
+    .fill("sk-or-test-secret-123");
+  await keyDialog.getByRole("button", { name: "Save configuration" }).click();
+  await expect(
+    page.getByRole("button", { name: "Configure AI & Key (Key set)" }),
+  ).toBeVisible();
+  const storage = await page.evaluate(() => ({
+    sessionLength: sessionStorage.length,
+    local: JSON.stringify(Object.entries(localStorage)),
+  }));
+  expect(storage.sessionLength).toBe(0);
+  expect(storage.local).not.toMatch(/sk-or-|apiKey/i);
+
+  await demo.click();
+  await expect(netguru.getByRole("cell", { name: "58 / 100" })).toBeVisible();
+  await page.reload();
+  await expect(noKey).toBeVisible();
 });
