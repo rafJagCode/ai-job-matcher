@@ -1,15 +1,18 @@
+import type { OpenRouterModelCatalogItem } from "./types";
+
 export const ANALYSIS_SCHEMA_VERSION = "v1";
 
 export const DEFAULT_ANALYSIS_CONCURRENCY = 3;
 export const MAX_ANALYSIS_CONCURRENCY = 5;
+
+export const DEFAULT_OPENROUTER_MODEL_ID = "openai/gpt-4o-mini";
+export const DEFAULT_DECISION_MODEL_ID = "google/gemini-decision-1";
 
 export const OPENROUTER_MODEL_IDS = [
   "openai/gpt-4o-mini",
   "openai/gpt-4.1-mini",
   "google/gemini-2.0-flash-001",
 ] as const;
-
-export const DEFAULT_OPENROUTER_MODEL_ID = "openai/gpt-4o-mini";
 
 export const OPENROUTER_MODELS = [
   {
@@ -27,6 +30,55 @@ export const OPENROUTER_MODELS = [
     id: OPENROUTER_MODEL_IDS[2],
     label: "Gemini 2.0 Flash",
     description: "Google's Gemini 2.0 model designed for fast responses.",
+  },
+];
+
+export const DEFAULT_ANALYSIS_MODELS: OpenRouterModelCatalogItem[] = [
+  {
+    id: DEFAULT_OPENROUTER_MODEL_ID,
+    name: "OpenAI: GPT-4o-mini",
+    description: "OpenAI's compact GPT-4o model for everyday analysis.",
+    pricingPrompt: "0.00000015",
+    pricingCompletion: "0.0000006",
+  },
+  {
+    id: "google/gemini-3.1-flash-lite",
+    name: "Google: Gemini 3.1 Flash Lite",
+    description:
+      "Google's lightweight Gemini model for fast structured output.",
+    pricingPrompt: "0.00000025",
+    pricingCompletion: "0.0000015",
+  },
+  {
+    id: "nvidia/nemotron-3.5-super-vl:free",
+    name: "NVIDIA: Nemotron 3.5 Super VL",
+    description: "NVIDIA's multimodal Nemotron model on a free endpoint.",
+    pricingPrompt: "0",
+    pricingCompletion: "0",
+  },
+];
+
+export const DEFAULT_DECISION_MODELS: OpenRouterModelCatalogItem[] = [
+  {
+    id: DEFAULT_DECISION_MODEL_ID,
+    name: "Google: Gemini Decision 1",
+    description: "Google's model for structured decisions with probabilities.",
+    pricingPrompt: "0.0000001",
+    pricingCompletion: "0",
+  },
+  {
+    id: "openai/gpt-6-luna-decisions",
+    name: "OpenAI: GPT-6 Luna Decisions",
+    description: "OpenAI's Luna model for structured decisions.",
+    pricingPrompt: "0.0000001",
+    pricingCompletion: "0",
+  },
+  {
+    id: "typesafe/jev-1.14",
+    name: "Typesafe: JEV 1.14",
+    description: "Typesafe's low-latency model for structured decisions.",
+    pricingPrompt: "0.000000042",
+    pricingCompletion: "0",
   },
 ];
 

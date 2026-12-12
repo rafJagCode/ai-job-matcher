@@ -1,8 +1,21 @@
 import { z } from "zod";
-import { OPENROUTER_MODEL_IDS } from "./constants";
 
 export const AiModeSchema = z.enum(["demo", "live"]);
-export const OpenRouterModelIdSchema = z.enum(OPENROUTER_MODEL_IDS);
+export const OpenRouterModelIdSchema = z.string().trim().min(1).max(200);
+
+export const OpenRouterModelCatalogItemSchema = z.object({
+  id: OpenRouterModelIdSchema,
+  name: z.string().trim().min(1),
+  description: z.string().nullable(),
+  pricingPrompt: z.string().nullable(),
+  pricingCompletion: z.string().nullable(),
+});
+
+export const OpenRouterModelsResponseSchema = z.object({
+  analysisModels: z.array(OpenRouterModelCatalogItemSchema),
+  decisionModels: z.array(OpenRouterModelCatalogItemSchema),
+  isFallback: z.boolean(),
+});
 
 export const AnalysisOutputSchema = z.object({
   matchScore: z.number().int().min(0).max(100),

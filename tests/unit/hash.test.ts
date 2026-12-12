@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  DEFAULT_OPENROUTER_MODEL_ID,
-  OPENROUTER_MODEL_IDS,
-} from "@/features/analysis/constants";
+import { DEFAULT_OPENROUTER_MODEL_ID } from "@/features/analysis/constants";
 import type { UnifiedOffer } from "@/features/offers/types";
 import {
   buildCanonicalOfferPayload,
@@ -160,7 +157,7 @@ describe("computeAnalysisCacheKey", () => {
   const analysisChanges: [string, Partial<Omit<CacheKeyInput, "offer">>][] = [
     ["systemPrompt", { systemPrompt: "Focus on transferable skills." }],
     ["userPrompt", { userPrompt: "I prefer fully remote roles." }],
-    ["modelId", { modelId: OPENROUTER_MODEL_IDS[1] }],
+    ["modelId", { modelId: "openai/gpt-4.1-mini" }],
     ["schemaVersion", { schemaVersion: "v2" }],
   ];
 

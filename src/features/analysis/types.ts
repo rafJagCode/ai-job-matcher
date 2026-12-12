@@ -6,7 +6,9 @@ import type {
   AnalyzeOfferRequestSchema,
   AnalyzeStatusRequestSchema,
   OfferAnalysisSchema,
+  OpenRouterModelCatalogItemSchema,
   OpenRouterModelIdSchema,
+  OpenRouterModelsResponseSchema,
 } from "./schemas";
 
 export type AiMode = z.infer<typeof AiModeSchema>;
@@ -15,6 +17,13 @@ export type AnalysisOutput = z.infer<typeof AnalysisOutputSchema>;
 export type OfferAnalysis = z.infer<typeof OfferAnalysisSchema>;
 export type AnalyzeOfferRequest = z.infer<typeof AnalyzeOfferRequestSchema>;
 export type AnalyzeStatusRequest = z.infer<typeof AnalyzeStatusRequestSchema>;
+
+export type OpenRouterModelCatalogItem = z.infer<
+  typeof OpenRouterModelCatalogItemSchema
+>;
+export type OpenRouterModelsResponse = z.infer<
+  typeof OpenRouterModelsResponseSchema
+>;
 
 export type OpenRouterModelOption = {
   id: OpenRouterModelId;

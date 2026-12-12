@@ -30,7 +30,10 @@ import { formatOfferSalary } from "@/features/offers/salary";
 import type { OfferKey } from "@/features/offers/types";
 import { DEFAULT_PAGE_SIZE } from "@/lib/pagination";
 import { cn } from "@/lib/utils";
-import { MAX_ANALYSIS_CONCURRENCY, OPENROUTER_MODELS } from "../constants";
+import {
+  DEFAULT_ANALYSIS_MODELS,
+  MAX_ANALYSIS_CONCURRENCY,
+} from "../constants";
 import { useApiKey } from "../context/api-key-context";
 import { useAnalysisRunner } from "../hooks/use-analysis-runner";
 import { activeAnalyses, useAnalysisStore } from "../store/analysis-store";
@@ -287,7 +290,7 @@ export function AnalysisWorkspace() {
     ? (offersByKey[selectedOfferKey] ?? null)
     : null;
   const offersHref = lastOffersQuery ? `/${lastOffersQuery}` : "/";
-  const model = OPENROUTER_MODELS.find((option) => option.id === modelId);
+  const model = DEFAULT_ANALYSIS_MODELS.find((option) => option.id === modelId);
   const pageCount = Math.max(
     1,
     Math.ceil(queuedKeys.length / DEFAULT_PAGE_SIZE),
@@ -326,7 +329,7 @@ export function AnalysisWorkspace() {
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <Badge variant="secondary">
-            {mode === "demo" ? "Demo" : "Live"} · {model?.label ?? modelId}
+            {mode === "demo" ? "Demo" : "Live"} · {model?.name ?? modelId}
           </Badge>
           <Button variant="outline" onClick={() => setConfigOpen(true)}>
             <KeyRound aria-hidden="true" /> Configure AI &amp; Key
