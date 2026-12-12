@@ -1,6 +1,8 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  DEFAULT_DECISION_MODEL_ID,
+  DEFAULT_DECISION_PROMPT,
   DEFAULT_OPENROUTER_MODEL_ID,
   DEFAULT_USER_PROMPT,
 } from "@/features/analysis/constants";
@@ -52,6 +54,19 @@ describe("analysis store persistence", () => {
       error: "Analysis failed",
     });
     state.setUserPrompt("Private developer profile");
+    expect(state.decisionModelId).toBe(DEFAULT_DECISION_MODEL_ID);
+    expect(state.decisionPrompt).toBe(DEFAULT_DECISION_PROMPT);
+    state.setDecisionModelId("example/my-decision-model");
+    state.setDecisionPrompt("Private screening criteria");
+    expect(useAnalysisStore.getState()).toMatchObject({
+      decisionModelId: "example/my-decision-model",
+      decisionPrompt: "Private screening criteria",
+    });
+    state.resetDecisionPrompt();
+    expect(useAnalysisStore.getState().decisionPrompt).toBe(
+      DEFAULT_DECISION_PROMPT,
+    );
+    state.setDecisionPrompt("Private screening criteria");
     state.setDemoAnalysis(offerKey, demoAnalysis);
     state.setLiveAnalysis(offerKey, {
       ...demoAnalysis,
@@ -85,6 +100,8 @@ describe("analysis store persistence", () => {
         [secondKey]: { offerKey: secondKey, status: "queued", error: null },
       },
       userPrompt: DEFAULT_USER_PROMPT,
+      decisionModelId: DEFAULT_DECISION_MODEL_ID,
+      decisionPrompt: DEFAULT_DECISION_PROMPT,
       isConfigOpen: false,
       lastOffersQuery: "",
     });

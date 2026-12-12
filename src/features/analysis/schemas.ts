@@ -30,9 +30,30 @@ export const OfferAnalysisSchema = z.object({
   result: AnalysisOutputSchema,
   mode: AiModeSchema,
   modelId: z.string().min(1),
+  userPrompt: z.string().min(1).optional(),
   cached: z.boolean(),
   analyzedAt: z.string().min(1),
 });
+
+export const DecisionVerdictSchema = z.enum(["pass", "reject"]);
+
+export const OfferDecisionSchema = z.object({
+  offerKey: z.string().min(1),
+  decision: DecisionVerdictSchema,
+  probability: z.number().min(0).max(1),
+  modelId: OpenRouterModelIdSchema,
+  decisionPrompt: z.string().min(1),
+  mode: AiModeSchema,
+  cached: z.boolean(),
+  decidedAt: z.string().min(1),
+});
+
+export const DecisionFilterSchema = z.enum([
+  "all",
+  "passed",
+  "rejected",
+  "unscreened",
+]);
 
 const UserPromptSchema = z.string().trim().min(1).max(4000);
 

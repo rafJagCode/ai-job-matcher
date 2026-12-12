@@ -1,6 +1,7 @@
 import type { OpenRouterModelCatalogItem } from "./types";
 
 export const ANALYSIS_SCHEMA_VERSION = "v1";
+export const DECISION_SCHEMA_VERSION = "v1";
 
 export const DEFAULT_ANALYSIS_CONCURRENCY = 3;
 export const MAX_ANALYSIS_CONCURRENCY = 5;
@@ -88,3 +89,5 @@ Return a structured result with matchScore, reasoning, strengths, gaps, and unce
 matchScore must be an integer from 0 to 100 and represents fit to the candidate's criteria, not the probability of receiving a job offer.`;
 
 export const DEFAULT_USER_PROMPT = `I'm a mid-level frontend developer with three years of experience building web apps with React, Next.js, and TypeScript. I also work with Tailwind CSS, REST APIs, and component testing. I prefer remote roles and product teams building accessible web apps with a modern React stack.`;
+
+export const DEFAULT_DECISION_PROMPT = `Pass frontend roles suited to a mid-level React and TypeScript developer, including roles that use Next.js. Reject roles that focus on unrelated work or require an incompatible core stack or seniority. Pass ambiguous offers for further analysis.`;

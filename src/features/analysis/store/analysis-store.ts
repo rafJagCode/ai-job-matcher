@@ -11,6 +11,8 @@ import {
 } from "@/mocks/demo-analyses";
 import {
   DEFAULT_ANALYSIS_CONCURRENCY,
+  DEFAULT_DECISION_MODEL_ID,
+  DEFAULT_DECISION_PROMPT,
   DEFAULT_OPENROUTER_MODEL_ID,
   DEFAULT_USER_PROMPT,
   MAX_ANALYSIS_CONCURRENCY,
@@ -29,6 +31,8 @@ export type AnalysisStoreState = {
   mode: AiMode;
   modelId: OpenRouterModelId;
   userPrompt: string;
+  decisionModelId: OpenRouterModelId;
+  decisionPrompt: string;
   queuedKeys: OfferKey[];
   queueItems: Record<string, AnalysisQueueItem>;
   /** Results from the static Demo fixtures. */
@@ -49,6 +53,9 @@ export type AnalysisStoreActions = {
   setModelId: (modelId: OpenRouterModelId) => void;
   setUserPrompt: (userPrompt: string) => void;
   resetUserPrompt: () => void;
+  setDecisionModelId: (decisionModelId: OpenRouterModelId) => void;
+  setDecisionPrompt: (decisionPrompt: string) => void;
+  resetDecisionPrompt: () => void;
   addToQueue: (keys: OfferKey[]) => void;
   removeFromQueue: (key: OfferKey) => void;
   toggleQueueKey: (key: OfferKey) => void;
@@ -127,6 +134,8 @@ const createAnalysisState: StateCreator<AnalysisStore> = (set, get) => ({
   mode: "demo",
   modelId: DEFAULT_OPENROUTER_MODEL_ID,
   userPrompt: DEFAULT_USER_PROMPT,
+  decisionModelId: DEFAULT_DECISION_MODEL_ID,
+  decisionPrompt: DEFAULT_DECISION_PROMPT,
   queuedKeys: [],
   queueItems: {},
   demoAnalysesByKey: Object.fromEntries<OfferAnalysis>(
@@ -170,6 +179,9 @@ const createAnalysisState: StateCreator<AnalysisStore> = (set, get) => ({
         : { userPrompt, ...resetLiveResults(state) },
     ),
   resetUserPrompt: () => get().setUserPrompt(DEFAULT_USER_PROMPT),
+  setDecisionModelId: (decisionModelId) => set({ decisionModelId }),
+  setDecisionPrompt: (decisionPrompt) => set({ decisionPrompt }),
+  resetDecisionPrompt: () => get().setDecisionPrompt(DEFAULT_DECISION_PROMPT),
   addToQueue: (keys) =>
     set((state) => {
       const queuedKeys = new Set(state.queuedKeys);

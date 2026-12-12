@@ -5,7 +5,10 @@ import type {
   AnalysisOutputSchema,
   AnalyzeOfferRequestSchema,
   AnalyzeStatusRequestSchema,
+  DecisionFilterSchema,
+  DecisionVerdictSchema,
   OfferAnalysisSchema,
+  OfferDecisionSchema,
   OpenRouterModelCatalogItemSchema,
   OpenRouterModelIdSchema,
   OpenRouterModelsResponseSchema,
@@ -24,6 +27,9 @@ export type OpenRouterModelCatalogItem = z.infer<
 export type OpenRouterModelsResponse = z.infer<
   typeof OpenRouterModelsResponseSchema
 >;
+export type DecisionVerdict = z.infer<typeof DecisionVerdictSchema>;
+export type OfferDecision = z.infer<typeof OfferDecisionSchema>;
+export type DecisionFilter = z.infer<typeof DecisionFilterSchema>;
 
 export type OpenRouterModelOption = {
   id: OpenRouterModelId;
