@@ -24,6 +24,17 @@ test("loads the Demo workspace with initial scores and analytics", async ({
     page.getByText("Demo environment", { exact: true }),
   ).toBeVisible();
 
+  const navigation = page.getByRole("navigation", { name: "Main" });
+  await expect(
+    navigation.getByRole("link", { name: "Offers" }),
+  ).toHaveAttribute("aria-current", "page");
+  await expect(
+    navigation.getByRole("link", { name: "Analysis 0" }),
+  ).toHaveAttribute("href", "/analysis");
+  await expect(
+    page.getByRole("link", { name: "Go to analysis →" }),
+  ).toHaveAttribute("href", "/analysis");
+
   const analytics = page.getByRole("region", { name: "Analytics overview" });
   await expect(analytics.getByText("Total filtered")).toBeVisible();
   await expect(analytics.getByText("Analyzed", { exact: true })).toBeVisible();
@@ -35,6 +46,16 @@ test("loads the Demo workspace with initial scores and analytics", async ({
   const table = page.getByRole("table", { name: "Job offers" });
   await expect(table.getByRole("cell", { name: "58 / 100" })).toBeVisible();
   await expect(table.getByText("Not analyzed")).toHaveCount(4);
+  const toggle = table
+    .getByRole("row", { name: /Senior Fullstack Engineer/ })
+    .getByRole("button", { name: /to analysis queue$/ });
+  await expect(toggle).toHaveText("Add");
+  await toggle.click();
+  await expect(toggle).toHaveText("Added");
+  await expect(toggle).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    navigation.getByRole("link", { name: "Analysis 1" }),
+  ).toBeVisible();
 });
 
 test("switches between Demo and Live with Tab and Enter", async ({ page }) => {
@@ -127,9 +148,6 @@ test("filters the queue locally and restores the selection with Back", async ({
   const notAdded = filter.getByRole("button", { name: "Not added" });
   const row = page.getByRole("row", { name: /Senior Fullstack Engineer/ });
 
-  await expect(
-    page.getByRole("link", { name: "Go to analysis →" }),
-  ).toHaveAttribute("href", "/analysis");
   await expect(all).toHaveAttribute("aria-pressed", "true");
   await row.getByRole("button", { name: /to analysis queue$/ }).click();
   await page.getByRole("button", { name: "Next page" }).click();
@@ -147,13 +165,23 @@ test("filters the queue locally and restores the selection with Back", async ({
   await expect(notAdded).toHaveAttribute("aria-pressed", "true");
   await expect(row).toHaveCount(0);
 
+  expect(requests).toHaveLength(initialRequests);
+  await page.reload();
+  await expect(notAdded).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("table", { name: "Job offers" })).toBeVisible();
+  await expect(row).toHaveCount(0);
+  const requestsAfterReload = requests.length;
+
   await page.goBack();
+  await expect(page).toHaveURL("/?queueFilter=added");
   await expect(added).toHaveAttribute("aria-pressed", "true");
   await expect(row).toBeVisible();
-  await page.getByRole("button", { name: "Clear filters" }).click();
-  await expect(page).toHaveURL((url) => !url.search);
+  await expect(page.getByRole("table").getByRole("row")).toHaveCount(2);
+  await all.click();
+  await expect(page).toHaveURL("/");
   await expect(all).toHaveAttribute("aria-pressed", "true");
-  expect(requests).toHaveLength(initialRequests);
+  await expect(page.getByRole("table").getByRole("row")).toHaveCount(7);
+  expect(requests).toHaveLength(requestsAfterReload);
 });
 
 test("opens an offer from a paginated row and restores the drawer from its URL", async ({
