@@ -70,12 +70,14 @@ function toOfferAnalysis(
   offerKey: string,
   entry: AnalysisCacheEntry,
   cached: boolean,
+  userPrompt: string,
 ): OfferAnalysis {
   return {
     offerKey,
     result: entry.result,
     mode: "live",
     modelId: entry.modelId,
+    userPrompt: entry.userPrompt ?? userPrompt,
     cached,
     analyzedAt: entry.createdAt,
   };
@@ -112,7 +114,7 @@ export async function analyzeSingleOffer(
   const cacheKey = getCacheKey(offer, input);
   const cachedEntry = await cacheRepository.get(cacheKey);
   if (cachedEntry) {
-    return toOfferAnalysis(offerKey, cachedEntry, true);
+    return toOfferAnalysis(offerKey, cachedEntry, true, userPrompt);
   }
 
   const apiKey = input.apiKey?.trim();
@@ -139,12 +141,13 @@ export async function analyzeSingleOffer(
     offerKey,
     modelId,
     schemaVersion: ANALYSIS_SCHEMA_VERSION,
+    userPrompt,
     result,
     createdAt: new Date().toISOString(),
   };
 
   await cacheRepository.set(entry);
-  return toOfferAnalysis(offerKey, entry, false);
+  return toOfferAnalysis(offerKey, entry, false, userPrompt);
 }
 
 /**
@@ -178,7 +181,12 @@ export async function getAnalysisCacheStatus(
   for (const { offerKey, cacheKey } of lookups) {
     const entry = entries[cacheKey];
     if (entry) {
-      cached[offerKey] = toOfferAnalysis(offerKey, entry, true);
+      cached[offerKey] = toOfferAnalysis(
+        offerKey,
+        entry,
+        true,
+        input.userPrompt,
+      );
     } else {
       uncachedKeys.push(offerKey);
     }

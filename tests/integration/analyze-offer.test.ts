@@ -163,6 +163,7 @@ describe("analyzeSingleOffer", () => {
         result: entry.result,
         mode: "live",
         modelId: request.modelId,
+        userPrompt: request.userPrompt,
         cached: true,
         analyzedAt: entry.createdAt,
       });
@@ -191,6 +192,7 @@ describe("analyzeSingleOffer", () => {
       result: modelResult,
       mode: "live",
       modelId: request.modelId,
+      userPrompt: request.userPrompt,
       cached: false,
     });
     expect(analysis.analyzedAt).toBeTruthy();
@@ -199,6 +201,7 @@ describe("analyzeSingleOffer", () => {
       offerKey: request.offerKey,
       modelId: request.modelId,
       schemaVersion: ANALYSIS_SCHEMA_VERSION,
+      userPrompt: request.userPrompt,
       result: modelResult,
       createdAt: analysis.analyzedAt,
     });
@@ -242,7 +245,10 @@ describe("getAnalysisCacheStatus", () => {
       title: "Backend Engineer",
     };
     const uncachedKey = "justjoin:backend";
-    const entry = makeCacheEntry();
+    const entry = {
+      ...makeCacheEntry(),
+      userPrompt: "The prompt preserved in the cache.",
+    };
     const { offerRepository, cacheRepository } = makeDeps(
       [offer, uncachedOffer],
       [entry],
@@ -264,6 +270,7 @@ describe("getAnalysisCacheStatus", () => {
           result: entry.result,
           mode: "live",
           modelId: request.modelId,
+          userPrompt: entry.userPrompt,
           cached: true,
           analyzedAt: entry.createdAt,
         },

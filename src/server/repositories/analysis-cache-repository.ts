@@ -19,6 +19,7 @@ export type AnalysisCacheEntry = {
   offerKey: OfferKey;
   modelId: OpenRouterModelId;
   schemaVersion: string;
+  userPrompt?: string;
   result: AnalysisOutput;
   createdAt: string;
 };
@@ -53,6 +54,9 @@ function readEntry(
     typeof entry.offerKey !== "string" ||
     typeof entry.schemaVersion !== "string" ||
     typeof entry.createdAt !== "string" ||
+    (entry.userPrompt !== undefined &&
+      (typeof entry.userPrompt !== "string" ||
+        entry.userPrompt.length === 0)) ||
     !OpenRouterModelIdSchema.safeParse(entry.modelId).success
   ) {
     return null;
