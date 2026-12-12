@@ -12,6 +12,12 @@ import { getOfferKey } from "@/features/offers/filtering";
 import type { UnifiedOffer } from "@/features/offers/types";
 import { DEMO_DECISIONS } from "@/mocks/demo-decisions";
 import { MOCK_OFFERS } from "@/mocks/offers";
+import { AnalyzeOfferDomainError } from "@/server/ai/analyze-offer";
+import {
+  decideSingleOffer,
+  getDecisionCacheStatus,
+  type DecideSingleOfferInput,
+} from "@/server/ai/decide-offer";
 import {
   buildCanonicalOfferPayload,
   computeDecisionCacheKey,
@@ -23,7 +29,9 @@ import {
 import {
   LocalJsonDecisionCacheRepository,
   type DecisionCacheEntry,
+  type DecisionCacheRepository,
 } from "@/server/repositories/decision-cache-repository";
+import type { OfferRepository } from "@/server/repositories/offer-repository";
 
 const offer: UnifiedOffer = {
   title: "Frontend Engineer",
@@ -56,7 +64,7 @@ const request = {
   offerKey: getOfferKey(offer),
   decisionPrompt: DEFAULT_DECISION_PROMPT,
   modelId: DEFAULT_DECISION_MODEL_ID,
-};
+} satisfies DecideSingleOfferInput;
 
 const modelResult = { decision: "pass", probability: 0.88 } satisfies Awaited<
   ReturnType<typeof callOpenRouterDecision>
@@ -84,6 +92,146 @@ function makeCacheEntry(): DecisionCacheEntry {
     createdAt: "2026-01-03T12:00:00Z",
   };
 }
+
+function makeDeps(
+  offers: UnifiedOffer[] = [offer],
+  entries: DecisionCacheEntry[] = [],
+) {
+  const offersByKey = new Map(offers.map((item) => [getOfferKey(item), item]));
+  const entriesByKey = new Map(entries.map((entry) => [entry.cacheKey, entry]));
+  const offerRepository: OfferRepository = {
+    getOfferByKey: async (key) => offersByKey.get(key) ?? null,
+    getAllActiveOffers: async () => offers.filter((item) => item.isActive),
+    getFilterOptions: async () => {
+      throw new Error("Decisions do not request filter options.");
+    },
+  };
+  const cacheRepository = {
+    get: async (key) => entriesByKey.get(key) ?? null,
+    getMany: async (keys) =>
+      Object.fromEntries(
+        keys.flatMap((key) => {
+          const entry = entriesByKey.get(key);
+          return entry ? [[key, entry]] : [];
+        }),
+      ),
+    set: vi.fn<DecisionCacheRepository["set"]>(async (entry) => {
+      entriesByKey.set(entry.cacheKey, entry);
+    }),
+  } satisfies DecisionCacheRepository;
+  const callDecisionModel = vi
+    .fn<typeof callOpenRouterDecision>()
+    .mockResolvedValue(modelResult);
+
+  return { offerRepository, cacheRepository, callDecisionModel };
+}
+
+describe("decideSingleOffer", () => {
+  it("returns a cache hit without an API key", async () => {
+    const entry = makeCacheEntry();
+    const deps = makeDeps([offer], [entry]);
+
+    await expect(decideSingleOffer(request, deps)).resolves.toEqual({
+      ...request,
+      ...modelResult,
+      mode: "live",
+      cached: true,
+      decidedAt: entry.createdAt,
+    });
+    expect(deps.callDecisionModel).not.toHaveBeenCalled();
+    expect(deps.cacheRepository.set).not.toHaveBeenCalled();
+  });
+
+  it("requests and persists a Live decision on a cache miss", async () => {
+    const deps = makeDeps();
+    const signal = new AbortController().signal;
+    const result = await decideSingleOffer(
+      { ...request, apiKey: ` ${modelInput.apiKey} `, signal },
+      deps,
+    );
+
+    expect(deps.callDecisionModel).toHaveBeenCalledExactlyOnceWith({
+      ...modelInput,
+      signal,
+    });
+    expect(result).toEqual({
+      ...request,
+      ...modelResult,
+      mode: "live",
+      cached: false,
+      decidedAt: expect.any(String),
+    });
+    expect(deps.cacheRepository.set).toHaveBeenCalledExactlyOnceWith({
+      ...makeCacheEntry(),
+      createdAt: result.decidedAt,
+    });
+  });
+
+  it.each([
+    { code: "MISSING_API_KEY", input: { ...request, apiKey: " " } },
+    {
+      code: "OFFER_NOT_FOUND",
+      input: { ...request, offerKey: "justjoin:missing" },
+    },
+  ])(
+    "rejects a request with $code before calling the model",
+    async ({ code, input }) => {
+      const deps = makeDeps();
+
+      const result = decideSingleOffer(input, deps);
+
+      await expect(result).rejects.toBeInstanceOf(AnalyzeOfferDomainError);
+      await expect(result).rejects.toMatchObject({ code });
+      expect(deps.callDecisionModel).not.toHaveBeenCalled();
+      expect(deps.cacheRepository.set).not.toHaveBeenCalled();
+    },
+  );
+});
+
+describe("getDecisionCacheStatus", () => {
+  it("returns cached decisions and distinct known misses in request order", async () => {
+    const entry = makeCacheEntry();
+    const firstMiss = { ...offer, externalId: "design", title: "Designer" };
+    const secondMiss = {
+      ...offer,
+      externalId: "backend",
+      title: "Backend Engineer",
+    };
+    const firstMissKey = getOfferKey(firstMiss);
+    const secondMissKey = getOfferKey(secondMiss);
+    const deps = makeDeps([offer, firstMiss, secondMiss], [entry]);
+
+    await expect(
+      getDecisionCacheStatus(
+        {
+          offerKeys: [
+            secondMissKey,
+            request.offerKey,
+            "justjoin:missing",
+            firstMissKey,
+            secondMissKey,
+          ],
+          decisionPrompt: request.decisionPrompt,
+          modelId: request.modelId,
+        },
+        deps,
+      ),
+    ).resolves.toEqual({
+      cached: {
+        [request.offerKey]: {
+          ...request,
+          ...modelResult,
+          mode: "live",
+          cached: true,
+          decidedAt: entry.createdAt,
+        },
+      },
+      uncachedKeys: [secondMissKey, firstMissKey],
+    });
+    expect(deps.callDecisionModel).not.toHaveBeenCalled();
+    expect(deps.cacheRepository.set).not.toHaveBeenCalled();
+  });
+});
 
 describe("LocalJsonDecisionCacheRepository", () => {
   it("preserves concurrent writes from repositories sharing a file", async () => {

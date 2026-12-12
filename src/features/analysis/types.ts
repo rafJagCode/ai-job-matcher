@@ -5,6 +5,8 @@ import type {
   AnalysisOutputSchema,
   AnalyzeOfferRequestSchema,
   AnalyzeStatusRequestSchema,
+  DecideOfferRequestSchema,
+  DecideStatusRequestSchema,
   DecisionFilterSchema,
   DecisionVerdictSchema,
   OfferAnalysisSchema,
@@ -42,5 +44,12 @@ export type AnalysisQueueItem = {
 
 export type AnalyzeStatusResponse = {
   cached: Record<string, OfferAnalysis>;
+  uncachedKeys: string[];
+};
+
+export type DecideOfferRequest = z.infer<typeof DecideOfferRequestSchema>;
+export type DecideStatusRequest = z.infer<typeof DecideStatusRequestSchema>;
+export type DecideStatusResponse = {
+  cached: Record<string, OfferDecision>;
   uncachedKeys: string[];
 };

@@ -68,3 +68,17 @@ export const AnalyzeStatusRequestSchema = z.object({
   userPrompt: UserPromptSchema,
   modelId: OpenRouterModelIdSchema,
 });
+
+const DecisionPromptSchema = z.string().trim().min(1).max(4000);
+
+export const DecideOfferRequestSchema = z.object({
+  offerKey: z.string().min(1),
+  decisionPrompt: DecisionPromptSchema,
+  modelId: OpenRouterModelIdSchema,
+});
+
+export const DecideStatusRequestSchema = z.object({
+  offerKeys: z.array(z.string().min(1)).min(1).max(200),
+  decisionPrompt: DecisionPromptSchema,
+  modelId: OpenRouterModelIdSchema,
+});
