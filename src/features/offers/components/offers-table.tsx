@@ -385,7 +385,7 @@ export function OffersTable({
           <col className="w-22" />
           <col className="w-8 lg:w-13" />
         </colgroup>
-        <thead className="border-b bg-muted/40 font-mono text-[0.6875rem] tracking-wide text-muted-foreground uppercase">
+        <thead className="border-b bg-muted/40 text-xs font-medium tracking-wider text-muted-foreground uppercase">
           {table.getHeaderGroups().map((group) => (
             <tr key={group.id}>
               {group.headers.map((header) => {
@@ -442,12 +442,16 @@ export function OffersTable({
             </tr>
           ))}
         </thead>
-        <tbody className="divide-y divide-border">
+        <tbody>
           {rows.map((row) => (
             <tr
               key={row.id}
               onClick={(event) => openOffer(event, row.original)}
-              className={cn(rowClass, queuedKeys.has(row.id) && "bg-primary/5")}
+              className={cn(
+                rowClass,
+                "border-b last:border-b-0",
+                queuedKeys.has(row.id) && "bg-primary/5",
+              )}
             >
               {row.getAllCells().map((cell) => (
                 <td

@@ -348,13 +348,13 @@ export function AnalysisWorkspace() {
           }
         />
       ) : (
-        <div className="md:overflow-hidden md:rounded-lg md:border md:bg-card">
+        <div className="overflow-hidden rounded-xl border bg-card text-card-foreground">
           <table
             aria-label="Queued offers"
             className="block w-full table-fixed text-left text-sm md:table"
           >
-            <thead className="bg-muted/50 text-xs text-muted-foreground max-md:sr-only">
-              <tr className="border-b [&>th]:px-4 [&>th]:py-3 [&>th]:font-medium">
+            <thead className="border-b bg-muted/40 text-xs font-medium tracking-wider text-muted-foreground uppercase max-md:sr-only">
+              <tr className="[&>th]:h-9 [&>th]:pr-2 [&>th]:font-medium [&>th:first-child]:pl-4 lg:[&>th:first-child]:pl-5 [&>th:last-child]:pr-4 lg:[&>th:last-child]:pr-5">
                 <th scope="col">Offer</th>
                 <th scope="col" className="w-[26%]">
                   Work mode &amp; salary
@@ -367,30 +367,34 @@ export function AnalysisWorkspace() {
                 </th>
               </tr>
             </thead>
-            <tbody className="block space-y-3 md:table-row-group md:space-y-0 md:divide-y">
+            <tbody className="block md:table-row-group">
               {pageKeys.map((key) => {
                 const offer = offersByKey[key];
                 const title = offer?.title ?? key;
                 return (
                   <tr
                     key={key}
-                    className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-lg border bg-card p-4 md:table-row md:border-0 md:[&>td]:p-4"
+                    className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-3 border-b last:border-b-0 max-md:p-3 md:table-row md:[&>td]:h-[4.25rem] md:[&>td]:py-3 md:[&>td]:pr-2 md:[&>td]:align-middle md:[&>td:first-child]:pl-4 lg:[&>td:first-child]:pl-5 md:[&>td:last-child]:pr-4 lg:[&>td:last-child]:pr-5"
                   >
                     <td className="col-span-2">
-                      <div className="flex items-center gap-3">
+                      <div className="flex min-w-0 items-start gap-2.5 md:items-center">
                         <CompanyAvatar
                           company={offer?.company ?? ""}
                           url={offer?.companyLogoUrl ?? null}
                         />
-                        <div className="min-w-0 space-y-1">
-                          <p className="font-medium wrap-anywhere">{title}</p>
-                          <div className="flex flex-wrap items-center gap-2 text-xs wrap-anywhere text-muted-foreground">
+                        <div className="min-w-0 space-y-0.5">
+                          <p className="text-sm leading-snug font-semibold wrap-break-word">
+                            {title}
+                          </p>
+                          <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground">
                             {offer ? (
                               <>
-                                <span>{offer.company}</span>
-                                <Badge variant="outline">
+                                <span className="wrap-break-word">
+                                  {offer.company}
+                                </span>
+                                <span className="rounded-sm border px-1.5 py-0.5 font-mono text-[0.625rem] leading-none whitespace-nowrap">
                                   {sourceNames[offer.source]}
-                                </Badge>
+                                </span>
                               </>
                             ) : (
                               "Offer unavailable"
@@ -399,10 +403,12 @@ export function AnalysisWorkspace() {
                         </div>
                       </div>
                     </td>
-                    <td className="col-span-2 text-xs leading-relaxed wrap-anywhere">
+                    <td className="col-span-2 space-y-0.5 text-xs wrap-anywhere">
                       {offer && (
                         <>
-                          <p>{workModeLabels[offer.workMode]}</p>
+                          <p className="font-medium">
+                            {workModeLabels[offer.workMode]}
+                          </p>
                           <p className="text-muted-foreground">
                             {formatOfferSalary(offer)}
                           </p>
@@ -421,6 +427,7 @@ export function AnalysisWorkspace() {
                         <Button
                           variant="outline"
                           size="sm"
+                          aria-haspopup="dialog"
                           disabled={!offer}
                           onClick={() => setSelectedOfferKey(key)}
                         >
@@ -441,13 +448,6 @@ export function AnalysisWorkspace() {
               })}
             </tbody>
           </table>
-        </div>
-      )}
-      <OfferDetailDrawer
-        offer={selectedOffer}
-        analysis={
-          selectedOfferKey
-            ? (activeAnalysesByKey[selectedOfferKey] ?? null)
           <TablePagination
             page={page}
             pageSize={DEFAULT_PAGE_SIZE}
@@ -459,6 +459,13 @@ export function AnalysisWorkspace() {
             }}
             itemLabel="queued offers"
           />
+        </div>
+      )}
+      <OfferDetailDrawer
+        offer={selectedOffer}
+        analysis={
+          selectedOfferKey
+            ? (activeAnalysesByKey[selectedOfferKey] ?? null)
             : null
         }
         isQueued={

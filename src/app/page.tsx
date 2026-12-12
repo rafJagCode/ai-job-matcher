@@ -132,7 +132,7 @@ function Workspace() {
           <section
             aria-label="Job offers"
             aria-busy={isFetching}
-            className="rounded-lg border bg-card text-card-foreground"
+            className="overflow-hidden rounded-xl border bg-card text-card-foreground"
           >
             <OffersFilters
               filters={filters}
