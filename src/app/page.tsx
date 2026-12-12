@@ -4,7 +4,6 @@ import { Database } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef } from "react";
 import { toast } from "sonner";
-import { AppHeader } from "@/components/layout/app-header";
 import { OffersTableSkeleton } from "@/components/shared/loading-skeleton";
 import { Separator } from "@/components/ui/separator";
 import { AnalysisQueuePanel } from "@/features/analysis/components/analysis-queue-panel";
@@ -36,7 +35,6 @@ function Workspace() {
     liveAnalysesByKey,
     concurrency,
     isQueueOpen,
-    setMode,
     addToQueue,
     removeFromQueue,
     toggleQueueKey,
@@ -101,6 +99,14 @@ function Workspace() {
     setLastOffersQuery(window.location.search);
   }, [searchParams, setLastOffersQuery]);
 
+  const previousMode = useRef(mode);
+  useEffect(() => {
+    if (previousMode.current !== mode) {
+      previousMode.current = mode;
+      setPage(1);
+    }
+  }, [mode, setPage]);
+
   useEffect(() => {
     if (selectedOfferKey === null) {
       if (returnToQueue.current) {
@@ -158,17 +164,7 @@ function Workspace() {
   }
 
   return (
-    <div className="flex min-h-dvh flex-col">
-      <AppHeader
-        mode={mode}
-        onModeChange={(nextMode) => {
-          setMode(nextMode);
-          setPage(1);
-        }}
-        hasApiKey={hasApiKey}
-        onConfigureAi={() => setConfigOpen(true)}
-      />
-
+    <div className="flex flex-1 flex-col">
       <div className="mx-auto flex w-full max-w-[100rem] flex-1 flex-col px-[1.125rem] sm:px-4 md:px-6 lg:px-10">
         <main className="flex-1 space-y-6 pt-7 pb-8">
           <div className="space-y-2.5">

@@ -1,6 +1,8 @@
 "use client";
 
-import { KeyRound, Layers, Moon, Sun } from "lucide-react";
+import { KeyRound, Layers, LoaderCircle, Moon, Sun } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -10,28 +12,26 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { ModeSwitcher } from "@/features/analysis/components/mode-switcher";
-import type { AiMode } from "@/features/analysis/types";
+import { useApiKey } from "@/features/analysis/context/api-key-context";
+import { useAnalysisRunner } from "@/features/analysis/hooks/use-analysis-runner";
+import { useAnalysisStore } from "@/features/analysis/store/analysis-store";
 import { cn } from "@/lib/utils";
 
-type AppHeaderProps = {
-  mode: AiMode;
-  onModeChange: (mode: AiMode) => void;
-  hasApiKey: boolean;
-  onConfigureAi: () => void;
-};
+const tabClass =
+  "inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-md px-3 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:bg-muted aria-[current=page]:text-foreground";
 
-export function AppHeader({
-  mode,
-  onModeChange,
-  hasApiKey,
-  onConfigureAi,
-}: AppHeaderProps) {
+export function AppHeader() {
+  const pathname = usePathname();
+  const { hasApiKey } = useApiKey();
+  const { mode, setMode, setConfigOpen, queuedKeys, lastOffersQuery } =
+    useAnalysisStore();
+  const { status, batchSucceeded, batchTotal } = useAnalysisRunner();
   const { resolvedTheme, setTheme } = useTheme();
   const keyStatus = hasApiKey ? "Key set" : "No key";
 
   return (
     <header className="sticky top-0 z-30 border-b bg-card text-card-foreground">
-      <div className="mx-auto grid w-full max-w-[100rem] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-[1.125rem] pt-2 pb-2.5 [reading-flow:grid-rows] sm:min-h-[4.375rem] sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:px-4 sm:py-0 md:px-6 lg:px-10">
+      <div className="mx-auto grid w-full max-w-[100rem] grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 px-[1.125rem] py-2.5 [reading-flow:grid-rows] sm:px-4 md:px-6 lg:px-10 xl:min-h-[4.375rem] xl:grid-cols-[auto_auto_1fr_auto] xl:gap-x-6">
         <div className="flex items-center gap-2.5">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
             <Layers aria-hidden="true" className="size-5" />
@@ -41,11 +41,43 @@ export function AppHeader({
           </span>
         </div>
 
-        <div className="col-span-2 row-start-2 sm:col-span-1 sm:col-start-2 sm:row-start-1">
-          <ModeSwitcher mode={mode} onModeChange={onModeChange} />
+        <div className="col-span-2 row-start-2 flex justify-center sm:col-span-1 sm:justify-start xl:col-start-2 xl:row-start-1">
+          <ModeSwitcher mode={mode} onModeChange={setMode} />
         </div>
 
-        <div className="col-start-2 row-start-1 flex items-center gap-1.5 sm:col-start-3 sm:gap-2 lg:gap-3">
+        <nav
+          aria-label="Main"
+          className="col-span-2 row-start-3 flex items-center justify-center gap-1 sm:col-span-1 sm:col-start-2 sm:row-start-2 sm:justify-end xl:col-start-3 xl:row-start-1 xl:justify-start"
+        >
+          <Link
+            className={tabClass}
+            href={lastOffersQuery ? `/${lastOffersQuery}` : "/"}
+            aria-current={pathname === "/" ? "page" : undefined}
+          >
+            Offers
+          </Link>
+          <Link
+            className={tabClass}
+            href="/analysis"
+            aria-current={pathname === "/analysis" ? "page" : undefined}
+          >
+            Analysis
+            <Badge variant="outline" className="bg-card tabular-nums">
+              {queuedKeys.length}
+            </Badge>
+            {status === "running" && (
+              <span className="inline-flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
+                <LoaderCircle
+                  aria-hidden="true"
+                  className="size-3.5 motion-safe:animate-spin"
+                />
+                {batchSucceeded}/{batchTotal}
+              </span>
+            )}
+          </Link>
+        </nav>
+
+        <div className="col-start-2 row-start-1 flex items-center gap-1.5 sm:gap-2 lg:gap-3 xl:col-start-4">
           <Tooltip>
             <TooltipTrigger
               render={
@@ -53,9 +85,9 @@ export function AppHeader({
                   type="button"
                   variant="outline"
                   size="lg"
-                  className="size-9 bg-card text-[0.8125rem] sm:w-auto dark:bg-card"
+                  className="relative size-9 bg-card text-[0.8125rem] sm:w-auto dark:bg-card"
                   aria-label={`Configure AI & Key (${keyStatus})`}
-                  onClick={onConfigureAi}
+                  onClick={() => setConfigOpen(true)}
                 />
               }
             >
@@ -63,7 +95,7 @@ export function AppHeader({
               <span className="hidden sm:inline">Configure AI &amp; Key</span>
               <Badge
                 variant="secondary"
-                className="hidden h-5 gap-1 rounded-sm px-1.5 font-mono text-[0.625rem] font-normal text-muted-foreground sm:inline-flex"
+                className="h-5 gap-1 rounded-sm px-1.5 font-mono text-[0.625rem] font-normal text-muted-foreground max-sm:absolute max-sm:top-1 max-sm:right-1 max-sm:size-2 max-sm:border-0 max-sm:p-0"
               >
                 <span
                   aria-hidden="true"
@@ -74,7 +106,7 @@ export function AppHeader({
                       : "bg-primary",
                   )}
                 />
-                {keyStatus}
+                <span className="hidden sm:inline">{keyStatus}</span>
               </Badge>
             </TooltipTrigger>
             <TooltipContent side="bottom" className="sm:hidden">
