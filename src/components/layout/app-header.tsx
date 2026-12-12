@@ -18,7 +18,7 @@ import { useAnalysisStore } from "@/features/analysis/store/analysis-store";
 import { cn } from "@/lib/utils";
 
 const tabClass =
-  "inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-md px-3 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:bg-muted aria-[current=page]:text-foreground";
+  "inline-flex h-9 cursor-pointer items-center justify-center gap-1 rounded-md px-2 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:bg-muted aria-[current=page]:text-foreground sm:gap-2 sm:px-3";
 
 export function AppHeader() {
   const pathname = usePathname();
@@ -47,7 +47,7 @@ export function AppHeader() {
 
         <nav
           aria-label="Main"
-          className="col-span-2 row-start-3 flex items-center justify-center gap-1 sm:col-span-1 sm:col-start-2 sm:row-start-2 sm:justify-end xl:col-start-3 xl:row-start-1 xl:justify-start"
+          className="col-span-2 row-start-3 mx-auto grid w-full max-w-sm grid-cols-2 items-center gap-0.5 max-sm:border max-sm:border-transparent max-sm:p-0.5 sm:col-span-1 sm:col-start-2 sm:row-start-2 sm:mx-0 sm:flex sm:w-auto sm:max-w-none sm:justify-end sm:gap-1 xl:col-start-3 xl:row-start-1 xl:justify-start"
         >
           <Link
             className={tabClass}
@@ -69,7 +69,7 @@ export function AppHeader() {
               <span className="inline-flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
                 <LoaderCircle
                   aria-hidden="true"
-                  className="size-3.5 motion-safe:animate-spin"
+                  className="hidden size-3.5 motion-safe:animate-spin sm:block"
                 />
                 {batchSucceeded}/{batchTotal}
               </span>
