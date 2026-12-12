@@ -1,7 +1,11 @@
 import { z } from "zod";
-import { AnalysisOutputSchema } from "@/features/analysis/schemas";
+import {
+  AnalysisOutputSchema,
+  OfferDecisionSchema,
+} from "@/features/analysis/schemas";
 import type {
   AnalysisOutput,
+  OfferDecision,
   OpenRouterModelId,
 } from "@/features/analysis/types";
 import type { CanonicalOfferPayload } from "./hash";
@@ -43,6 +47,15 @@ export type CallOpenRouterAnalysisInput = {
   signal?: AbortSignal;
 };
 
+export type CallOpenRouterDecisionInput = {
+  apiKey: string;
+  modelId: OpenRouterModelId;
+  instructions: string;
+  decisionPrompt: string;
+  offerPayload: CanonicalOfferPayload;
+  signal?: AbortSignal;
+};
+
 const nonEmptyString = { type: "string", minLength: 1 };
 const stringList = { type: "array", items: nonEmptyString };
 const analysisJsonSchema = {
@@ -62,8 +75,17 @@ const CompletionSchema = z.object({
   choices: z.array(z.object({ message: z.object({ content: z.string() }) })),
 });
 const StrictAnalysisOutputSchema = AnalysisOutputSchema.strict();
-const invalidResponseMessage =
-  "OpenRouter returned an invalid analysis response.";
+const DecisionResponseSchema = z.object({
+  answers: z.object({
+    qualify: z.discriminatedUnion("type", [
+      z.object({
+        type: z.literal("noul"),
+        noul: OfferDecisionSchema.shape.probability,
+      }),
+      z.object({ type: z.literal("refusal") }),
+    ]),
+  }),
+});
 
 function parseRetryAfter(header: string | null): number | undefined {
   const value = header?.trim() ?? "";
@@ -126,62 +148,116 @@ function getResponseError(response: Response): OpenRouterError {
 export async function callOpenRouterAnalysis(
   input: CallOpenRouterAnalysisInput,
 ): Promise<AnalysisOutput> {
+  return postOpenRouter(
+    "https://openrouter.ai/api/v1/chat/completions",
+    input,
+    {
+      model: input.modelId,
+      messages: [
+        { role: "system", content: input.systemPrompt },
+        {
+          role: "user",
+          content: `${input.userPrompt}\n\nJob offer (JSON):\n${JSON.stringify(input.offerPayload)}`,
+        },
+      ],
+      provider: { require_parameters: true },
+      response_format: {
+        type: "json_schema",
+        json_schema: {
+          name: "job_match_analysis",
+          strict: true,
+          schema: analysisJsonSchema,
+        },
+      },
+    },
+    "OpenRouter returned an invalid analysis response.",
+    (body) => {
+      const completion = CompletionSchema.safeParse(body);
+      const content = completion.success
+        ? completion.data.choices[0]?.message.content.trim()
+        : undefined;
+      if (!content) {
+        return undefined;
+      }
+
+      const fencedContent = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(content);
+      const parsed: unknown = JSON.parse(fencedContent?.[1] ?? content);
+      const result = StrictAnalysisOutputSchema.safeParse(parsed);
+      return result.success ? result.data : undefined;
+    },
+  );
+}
+
+export async function callOpenRouterDecision(
+  input: CallOpenRouterDecisionInput,
+): Promise<Pick<OfferDecision, "decision" | "probability">> {
+  return postOpenRouter(
+    "https://openrouter.ai/api/alpha/decisions",
+    input,
+    {
+      model: input.modelId,
+      state: {
+        screening_criteria: input.decisionPrompt,
+        offer: input.offerPayload,
+      },
+      questions: {
+        qualify: {
+          type: "noul",
+          instructions: input.instructions,
+          criteria: {
+            true: "The job role, tech stack, and core requirements match the candidate's screening criteria.",
+            false:
+              "The job role, domain, tech stack, or requirements do not match the candidate's screening criteria.",
+          },
+        },
+      },
+    },
+    "OpenRouter returned an invalid decision response.",
+    (body) => {
+      const parsed = DecisionResponseSchema.safeParse(body);
+      if (!parsed.success || parsed.data.answers.qualify.type === "refusal") {
+        return undefined;
+      }
+
+      const probability = parsed.data.answers.qualify.noul;
+      return { decision: probability >= 0.5 ? "pass" : "reject", probability };
+    },
+  );
+}
+
+async function postOpenRouter<T>(
+  url: string,
+  input: { apiKey: string; signal?: AbortSignal },
+  body: object,
+  invalidResponseMessage: string,
+  parseResponse: (body: unknown) => T | undefined,
+): Promise<T> {
   let status: number | undefined;
 
   try {
-    const response = await fetch(
-      "https://openrouter.ai/api/v1/chat/completions",
-      {
-        method: "POST",
-        cache: "no-store",
-        redirect: "manual",
-        headers: {
-          Authorization: `Bearer ${input.apiKey}`,
-          "Content-Type": "application/json",
-          "HTTP-Referer":
-            process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000",
-          "X-Title": "AI Job Matcher",
-        },
-        signal: input.signal,
-        body: JSON.stringify({
-          model: input.modelId,
-          messages: [
-            { role: "system", content: input.systemPrompt },
-            {
-              role: "user",
-              content: `${input.userPrompt}\n\nJob offer (JSON):\n${JSON.stringify(input.offerPayload)}`,
-            },
-          ],
-          provider: { require_parameters: true },
-          response_format: {
-            type: "json_schema",
-            json_schema: {
-              name: "job_match_analysis",
-              strict: true,
-              schema: analysisJsonSchema,
-            },
-          },
-        }),
+    const response = await fetch(url, {
+      method: "POST",
+      cache: "no-store",
+      redirect: "manual",
+      headers: {
+        Authorization: `Bearer ${input.apiKey}`,
+        "Content-Type": "application/json",
+        "HTTP-Referer":
+          process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000",
+        "X-Title": "AI Job Matcher",
       },
-    );
+      signal: input.signal,
+      body: JSON.stringify(body),
+    });
     status = response.status;
 
     if (!response.ok) {
       throw getResponseError(response);
     }
 
-    const completion = CompletionSchema.safeParse(await response.json());
-    const content = completion.success
-      ? completion.data.choices[0]?.message.content.trim()
-      : undefined;
-
-    if (content) {
-      const fencedContent = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(content);
-      const parsed: unknown = JSON.parse(fencedContent?.[1] ?? content);
-      const result = StrictAnalysisOutputSchema.safeParse(parsed);
-      if (result.success) {
-        return result.data;
-      }
+    const result = parseResponse(await response.json());
+    if (result !== undefined) {
+      return result;
     }
 
     throw new OpenRouterError("INVALID_RESPONSE", invalidResponseMessage, {
@@ -194,7 +270,10 @@ export async function callOpenRouterAnalysis(
 
     if (
       input.signal?.aborted ||
-      (error instanceof Error && error.name === "AbortError")
+      (typeof error === "object" &&
+        error !== null &&
+        "name" in error &&
+        error.name === "AbortError")
     ) {
       throw new OpenRouterError(
         "ABORTED",

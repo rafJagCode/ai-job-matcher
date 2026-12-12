@@ -1,7 +1,7 @@
 import { mkdtemp, rm, rmdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   DECISION_SCHEMA_VERSION,
   DEFAULT_DECISION_MODEL_ID,
@@ -10,7 +10,14 @@ import {
 } from "@/features/analysis/constants";
 import { getOfferKey } from "@/features/offers/filtering";
 import type { UnifiedOffer } from "@/features/offers/types";
-import { computeDecisionCacheKey } from "@/server/ai/hash";
+import {
+  buildCanonicalOfferPayload,
+  computeDecisionCacheKey,
+} from "@/server/ai/hash";
+import {
+  callOpenRouterDecision,
+  OpenRouterError,
+} from "@/server/ai/openrouter";
 import {
   LocalJsonDecisionCacheRepository,
   type DecisionCacheEntry,
@@ -49,9 +56,15 @@ const request = {
   modelId: DEFAULT_DECISION_MODEL_ID,
 };
 
-const modelResult: Pick<DecisionCacheEntry, "decision" | "probability"> = {
-  decision: "pass",
-  probability: 0.88,
+const modelResult = { decision: "pass", probability: 0.88 } satisfies Awaited<
+  ReturnType<typeof callOpenRouterDecision>
+>;
+const modelInput = {
+  apiKey: "test-api-key",
+  modelId: request.modelId,
+  instructions: FIXED_DECISION_SYSTEM_PROMPT,
+  decisionPrompt: request.decisionPrompt,
+  offerPayload: buildCanonicalOfferPayload(offer),
 };
 
 function makeCacheEntry(): DecisionCacheEntry {
@@ -107,5 +120,113 @@ describe("LocalJsonDecisionCacheRepository", () => {
       await rm(filePath, { force: true });
       await rmdir(directory);
     }
+  });
+});
+
+describe("callOpenRouterDecision", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    { noul: 0.82, decision: "pass" },
+    { noul: 0.5, decision: "pass" },
+    { noul: 0.49, decision: "reject" },
+  ])("maps a probability of $noul to $decision", async ({ noul, decision }) => {
+    const fetch = vi
+      .fn<typeof globalThis.fetch>()
+      .mockResolvedValue(
+        Response.json({ answers: { qualify: { type: "noul", noul } } }),
+      );
+    vi.stubGlobal("fetch", fetch);
+    const signal = new AbortController().signal;
+
+    await expect(
+      callOpenRouterDecision({ ...modelInput, signal }),
+    ).resolves.toEqual({
+      decision,
+      probability: noul,
+    });
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(
+      "https://openrouter.ai/api/alpha/decisions",
+      expect.objectContaining({
+        method: "POST",
+        signal,
+        headers: expect.objectContaining({
+          Authorization: `Bearer ${modelInput.apiKey}`,
+        }),
+        body: JSON.stringify({
+          model: modelInput.modelId,
+          state: {
+            screening_criteria: modelInput.decisionPrompt,
+            offer: modelInput.offerPayload,
+          },
+          questions: {
+            qualify: {
+              type: "noul",
+              instructions: modelInput.instructions,
+              criteria: {
+                true: "The job role, tech stack, and core requirements match the candidate's screening criteria.",
+                false:
+                  "The job role, domain, tech stack, or requirements do not match the candidate's screening criteria.",
+              },
+            },
+          },
+        }),
+      }),
+    );
+  });
+
+  it.each([{ type: "refusal" }, { type: "noul", noul: 1.01 }])(
+    "rejects an invalid $type answer",
+    async (qualify) => {
+      vi.stubGlobal(
+        "fetch",
+        vi
+          .fn<typeof globalThis.fetch>()
+          .mockResolvedValue(Response.json({ answers: { qualify } })),
+      );
+
+      const result = callOpenRouterDecision(modelInput);
+
+      await expect(result).rejects.toBeInstanceOf(OpenRouterError);
+      await expect(result).rejects.toMatchObject({ code: "INVALID_RESPONSE" });
+    },
+  );
+
+  it.each([
+    [401, "INVALID_API_KEY"],
+    [403, "INVALID_API_KEY"],
+    [402, "INSUFFICIENT_CREDITS"],
+    [429, "RATE_LIMITED"],
+  ])("maps upstream HTTP %i to %s", async (status, code) => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn<typeof globalThis.fetch>()
+        .mockResolvedValue(
+          new Response(null, { status, headers: { "Retry-After": "3" } }),
+        ),
+    );
+
+    await expect(callOpenRouterDecision(modelInput)).rejects.toMatchObject({
+      code,
+      status,
+      retryAfterMs: status === 429 ? 3000 : undefined,
+    });
+  });
+
+  it.each([
+    [new DOMException("Aborted", "AbortError"), "ABORTED"],
+    [new TypeError("fetch failed"), "NETWORK_ERROR"],
+  ])("maps %s to %s", async (error, code) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof globalThis.fetch>().mockRejectedValue(error),
+    );
+
+    await expect(callOpenRouterDecision(modelInput)).rejects.toMatchObject({
+      code,
+    });
   });
 });
