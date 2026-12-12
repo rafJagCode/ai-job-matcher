@@ -32,6 +32,30 @@ test("loads the Demo workspace with initial scores and analytics", async ({
   await expect(table.getByText("Not analyzed")).toHaveCount(4);
 });
 
+test("switches between Demo and Live with Tab and Enter", async ({ page }) => {
+  await page.route("**/api/analyze/status", (route) =>
+    route.fulfill({ json: { cached: {}, uncachedKeys: [] } }),
+  );
+  await page.goto("/");
+  const demo = page.getByRole("button", { name: "Demo Mode" });
+  const live = page.getByRole("button", { name: "Live (BYOK)" });
+
+  await expect(demo).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Tab");
+  await expect(demo).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(live).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(live).toHaveAttribute("aria-pressed", "true");
+  await expect(demo).toHaveAttribute("aria-pressed", "false");
+
+  await page.keyboard.press("Shift+Tab");
+  await expect(demo).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(demo).toHaveAttribute("aria-pressed", "true");
+  await expect(live).toHaveAttribute("aria-pressed", "false");
+});
+
 test("restores work mode filters with Back and keeps search typing in one entry", async ({
   page,
 }) => {
