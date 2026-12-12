@@ -6,6 +6,7 @@ import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { type ReactNode, useState } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { AnalysisRunnerProvider } from "@/features/analysis/context/analysis-runner-context";
 import { ApiKeyProvider } from "@/features/analysis/context/api-key-context";
 
 export function AppProviders({ children }: { children: ReactNode }) {
@@ -16,7 +17,9 @@ export function AppProviders({ children }: { children: ReactNode }) {
       <QueryClientProvider client={queryClient}>
         <NuqsAdapter>
           <TooltipProvider>
-            <ApiKeyProvider>{children}</ApiKeyProvider>
+            <ApiKeyProvider>
+              <AnalysisRunnerProvider>{children}</AnalysisRunnerProvider>
+            </ApiKeyProvider>
             <Toaster richColors position="top-right" />
           </TooltipProvider>
         </NuqsAdapter>

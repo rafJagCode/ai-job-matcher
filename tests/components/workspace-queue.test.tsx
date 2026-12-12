@@ -14,6 +14,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { GET as getOffers } from "@/app/api/offers/route";
 import Home from "@/app/page";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { AnalysisRunnerProvider } from "@/features/analysis/context/analysis-runner-context";
 import { ApiKeyProvider } from "@/features/analysis/context/api-key-context";
 import { useAnalysisStore } from "@/features/analysis/store/analysis-store";
 import { getOfferKey } from "@/features/offers/filtering";
@@ -42,7 +43,9 @@ function renderWorkspace(searchParams: URLSearchParams) {
       <NuqsAdapter>
         <TooltipProvider>
           <ApiKeyProvider>
-            <Home />
+            <AnalysisRunnerProvider>
+              <Home />
+            </AnalysisRunnerProvider>
           </ApiKeyProvider>
         </TooltipProvider>
       </NuqsAdapter>
