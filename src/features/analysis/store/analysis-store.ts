@@ -37,6 +37,7 @@ export type AnalysisStoreState = {
   liveAnalysesByKey: Record<string, OfferAnalysis>;
   concurrency: number;
   isQueueOpen: boolean;
+  lastOffersQuery: string;
   runnerStatus: AnalysisRunnerStatus;
   batchTotal: number;
   batchSucceeded: number;
@@ -52,6 +53,7 @@ export type AnalysisStoreActions = {
   removeFromQueue: (key: OfferKey) => void;
   toggleQueueKey: (key: OfferKey) => void;
   clearQueue: () => void;
+  setLastOffersQuery: (query: string) => void;
   setConcurrency: (concurrency: number) => void;
   setQueueOpen: (open: boolean) => void;
   startBatch: (keys: OfferKey[], succeeded: number) => AnalysisQueueItem[];
@@ -111,6 +113,7 @@ const createAnalysisState: StateCreator<AnalysisStore> = (set, get) => ({
   liveAnalysesByKey: {},
   concurrency: DEFAULT_ANALYSIS_CONCURRENCY,
   isQueueOpen: false,
+  lastOffersQuery: "",
   runnerStatus: "idle",
   batchTotal: 0,
   batchSucceeded: 0,
@@ -189,6 +192,7 @@ const createAnalysisState: StateCreator<AnalysisStore> = (set, get) => ({
       batchSucceeded: 0,
       lastError: null,
     }),
+  setLastOffersQuery: (lastOffersQuery) => set({ lastOffersQuery }),
   setConcurrency: (concurrency) =>
     set({
       concurrency: Number.isNaN(concurrency)
