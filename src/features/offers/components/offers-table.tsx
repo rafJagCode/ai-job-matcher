@@ -14,17 +14,17 @@ import {
   ArrowUpDown,
   Building2,
   Check,
-  ChevronLeft,
   ChevronRight,
   CircleHelp,
   MapPin,
   Plus,
   Radio,
 } from "lucide-react";
-import { Fragment, type MouseEvent } from "react";
+import type { MouseEvent } from "react";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ErrorState } from "@/components/shared/error-state";
 import { OffersTableSkeleton } from "@/components/shared/loading-skeleton";
+import { TablePagination } from "@/components/shared/table-pagination";
 import { Button } from "@/components/ui/button";
 import { MatchScoreBadge } from "@/features/analysis/components/match-score-badge";
 import type {
@@ -299,91 +299,6 @@ const columns: ColumnDef<typeof features, UnifiedOffer>[] = [
   },
 ];
 
-function OffersPagination({
-  page,
-  pageSize,
-  totalCount,
-  rowCount,
-  onPageChange,
-}: Pick<
-  OffersTableProps,
-  "page" | "pageSize" | "totalCount" | "onPageChange"
-> & {
-  rowCount: number;
-}) {
-  const pageCount = Math.ceil(totalCount / pageSize);
-  const first = (page - 1) * pageSize + 1;
-  const last = Math.min(first + rowCount - 1, totalCount);
-  const windowStart = Math.max(1, Math.min(page - 1, pageCount - 2));
-  const visiblePages = [
-    ...new Set([1, windowStart, windowStart + 1, windowStart + 2, pageCount]),
-  ].filter((number) => number <= pageCount);
-
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t px-3 py-2.5 sm:px-5">
-      <p aria-live="polite" className="text-xs text-muted-foreground">
-        Showing{" "}
-        <span className="font-medium text-foreground tabular-nums">
-          {first}–{last}
-        </span>{" "}
-        of{" "}
-        <span className="font-medium text-foreground tabular-nums">
-          {totalCount}
-        </span>{" "}
-        offers
-      </p>
-      <nav
-        aria-label="Offers pagination"
-        className="flex flex-wrap items-center gap-0.5"
-      >
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Previous page"
-          disabled={page <= 1}
-          onClick={() => onPageChange(page - 1)}
-        >
-          <ChevronLeft aria-hidden="true" />
-        </Button>
-        {visiblePages.map((number, index) => (
-          <Fragment key={number}>
-            {index > 0 && number - (visiblePages[index - 1] ?? number) > 1 && (
-              <span
-                className="px-1 text-xs text-muted-foreground"
-                aria-hidden="true"
-              >
-                …
-              </span>
-            )}
-            <Button
-              type="button"
-              variant={number === page ? "outline" : "ghost"}
-              size="icon-sm"
-              className="font-mono text-xs tabular-nums"
-              aria-label={`Page ${number}`}
-              aria-current={number === page ? "page" : undefined}
-              onClick={() => onPageChange(number)}
-            >
-              {number}
-            </Button>
-          </Fragment>
-        ))}
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Next page"
-          disabled={page >= pageCount}
-          onClick={() => onPageChange(page + 1)}
-        >
-          <ChevronRight aria-hidden="true" />
-        </Button>
-      </nav>
-    </div>
-  );
-}
-
 export function OffersTable({
   offers,
   analysesByKey,
@@ -578,11 +493,10 @@ export function OffersTable({
         ))}
       </ul>
 
-      <OffersPagination
+      <TablePagination
         page={page}
         pageSize={pageSize}
         totalCount={totalCount}
-        rowCount={rows.length}
         onPageChange={onPageChange}
       />
     </>

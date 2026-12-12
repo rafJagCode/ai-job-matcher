@@ -8,6 +8,7 @@ import {
   parseAsStringLiteral,
   useQueryStates,
 } from "nuqs";
+import { DEFAULT_PAGE_SIZE } from "@/lib/pagination";
 import {
   EmploymentTypeSchema,
   ExperienceLevelSchema,
@@ -98,7 +99,7 @@ const queryParsers = {
   ).withDefault(1),
   pageSize: parseNumber(
     (value) => OfferQuerySchema.shape.pageSize.safeParse(value).success,
-  ).withDefault(6),
+  ).withDefault(DEFAULT_PAGE_SIZE),
   offer: createParser<OfferKey>({
     parse: (value) => {
       const separator = value.indexOf(":");
