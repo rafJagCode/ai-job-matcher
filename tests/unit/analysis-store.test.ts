@@ -37,6 +37,9 @@ describe("analysis store persistence", () => {
     expect(result.current.apiKey).toBe(apiKey);
 
     const state = useAnalysisStore.getState();
+    expect(state.isConfigOpen).toBe(false);
+    state.setConfigOpen(true);
+    expect(useAnalysisStore.getState().isConfigOpen).toBe(true);
     expect(state.lastOffersQuery).toBe("");
     state.setLastOffersQuery("?search=engineer&page=2");
     expect(useAnalysisStore.getState().lastOffersQuery).toBe(
@@ -82,6 +85,7 @@ describe("analysis store persistence", () => {
         [secondKey]: { offerKey: secondKey, status: "queued", error: null },
       },
       userPrompt: DEFAULT_USER_PROMPT,
+      isConfigOpen: false,
       lastOffersQuery: "",
     });
     expect(reloadedStore.getState().demoAnalysesByKey).toEqual(

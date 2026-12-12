@@ -1,13 +1,12 @@
 "use client";
 
 import { Database } from "lucide-react";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { AppHeader } from "@/components/layout/app-header";
 import { OffersTableSkeleton } from "@/components/shared/loading-skeleton";
 import { Separator } from "@/components/ui/separator";
 import { AnalysisQueuePanel } from "@/features/analysis/components/analysis-queue-panel";
-import { ByokKeyDialog } from "@/features/analysis/components/byok-key-dialog";
 import { useApiKey } from "@/features/analysis/context/api-key-context";
 import { useAnalysisRunner } from "@/features/analysis/hooks/use-analysis-runner";
 import { useAnalysisStore } from "@/features/analysis/store/analysis-store";
@@ -21,14 +20,13 @@ import { useOffers } from "@/features/offers/hooks/use-offers";
 import type { OfferKey } from "@/features/offers/types";
 
 function Workspace() {
-  const [configurationOpen, setConfigurationOpen] = useState(false);
   const returnToQueue = useRef(false);
   const returnToOfferKey = useRef<OfferKey | null>(null);
-  const { apiKey, hasApiKey, setApiKey, clearApiKey } = useApiKey();
+  const { hasApiKey } = useApiKey();
   const {
     mode,
-    modelId,
-    userPrompt,
+    isConfigOpen,
+    setConfigOpen,
     queuedKeys,
     queueItems,
     demoAnalysesByKey,
@@ -36,8 +34,6 @@ function Workspace() {
     concurrency,
     isQueueOpen,
     setMode,
-    setModelId,
-    setUserPrompt,
     addToQueue,
     removeFromQueue,
     toggleQueueKey,
@@ -163,25 +159,7 @@ function Workspace() {
           setPage(1);
         }}
         hasApiKey={hasApiKey}
-        onConfigureAi={() => setConfigurationOpen(true)}
-      />
-      <ByokKeyDialog
-        open={configurationOpen}
-        onOpenChange={setConfigurationOpen}
-        mode={mode}
-        apiKey={apiKey}
-        modelId={modelId}
-        userPrompt={userPrompt}
-        onSave={(next) => {
-          setApiKey(next.apiKey);
-          setModelId(next.modelId);
-          setUserPrompt(next.userPrompt);
-          toast.success("AI configuration saved.");
-        }}
-        onClearKey={() => {
-          clearApiKey();
-          toast.success("OpenRouter API key cleared.");
-        }}
+        onConfigureAi={() => setConfigOpen(true)}
       />
 
       <div className="mx-auto flex w-full max-w-[100rem] flex-1 flex-col px-[1.125rem] sm:px-4 md:px-6 lg:px-10">
@@ -308,7 +286,7 @@ function Workspace() {
         errorMessage={lastError}
         status={status}
         concurrency={concurrency}
-        open={isQueueOpen && selectedOfferKey === null && !configurationOpen}
+        open={isQueueOpen && selectedOfferKey === null && !isConfigOpen}
         onOpenChange={changeQueueOpen}
         onConcurrencyChange={setConcurrency}
         onRun={() => void run()}
@@ -317,7 +295,7 @@ function Workspace() {
         onClear={clearQueue}
         onInspectOffer={inspectQueuedOffer}
         onRemoveItem={removeFromQueue}
-        onOpenConfig={() => setConfigurationOpen(true)}
+        onOpenConfig={() => setConfigOpen(true)}
       />
     </div>
   );

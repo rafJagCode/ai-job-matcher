@@ -37,6 +37,7 @@ export type AnalysisStoreState = {
   liveAnalysesByKey: Record<string, OfferAnalysis>;
   concurrency: number;
   isQueueOpen: boolean;
+  isConfigOpen: boolean;
   lastOffersQuery: string;
   runnerStatus: AnalysisRunnerStatus;
   batchTotal: number;
@@ -57,6 +58,7 @@ export type AnalysisStoreActions = {
   setLastOffersQuery: (query: string) => void;
   setConcurrency: (concurrency: number) => void;
   setQueueOpen: (open: boolean) => void;
+  setConfigOpen: (open: boolean) => void;
   startBatch: (keys: OfferKey[], succeeded: number) => AnalysisQueueItem[];
   setRunnerStatus: (status: AnalysisRunnerStatus) => void;
   setLastError: (message: string | null) => void;
@@ -138,6 +140,7 @@ const createAnalysisState: StateCreator<AnalysisStore> = (set, get) => ({
   liveAnalysesByKey: {},
   concurrency: DEFAULT_ANALYSIS_CONCURRENCY,
   isQueueOpen: false,
+  isConfigOpen: false,
   lastOffersQuery: "",
   runnerStatus: "idle",
   batchTotal: 0,
@@ -241,6 +244,7 @@ const createAnalysisState: StateCreator<AnalysisStore> = (set, get) => ({
           ),
     }),
   setQueueOpen: (isQueueOpen) => set({ isQueueOpen }),
+  setConfigOpen: (isConfigOpen) => set({ isConfigOpen }),
   startBatch: (keys, batchSucceeded) => {
     const items = createQueueItems(keys);
     set((state) => ({

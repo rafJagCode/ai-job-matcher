@@ -2,6 +2,7 @@
 
 import { Eye, EyeOff, KeyRound } from "lucide-react";
 import { type FormEvent, useId, useRef, useState } from "react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -25,6 +26,8 @@ import {
   OPENROUTER_MODELS,
 } from "@/features/analysis/constants";
 import type { AiMode, OpenRouterModelId } from "@/features/analysis/types";
+import { useApiKey } from "../context/api-key-context";
+import { useAnalysisStore } from "../store/analysis-store";
 
 type AiConfiguration = {
   apiKey: string;
@@ -216,6 +219,40 @@ function ConfigurationForm({
         Save configuration
       </Button>
     </form>
+  );
+}
+
+export function GlobalByokKeyDialog() {
+  const { apiKey, setApiKey, clearApiKey } = useApiKey();
+  const {
+    isConfigOpen,
+    setConfigOpen,
+    mode,
+    modelId,
+    userPrompt,
+    setModelId,
+    setUserPrompt,
+  } = useAnalysisStore();
+
+  return (
+    <ByokKeyDialog
+      open={isConfigOpen}
+      onOpenChange={setConfigOpen}
+      mode={mode}
+      apiKey={apiKey}
+      modelId={modelId}
+      userPrompt={userPrompt}
+      onSave={(next) => {
+        setApiKey(next.apiKey);
+        setModelId(next.modelId);
+        setUserPrompt(next.userPrompt);
+        toast.success("AI configuration saved.");
+      }}
+      onClearKey={() => {
+        clearApiKey();
+        toast.success("OpenRouter API key cleared.");
+      }}
+    />
   );
 }
 
