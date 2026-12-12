@@ -1,6 +1,13 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { NuqsAdapter } from "nuqs/adapters/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AnalysisWorkspace } from "@/features/analysis/components/analysis-workspace";
 import { GlobalByokKeyDialog } from "@/features/analysis/components/byok-key-dialog";
@@ -10,7 +17,10 @@ import * as demo from "@/features/analysis/demo-runner";
 import { useAnalysisStore } from "@/features/analysis/store/analysis-store";
 import { getOfferKey } from "@/features/offers/filtering";
 import { formatOfferSalary } from "@/features/offers/salary";
-import { DEMO_ANALYSES } from "@/mocks/demo-analyses";
+import {
+  DEMO_ANALYSES,
+  INITIAL_DEMO_ANALYZED_KEYS,
+} from "@/mocks/demo-analyses";
 import { MOCK_OFFERS } from "@/mocks/offers";
 
 const [first, second] = MOCK_OFFERS;
@@ -22,6 +32,7 @@ const secondResult = DEMO_ANALYSES[secondKey];
 if (!result || !secondResult) throw new Error("Expected demo results.");
 
 function renderWorkspace() {
+  history.replaceState(null, "", "/analysis");
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -34,12 +45,14 @@ function renderWorkspace() {
   });
   render(
     <QueryClientProvider client={client}>
-      <ApiKeyProvider>
-        <AnalysisRunnerProvider>
-          <GlobalByokKeyDialog />
-          <AnalysisWorkspace />
-        </AnalysisRunnerProvider>
-      </ApiKeyProvider>
+      <NuqsAdapter>
+        <ApiKeyProvider>
+          <AnalysisRunnerProvider>
+            <GlobalByokKeyDialog />
+            <AnalysisWorkspace />
+          </AnalysisRunnerProvider>
+        </ApiKeyProvider>
+      </NuqsAdapter>
     </QueryClientProvider>,
   );
   return userEvent.setup();
@@ -50,6 +63,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   useAnalysisStore.setState(useAnalysisStore.getInitialState(), true);
   window.localStorage.clear();
+  history.replaceState(null, "", "/");
 });
 
 describe("Analysis workspace", () => {
@@ -68,6 +82,84 @@ describe("Analysis workspace", () => {
       );
     }
   });
+
+  it.each(["Remove", "Clear completed", "Clear all"])(
+    "paginates seven queued offers and clamps the second page after %s",
+    async (action) => {
+      const offers = MOCK_OFFERS.filter(
+        (offer) => !INITIAL_DEMO_ANALYZED_KEYS.includes(getOfferKey(offer)),
+      ).slice(0, 7);
+      const lastOffer = offers[6];
+      if (!lastOffer) throw new Error("Expected seven unanalyzed offers.");
+
+      const store = useAnalysisStore.getState();
+      store.addToQueue(offers.map(getOfferKey));
+      if (action === "Clear completed") {
+        const key = getOfferKey(lastOffer);
+        store.setQueueItemState(key, {
+          offerKey: key,
+          status: "success",
+          error: null,
+        });
+      }
+
+      const user = renderWorkspace();
+      const table = within(
+        await screen.findByRole("table", { name: "Queued offers" }),
+      );
+      const pagination = within(
+        screen.getByRole("navigation", { name: "Queued offers pagination" }),
+      );
+      const previous = pagination.getByRole("button", {
+        name: "Previous page",
+      });
+      const next = pagination.getByRole("button", { name: "Next page" });
+      expect(previous).toBeDisabled();
+      expect(table.getAllByRole("button", { name: "Details" })).toHaveLength(6);
+      expect(table.queryByText(lastOffer.title)).not.toBeInTheDocument();
+      expect(screen.getByText(/^Showing/)).toHaveTextContent(
+        "Showing 1–6 of 7 queued offers",
+      );
+
+      await user.click(next);
+      expect(table.getAllByRole("button", { name: "Details" })).toHaveLength(1);
+      expect(table.getByText(lastOffer.title)).toBeVisible();
+      expect(screen.getByText(/^Showing/)).toHaveTextContent(
+        "Showing 7–7 of 7 queued offers",
+      );
+      expect(
+        pagination.getByRole("button", { name: "Page 2", current: "page" }),
+      ).toBeVisible();
+      expect(previous).toBeEnabled();
+      expect(next).toBeDisabled();
+      await waitFor(() => expect(location.search).toBe("?page=2"));
+
+      await user.click(
+        screen.getByRole("button", {
+          name: action === "Remove" ? `Remove ${lastOffer.title}` : action,
+        }),
+      );
+
+      if (action === "Clear all") {
+        expect(screen.getByText("No offers added for analysis")).toBeVisible();
+        expect(screen.queryByRole("table")).not.toBeInTheDocument();
+      } else {
+        expect(table.getAllByRole("button", { name: "Details" })).toHaveLength(
+          6,
+        );
+        expect(
+          pagination.getByRole("button", { name: "Page 1", current: "page" }),
+        ).toBeVisible();
+        expect(
+          pagination.queryByRole("button", { name: "Page 2" }),
+        ).not.toBeInTheDocument();
+        expect(screen.getByText(/^Showing/)).toHaveTextContent(
+          "Showing 1–6 of 6 queued offers",
+        );
+      }
+      await waitFor(() => expect(location.search).toBe(""));
+    },
+  );
 
   it("runs at the chosen concurrency, cancels and resumes with completed scores still in the queue", async () => {
     const simulate = vi

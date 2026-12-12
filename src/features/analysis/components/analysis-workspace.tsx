@@ -10,9 +10,11 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { parseAsInteger, useQueryState } from "nuqs";
+import { useEffect, useState } from "react";
 import { EmptyState } from "@/components/shared/empty-state";
 import { OffersTableSkeleton } from "@/components/shared/loading-skeleton";
+import { TablePagination } from "@/components/shared/table-pagination";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -26,6 +28,7 @@ import {
 } from "@/features/offers/components/offer-display";
 import { formatOfferSalary } from "@/features/offers/salary";
 import type { OfferKey } from "@/features/offers/types";
+import { DEFAULT_PAGE_SIZE } from "@/lib/pagination";
 import { cn } from "@/lib/utils";
 import { MAX_ANALYSIS_CONCURRENCY, OPENROUTER_MODELS } from "../constants";
 import { useApiKey } from "../context/api-key-context";
@@ -262,6 +265,10 @@ export function AnalysisWorkspace() {
   const [selectedOfferKey, setSelectedOfferKey] = useState<OfferKey | null>(
     null,
   );
+  const [requestedPage, setRequestedPage] = useQueryState(
+    "page",
+    parseAsInteger.withDefault(1),
+  );
   const state = useAnalysisStore();
   const {
     mode,
@@ -281,6 +288,19 @@ export function AnalysisWorkspace() {
     : null;
   const offersHref = lastOffersQuery ? `/${lastOffersQuery}` : "/";
   const model = OPENROUTER_MODELS.find((option) => option.id === modelId);
+  const pageCount = Math.max(
+    1,
+    Math.ceil(queuedKeys.length / DEFAULT_PAGE_SIZE),
+  );
+  const page = Math.min(Math.max(1, requestedPage), pageCount);
+  const pageStart = (page - 1) * DEFAULT_PAGE_SIZE;
+  const pageKeys = queuedKeys.slice(pageStart, pageStart + DEFAULT_PAGE_SIZE);
+
+  useEffect(() => {
+    if (!isLoadingOffers && requestedPage !== page) {
+      void setRequestedPage(page);
+    }
+  }, [isLoadingOffers, page, requestedPage, setRequestedPage]);
 
   return (
     <main className="mx-auto w-full max-w-7xl space-y-6 px-[1.125rem] py-7 sm:px-4 md:px-6 lg:px-10">
@@ -348,7 +368,7 @@ export function AnalysisWorkspace() {
               </tr>
             </thead>
             <tbody className="block space-y-3 md:table-row-group md:space-y-0 md:divide-y">
-              {queuedKeys.map((key) => {
+              {pageKeys.map((key) => {
                 const offer = offersByKey[key];
                 const title = offer?.title ?? key;
                 return (
@@ -428,6 +448,17 @@ export function AnalysisWorkspace() {
         analysis={
           selectedOfferKey
             ? (activeAnalysesByKey[selectedOfferKey] ?? null)
+          <TablePagination
+            page={page}
+            pageSize={DEFAULT_PAGE_SIZE}
+            totalCount={queuedKeys.length}
+            onPageChange={(nextPage) => {
+              if (nextPage !== page) {
+                void setRequestedPage(nextPage, { history: "push" });
+              }
+            }}
+            itemLabel="queued offers"
+          />
             : null
         }
         isQueued={
