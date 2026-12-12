@@ -1,6 +1,10 @@
 "use client";
 
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  queryOptions,
+  useQuery,
+} from "@tanstack/react-query";
 import { useMemo } from "react";
 import type { OfferAnalysis } from "@/features/analysis/types";
 import {
@@ -55,19 +59,12 @@ type ServerOfferFilters = Omit<OfferFilters, "onlyAnalyzed" | "queueFilter">;
 type OffersResponse = Pick<UseOffersResult, "items" | "availableOptions">;
 
 const defaultFilters = OfferFiltersSchema.parse({});
-const defaultServerFilters = OfferFiltersSchema.omit({
-  onlyAnalyzed: true,
-  queueFilter: true,
-}).parse({});
 const emptyOffers: UnifiedOffer[] = [];
 const emptyOptions: AvailableFilterOptions = { locations: [], skills: [] };
 
-async function fetchOffers(
-  filters: ServerOfferFilters,
-  signal: AbortSignal,
-): Promise<OffersResponse> {
+function offersQueryOptions(filters?: ServerOfferFilters) {
   const searchParams = new URLSearchParams({ all: "true" });
-  for (const [name, value] of Object.entries(filters)) {
+  for (const [name, value] of Object.entries(filters ?? {})) {
     if (Array.isArray(value)) {
       for (const item of value) searchParams.append(name, item);
     } else if (value !== null && value !== "" && value !== false) {
@@ -75,11 +72,29 @@ async function fetchOffers(
     }
   }
 
-  const response = await fetch(`/api/offers?${searchParams}`, { signal });
-  if (!response.ok) {
-    throw new Error(`Could not load offers (HTTP ${response.status}).`);
-  }
-  return response.json();
+  const isLookup = searchParams.size === 1;
+  return queryOptions({
+    queryKey: ["offers", isLookup ? "lookup" : filters],
+    staleTime: isLookup ? 60_000 : 0,
+    queryFn: async ({ signal }): Promise<OffersResponse> => {
+      const response = await fetch(`/api/offers?${searchParams}`, { signal });
+      if (!response.ok) {
+        throw new Error(`Could not load offers (HTTP ${response.status}).`);
+      }
+      return response.json();
+    },
+  });
+}
+
+export function useOffersLookup() {
+  const { data, isLoading } = useQuery(offersQueryOptions());
+  const offers = data?.items ?? emptyOffers;
+  const offersByKey = useMemo(
+    () =>
+      Object.fromEntries(offers.map((offer) => [getOfferKey(offer), offer])),
+    [offers],
+  );
+  return { offersByKey, isLoadingOffers: isLoading };
 }
 
 /**
@@ -98,25 +113,12 @@ export function useOffers(params: UseOffersParams): UseOffersResult {
     selectedOfferKey,
   } = params;
   const query = useQuery({
-    queryKey: ["offers", serverFilters] as const,
-    queryFn: ({ queryKey: [, filters], signal }) =>
-      fetchOffers(filters, signal),
+    ...offersQueryOptions(serverFilters),
     placeholderData: keepPreviousData,
   });
 
   const offers = query.data?.items ?? emptyOffers;
-  const allOffersQuery = useQuery({
-    queryKey: ["offers", defaultServerFilters] as const,
-    queryFn: ({ queryKey: [, filters], signal }) =>
-      fetchOffers(filters, signal),
-    staleTime: 30_000,
-  });
-  const allOffers = allOffersQuery.data?.items ?? emptyOffers;
-  const offersByKey = useMemo(
-    () =>
-      Object.fromEntries(allOffers.map((offer) => [getOfferKey(offer), offer])),
-    [allOffers],
-  );
+  const { offersByKey } = useOffersLookup();
   const { sorted, stats, allFilteredKeys } = useMemo(() => {
     const filtered = filterOffers(
       offers,
