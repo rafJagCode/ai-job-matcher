@@ -86,8 +86,8 @@ function matchesSalary(offer: UnifiedOffer, filters: OfferFilters): boolean {
  *
  * Missing or unknown values alone do not exclude an offer. Enabling
  * onlyWithSalary requires a stated bound, and an active salary limit additionally
- * requires that the pay can be normalized. Enabling onlyAnalyzed or onlyInQueue
- * requires the composite key in the corresponding context lookup.
+ * requires that the pay can be normalized. Analysis and queue filters use
+ * composite keys. A missing queue is treated as empty.
  */
 export function filterOffers(
   offers: UnifiedOffer[],
@@ -121,10 +121,13 @@ export function filterOffers(
     }
 
     const key = getOfferKey(offer);
-    return (
-      (!filters.onlyAnalyzed || context?.analysesByKey?.[key] != null) &&
-      (!filters.onlyInQueue || context?.queuedKeys?.has(key) === true)
-    );
+    if (filters.onlyAnalyzed && context?.analysesByKey?.[key] == null) {
+      return false;
+    }
+    if (filters.queueFilter === "all") return true;
+
+    const isQueued = context?.queuedKeys?.has(key) ?? false;
+    return filters.queueFilter === "added" ? isQueued : !isQueued;
   });
 }
 

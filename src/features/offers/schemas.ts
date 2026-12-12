@@ -87,6 +87,7 @@ export const OfferSortFieldSchema = z.enum([
   "matchScore",
 ]);
 export const SortDirectionSchema = z.enum(["asc", "desc"]);
+export const QueueFilterSchema = z.enum(["all", "added", "not_added"]);
 
 export const OfferFiltersSchema = z.object({
   search: z.string().default(""),
@@ -100,7 +101,7 @@ export const OfferFiltersSchema = z.object({
   salaryMax: z.number().nonnegative().nullable().default(null),
   onlyWithSalary: z.boolean().default(false),
   onlyAnalyzed: z.boolean().default(false),
-  onlyInQueue: z.boolean().default(false),
+  queueFilter: QueueFilterSchema.default("all"),
 });
 
 export const OfferQuerySchema = OfferFiltersSchema.extend({

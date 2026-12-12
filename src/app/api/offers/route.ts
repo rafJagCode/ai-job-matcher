@@ -44,7 +44,7 @@ export async function GET(request: Request) {
     salaryMax: getNumber("salaryMax"),
     onlyWithSalary: getBoolean("onlyWithSalary"),
     onlyAnalyzed: getBoolean("onlyAnalyzed"),
-    onlyInQueue: getBoolean("onlyInQueue"),
+    queueFilter: getString("queueFilter"),
     sortBy: getString("sortBy"),
     sortDir: getString("sortDir"),
     page: getNumber("page"),
@@ -65,7 +65,7 @@ export async function GET(request: Request) {
   const filtered = filterOffers(allOffers, {
     ...query,
     onlyAnalyzed: false,
-    onlyInQueue: false,
+    queueFilter: "all",
   });
   const sorted = sortOffers(filtered, query.sortBy, query.sortDir);
   const allFilteredKeys = filtered.map(getOfferKey);

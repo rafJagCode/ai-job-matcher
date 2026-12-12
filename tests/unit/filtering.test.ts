@@ -61,7 +61,7 @@ function makeFilters(overrides: Partial<OfferFilters>): OfferFilters {
     salaryMax: null,
     onlyWithSalary: false,
     onlyAnalyzed: false,
-    onlyInQueue: false,
+    queueFilter: "all",
     ...overrides,
   };
 }
@@ -215,19 +215,35 @@ describe("filterOffers", () => {
     ).toEqual([match]);
   });
 
-  it("uses the composite key to filter queued offers", () => {
-    const match = makeOffer("shared-id", { source: "theprotocol" });
-    const offers = [makeOffer("analyzed"), makeOffer("shared-id"), match];
+  describe("queue membership", () => {
+    const queued = makeOffer("shared-id", { source: "theprotocol" });
+    const other = makeOffer("shared-id");
+    const offers = [other, queued];
     const context: OfferFilterContext = {
-      analysesByKey: {
-        "justjoin:analyzed": makeAnalysis("justjoin:analyzed", 90),
-      },
       queuedKeys: new Set(["theprotocol:shared-id"]),
     };
 
-    expect(
-      filterOffers(offers, makeFilters({ onlyInQueue: true }), context),
-    ).toEqual([match]);
+    it.each([
+      ["all", offers],
+      ["added", [queued]],
+      ["not_added", [other]],
+    ] as const)(
+      "uses composite keys for queueFilter=%s",
+      (queueFilter, expected) => {
+        expect(
+          filterOffers(offers, makeFilters({ queueFilter }), context),
+        ).toEqual(expected);
+      },
+    );
+
+    it("treats a missing queue as empty", () => {
+      expect(
+        filterOffers(offers, makeFilters({ queueFilter: "added" })),
+      ).toEqual([]);
+      expect(
+        filterOffers(offers, makeFilters({ queueFilter: "not_added" })),
+      ).toEqual(offers);
+    });
   });
 });
 

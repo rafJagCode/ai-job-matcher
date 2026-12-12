@@ -14,6 +14,7 @@ import {
   JobSourceSchema,
   OfferQuerySchema,
   OfferSortFieldSchema,
+  QueueFilterSchema,
   SortDirectionSchema,
   WorkModeSchema,
 } from "../schemas";
@@ -79,7 +80,9 @@ const filterParsers = {
   salaryMax: salaryParser,
   onlyWithSalary: parseAsBoolean.withDefault(false),
   onlyAnalyzed: parseAsBoolean.withDefault(false),
-  onlyInQueue: parseAsBoolean.withDefault(false),
+  queueFilter: parseAsStringLiteral(QueueFilterSchema.options).withDefault(
+    "all",
+  ),
 };
 
 const queryParsers = {

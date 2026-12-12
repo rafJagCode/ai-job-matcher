@@ -36,6 +36,7 @@ import type {
   JobSource,
   OfferFilters,
   OfferSortField,
+  QueueFilter,
   SortDirection,
   WorkMode,
 } from "../types";
@@ -85,6 +86,12 @@ const sourceOptions: FilterOption<JobSource>[] = [
   { value: "justjoin", label: "Just Join IT" },
   { value: "solidjobs", label: "SolidJobs" },
   { value: "theprotocol", label: "theprotocol.it" },
+];
+
+const queueOptions: FilterOption<QueueFilter>[] = [
+  { value: "all", label: "All" },
+  { value: "added", label: "Added" },
+  { value: "not_added", label: "Not added" },
 ];
 
 const sortOptions: FilterOption<OfferSortField>[] = [
@@ -263,7 +270,7 @@ export function OffersFilters({
     filters.skills.length,
     salaryCount,
     filters.onlyAnalyzed,
-    filters.onlyInQueue,
+    filters.queueFilter !== "all",
   ].filter(Boolean).length;
   const hasActiveFilters =
     activeFilterCount > 0 ||
@@ -530,17 +537,24 @@ export function OffersFilters({
         >
           Analyzed only
         </Button>
-        <Button
-          type="button"
-          variant="outline"
-          className={cn("text-xs", filters.onlyInQueue && activePillClass)}
-          aria-pressed={filters.onlyInQueue}
-          onClick={() =>
-            onFiltersChange({ ...filters, onlyInQueue: !filters.onlyInQueue })
-          }
-        >
-          In queue
-        </Button>
+        <fieldset className="inline-flex items-center gap-0.5 rounded-full border bg-muted p-0.5">
+          <legend className="sr-only">Analysis queue</legend>
+          {queueOptions.map(({ value, label }) => (
+            <Button
+              key={value}
+              type="button"
+              size="xs"
+              variant="ghost"
+              className="rounded-full text-muted-foreground aria-pressed:bg-card aria-pressed:font-semibold aria-pressed:text-foreground aria-pressed:shadow-xs"
+              aria-pressed={filters.queueFilter === value}
+              onClick={() =>
+                onFiltersChange({ ...filters, queueFilter: value })
+              }
+            >
+              {label}
+            </Button>
+          ))}
+        </fieldset>
         {hasActiveFilters && (
           <Button
             type="button"

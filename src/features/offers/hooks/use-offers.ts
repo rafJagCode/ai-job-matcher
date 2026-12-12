@@ -51,13 +51,13 @@ export type UseOffersResult = {
   refetch: () => void;
 };
 
-type ServerOfferFilters = Omit<OfferFilters, "onlyAnalyzed" | "onlyInQueue">;
+type ServerOfferFilters = Omit<OfferFilters, "onlyAnalyzed" | "queueFilter">;
 type OffersResponse = Pick<UseOffersResult, "items" | "availableOptions">;
 
 const defaultFilters = OfferFiltersSchema.parse({});
 const defaultServerFilters = OfferFiltersSchema.omit({
   onlyAnalyzed: true,
-  onlyInQueue: true,
+  queueFilter: true,
 }).parse({});
 const emptyOffers: UnifiedOffer[] = [];
 const emptyOptions: AvailableFilterOptions = { locations: [], skills: [] };
@@ -87,7 +87,7 @@ async function fetchOffers(
  * filters, sorting, and page. Totals and analytics cover the full filtered set.
  */
 export function useOffers(params: UseOffersParams): UseOffersResult {
-  const { onlyAnalyzed, onlyInQueue, ...serverFilters } = params.filters;
+  const { onlyAnalyzed, queueFilter, ...serverFilters } = params.filters;
   const {
     sortBy,
     sortDir,
@@ -120,7 +120,7 @@ export function useOffers(params: UseOffersParams): UseOffersResult {
   const { sorted, stats, allFilteredKeys } = useMemo(() => {
     const filtered = filterOffers(
       offers,
-      { ...defaultFilters, onlyAnalyzed, onlyInQueue },
+      { ...defaultFilters, onlyAnalyzed, queueFilter },
       { analysesByKey, queuedKeys: new Set(queuedKeys) },
     );
     const sorted = sortOffers(filtered, sortBy, sortDir, analysesByKey);
@@ -132,7 +132,7 @@ export function useOffers(params: UseOffersParams): UseOffersResult {
   }, [
     offers,
     onlyAnalyzed,
-    onlyInQueue,
+    queueFilter,
     analysesByKey,
     queuedKeys,
     sortBy,

@@ -6,6 +6,7 @@ import type {
   OfferFiltersSchema,
   OfferQuerySchema,
   OfferSortFieldSchema,
+  QueueFilterSchema,
   SalaryPeriodSchema,
   SalaryTaxTypeSchema,
   SkillRequirementSchema,
@@ -32,6 +33,7 @@ export type UnifiedOffer = z.infer<typeof UnifiedOfferSchema>;
 
 export type OfferSortField = z.infer<typeof OfferSortFieldSchema>;
 export type SortDirection = z.infer<typeof SortDirectionSchema>;
+export type QueueFilter = z.infer<typeof QueueFilterSchema>;
 export type OfferFilters = z.infer<typeof OfferFiltersSchema>;
 export type OfferQuery = z.infer<typeof OfferQuerySchema>;
 

@@ -112,6 +112,50 @@ test("restores work mode filters with Back and keeps search typing in one entry"
   await expect(hybrid).toBeVisible();
 });
 
+test("filters the queue locally and restores the selection with Back", async ({
+  page,
+}) => {
+  const requests: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/api/offers")
+      requests.push(request.url());
+  });
+  await page.goto("/");
+  const filter = page.getByRole("group", { name: "Analysis queue" });
+  const all = filter.getByRole("button", { name: "All" });
+  const added = filter.getByRole("button", { name: "Added", exact: true });
+  const notAdded = filter.getByRole("button", { name: "Not added" });
+  const row = page.getByRole("row", { name: /Senior Fullstack Engineer/ });
+
+  await expect(
+    page.getByRole("link", { name: "Go to analysis →" }),
+  ).toHaveAttribute("href", "/analysis");
+  await expect(all).toHaveAttribute("aria-pressed", "true");
+  await row.getByRole("checkbox").click();
+  await page.getByRole("button", { name: "Next page" }).click();
+  await expect(page).toHaveURL(/page=2/);
+  const initialRequests = requests.length;
+
+  await added.click();
+  await expect(page).toHaveURL((url) => url.search === "?queueFilter=added");
+  await expect(added).toHaveAttribute("aria-pressed", "true");
+  await expect(row).toBeVisible();
+  await notAdded.click();
+  await expect(page).toHaveURL(
+    (url) => url.search === "?queueFilter=not_added",
+  );
+  await expect(notAdded).toHaveAttribute("aria-pressed", "true");
+  await expect(row).toHaveCount(0);
+
+  await page.goBack();
+  await expect(added).toHaveAttribute("aria-pressed", "true");
+  await expect(row).toBeVisible();
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(page).toHaveURL((url) => !url.search);
+  await expect(all).toHaveAttribute("aria-pressed", "true");
+  expect(requests).toHaveLength(initialRequests);
+});
+
 test("opens an offer from a paginated row and restores the drawer from its URL", async ({
   page,
 }) => {
