@@ -1,6 +1,11 @@
 import { z } from "zod";
 
 export const JobSourceSchema = z.enum(["justjoin", "solidjobs", "theprotocol"]);
+export const OfferKeySchema = z.templateLiteral([
+  JobSourceSchema,
+  ":",
+  z.string().min(1),
+]);
 export const WorkModeSchema = z.enum(["remote", "hybrid", "onsite", "unknown"]);
 export const ExperienceLevelSchema = z.enum([
   "intern",

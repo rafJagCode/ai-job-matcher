@@ -6,18 +6,17 @@ import type { AnalysisCacheEntry } from "../repositories/analysis-cache-reposito
 /** The development cache file stores Live results indexed by cache key. */
 export type LocalAnalysisCacheFile = Record<string, AnalysisCacheEntry>;
 
-function getDefaultCachePath(): string {
-  return path.join(process.cwd(), ".cache", "analysis-cache.json");
+function getDefaultCachePath(kind: "analysis" | "decision"): string {
+  return path.join(process.cwd(), ".cache", `${kind}-cache.json`);
 }
 
 /**
- * Reads the JSON record from filePath, defaulting to .cache/analysis-cache.json.
- * Treats a missing or malformed file as an empty cache and propagates other
- * read failures.
+ * Treats a missing or malformed JSON file as an empty cache and propagates
+ * other read failures. Repositories validate individual entries.
  */
-export async function readLocalAnalysisCache(
-  filePath = getDefaultCachePath(),
-): Promise<LocalAnalysisCacheFile> {
+async function readJsonRecord<Entry>(
+  filePath: string,
+): Promise<Record<string, Entry>> {
   try {
     const data: unknown = JSON.parse(await fs.readFile(filePath, "utf8"));
 
@@ -25,7 +24,7 @@ export async function readLocalAnalysisCache(
       return {};
     }
 
-    return data as LocalAnalysisCacheFile;
+    return data as Record<string, Entry>;
   } catch (error) {
     if (
       error instanceof SyntaxError ||
@@ -39,14 +38,12 @@ export async function readLocalAnalysisCache(
 }
 
 /**
- * Writes the complete JSON record to filePath, defaulting to
- * .cache/analysis-cache.json. Creates missing parent directories and replaces
- * the file atomically so readers always see a complete record. Propagates write
- * failures to the caller.
+ * Creates missing parent directories and replaces the file atomically so
+ * readers always see a complete JSON record.
  */
-export async function writeLocalAnalysisCache(
-  data: LocalAnalysisCacheFile,
-  filePath = getDefaultCachePath(),
+async function writeJsonRecord(
+  data: Record<string, unknown>,
+  filePath: string,
 ): Promise<void> {
   await fs.mkdir(path.dirname(filePath), { recursive: true });
   const tempPath = `${filePath}.${randomUUID()}.tmp`;
@@ -58,4 +55,30 @@ export async function writeLocalAnalysisCache(
     await fs.unlink(tempPath).catch(() => undefined);
     throw error;
   }
+}
+
+export function readLocalAnalysisCache(
+  filePath = getDefaultCachePath("analysis"),
+): Promise<LocalAnalysisCacheFile> {
+  return readJsonRecord<AnalysisCacheEntry>(filePath);
+}
+
+export function writeLocalAnalysisCache(
+  data: LocalAnalysisCacheFile,
+  filePath = getDefaultCachePath("analysis"),
+): Promise<void> {
+  return writeJsonRecord(data, filePath);
+}
+
+export function readLocalDecisionCache(
+  filePath = getDefaultCachePath("decision"),
+): Promise<Record<string, unknown>> {
+  return readJsonRecord(filePath);
+}
+
+export function writeLocalDecisionCache(
+  data: Record<string, unknown>,
+  filePath = getDefaultCachePath("decision"),
+): Promise<void> {
+  return writeJsonRecord(data, filePath);
 }

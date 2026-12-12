@@ -63,13 +63,34 @@ export function computeAnalysisCacheKey(input: {
   modelId: OpenRouterModelId;
   schemaVersion: string;
 }): string {
-  const payload = {
+  return hashCanonicalPayload({
     schemaVersion: input.schemaVersion,
     modelId: input.modelId,
     systemPrompt: input.systemPrompt,
     userPrompt: input.userPrompt,
     offer: buildCanonicalOfferPayload(input.offer),
-  };
+  });
+}
+
+/** Hashes the canonical offer and decision parameters in a distinct domain. */
+export function computeDecisionCacheKey(input: {
+  offer: UnifiedOffer;
+  systemPrompt: string;
+  decisionPrompt: string;
+  modelId: OpenRouterModelId;
+  schemaVersion: string;
+}): string {
+  return hashCanonicalPayload({
+    kind: "decision",
+    schemaVersion: input.schemaVersion,
+    modelId: input.modelId,
+    systemPrompt: input.systemPrompt,
+    decisionPrompt: input.decisionPrompt,
+    offer: buildCanonicalOfferPayload(input.offer),
+  });
+}
+
+function hashCanonicalPayload(payload: object): string {
   const canonicalJson = JSON.stringify(payload, (_key, value: unknown) => {
     if (typeof value !== "object" || value === null || Array.isArray(value)) {
       return value;
