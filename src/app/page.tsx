@@ -6,10 +6,11 @@ import { Suspense, useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { OffersTableSkeleton } from "@/components/shared/loading-skeleton";
 import { Separator } from "@/components/ui/separator";
-import { AnalysisQueuePanel } from "@/features/analysis/components/analysis-queue-panel";
-import { useApiKey } from "@/features/analysis/context/api-key-context";
 import { useAnalysisRunner } from "@/features/analysis/hooks/use-analysis-runner";
-import { useAnalysisStore } from "@/features/analysis/store/analysis-store";
+import {
+  activeAnalyses,
+  useAnalysisStore,
+} from "@/features/analysis/store/analysis-store";
 import { AnalyticsSummary } from "@/features/analytics/components/analytics-summary";
 import { OfferDetailDrawer } from "@/features/offers/components/offer-detail-drawer";
 import { OffersFilters } from "@/features/offers/components/offers-filters";
@@ -17,33 +18,19 @@ import { OffersTable } from "@/features/offers/components/offers-table";
 import { getOfferKey } from "@/features/offers/filtering";
 import { useOfferQueryParams } from "@/features/offers/hooks/use-offer-query-params";
 import { useOffers } from "@/features/offers/hooks/use-offers";
-import type { OfferKey } from "@/features/offers/types";
 
 function Workspace() {
   const searchParams = useSearchParams();
-  const returnToQueue = useRef(false);
-  const returnToOfferKey = useRef<OfferKey | null>(null);
-  const { hasApiKey } = useApiKey();
+  const state = useAnalysisStore();
   const {
     mode,
-    isConfigOpen,
-    setConfigOpen,
     setLastOffersQuery,
     queuedKeys,
     queueItems,
-    demoAnalysesByKey,
-    liveAnalysesByKey,
-    concurrency,
-    isQueueOpen,
     addToQueue,
-    removeFromQueue,
     toggleQueueKey,
-    clearQueue,
-    setConcurrency,
-    setQueueOpen,
-  } = useAnalysisStore();
-  const activeAnalysesByKey =
-    mode === "demo" ? demoAnalysesByKey : liveAnalysesByKey;
+  } = state;
+  const activeAnalysesByKey = activeAnalyses(state);
   const queuedKeySet = new Set(queuedKeys);
   const {
     filters,
@@ -60,7 +47,6 @@ function Workspace() {
   } = useOfferQueryParams();
   const {
     items,
-    offersByKey,
     allFilteredKeys,
     availableOptions,
     stats,
@@ -79,21 +65,7 @@ function Workspace() {
     analysesByKey: activeAnalysesByKey,
     queuedKeys,
   });
-  const activeOfferKeys = Object.keys(offersByKey) as OfferKey[];
-  const {
-    run,
-    cancel,
-    retryFailed,
-    analyzeSingle,
-    cachedKeys,
-    cachedCount,
-    toAnalyzeCount,
-    batchSucceeded,
-    batchTotal,
-    failedCount,
-    lastError,
-    status,
-  } = useAnalysisRunner(activeOfferKeys);
+  const { analyzeSingle } = useAnalysisRunner();
 
   useEffect(() => {
     setLastOffersQuery(window.location.search);
@@ -107,42 +79,6 @@ function Workspace() {
     }
   }, [mode, setPage]);
 
-  useEffect(() => {
-    if (selectedOfferKey === null) {
-      if (returnToQueue.current) {
-        returnToQueue.current = false;
-        setQueueOpen(true);
-      }
-    } else if (useAnalysisStore.getState().isQueueOpen) {
-      // Browser history can restore an offer while the queue is open.
-      returnToOfferKey.current = null;
-      setQueueOpen(false);
-    }
-  }, [selectedOfferKey, setQueueOpen]);
-
-  function inspectQueuedOffer(key: OfferKey) {
-    returnToQueue.current = true;
-    returnToOfferKey.current = null;
-    setQueueOpen(false);
-    setSelectedOfferKey(key);
-  }
-
-  function openQueueFromOffer() {
-    returnToOfferKey.current = selectedOfferKey;
-    returnToQueue.current = false;
-    setSelectedOfferKey(null);
-    setQueueOpen(true);
-  }
-
-  function changeQueueOpen(open: boolean) {
-    setQueueOpen(open);
-    if (!open && returnToOfferKey.current !== null) {
-      const key = returnToOfferKey.current;
-      returnToOfferKey.current = null;
-      setSelectedOfferKey(key);
-    }
-  }
-
   function queueFilteredOffers() {
     const unanalyzedKeys = allFilteredKeys.filter(
       (key) => !activeAnalysesByKey[key],
@@ -154,11 +90,11 @@ function Workspace() {
     } else if (unanalyzedKeys.length === 0) {
       toast.info("All filtered offers are already analyzed");
     } else if (newKeys.length === 0) {
-      toast.info("All unanalyzed filtered offers are already queued.");
+      toast.info("All unanalyzed filtered offers are already in analysis.");
     } else {
       addToQueue(newKeys);
       toast.success(
-        `Added ${newKeys.length} unanalyzed ${newKeys.length === 1 ? "offer" : "offers"} to queue${analyzedCount > 0 ? ` (${analyzedCount} already analyzed)` : ""}`,
+        `Added ${newKeys.length} unanalyzed ${newKeys.length === 1 ? "offer" : "offers"} to analysis${analyzedCount > 0 ? ` (${analyzedCount} already analyzed)` : ""}`,
       );
     }
   }
@@ -252,8 +188,6 @@ function Workspace() {
             }}
             onToggleQueue={toggleQueueKey}
             onAnalyzeOffer={(offer) => void analyzeSingle(getOfferKey(offer))}
-            queuedCount={queuedKeys.length}
-            onOpenQueue={openQueueFromOffer}
           />
         </main>
 
@@ -274,32 +208,6 @@ function Workspace() {
           </div>
         </footer>
       </div>
-      <AnalysisQueuePanel
-        mode={mode}
-        hasApiKey={hasApiKey}
-        queuedKeys={queuedKeys}
-        queueItems={queueItems}
-        offersByKey={offersByKey}
-        cachedKeys={cachedKeys}
-        cachedCount={cachedCount}
-        toAnalyzeCount={toAnalyzeCount}
-        batchSucceeded={batchSucceeded}
-        batchTotal={batchTotal}
-        failedCount={failedCount}
-        errorMessage={lastError}
-        status={status}
-        concurrency={concurrency}
-        open={isQueueOpen && selectedOfferKey === null && !isConfigOpen}
-        onOpenChange={changeQueueOpen}
-        onConcurrencyChange={setConcurrency}
-        onRun={() => void run()}
-        onCancel={cancel}
-        onRetryFailed={() => void retryFailed()}
-        onClear={clearQueue}
-        onInspectOffer={inspectQueuedOffer}
-        onRemoveItem={removeFromQueue}
-        onOpenConfig={() => setConfigOpen(true)}
-      />
     </div>
   );
 }

@@ -192,7 +192,7 @@ test("opens an offer from a paginated row and restores the drawer from its URL",
   await page.getByRole("button", { name: "Next page" }).click();
   await expect(page).toHaveURL((url) => url.searchParams.get("page") === "2");
   const row = table.getByRole("row", { name: /Senior Data Scientist/ });
-  await row.getByRole("button", { name: /^Senior Data Scientist/ }).click();
+  await row.click();
 
   const drawer = page.getByRole("dialog", { name: /Senior Data Scientist/ });
   await expect(page).toHaveURL(
@@ -222,13 +222,18 @@ test("opens an offer from a paginated row and restores the drawer from its URL",
   await page.reload();
   await expect(drawer).toBeVisible();
   await drawer
-    .getByRole("button", { name: "Add to queue", exact: true })
+    .getByRole("button", { name: "Add to analysis", exact: true })
     .click();
   await page.reload();
-  await expect(drawer.getByRole("button", { name: "In queue" })).toBeVisible();
+  await expect(
+    drawer.getByRole("button", { name: "In analysis" }),
+  ).toBeVisible();
   await drawer.getByRole("button", { name: "Analyze offer" }).first().click();
   await expect(drawer.getByText("17 / 100", { exact: true })).toBeVisible();
-  await drawer.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(
+    drawer.getByRole("link", { name: "Go to analysis →" }),
+  ).toHaveAttribute("href", "/analysis");
+  await page.keyboard.press("Escape");
   await expect(drawer).toBeHidden();
   await expect(page).toHaveURL(
     (url) =>
@@ -243,99 +248,56 @@ test("opens an offer from a paginated row and restores the drawer from its URL",
   await expect(drawer).toBeVisible();
 });
 
-test("restores a reloaded shortlist and returns between the queue and offer drawers", async ({
-  page,
-}) => {
-  await page.goto("/");
-  const row = page.getByRole("row", { name: /Senior Fullstack Engineer/ });
-  const queueButton = row.getByRole("button", { name: /to analysis queue$/ });
-  const trigger = page.getByRole("button", { name: "Queue (1)", exact: true });
-  const queue = page.getByRole("dialog", { name: "Analysis queue" });
-  const offer = page.getByRole("dialog", { name: /Senior Fullstack Engineer/ });
-
-  await queueButton.click();
-  await expect(queueButton).toHaveAttribute("aria-pressed", "true");
-  await page.reload();
-  await expect(queueButton).toHaveAttribute("aria-pressed", "true");
-  await trigger.click();
-  await expect(
-    queue.getByRole("list", { name: "Queued offers" }),
-  ).toContainText("Senior Fullstack Engineer");
-  await queue.getByRole("button", { name: "Details", exact: true }).click();
-  await expect(queue).toBeHidden();
-  await expect(offer).toBeVisible();
-  await expect(offer.getByRole("button", { name: "In queue" })).toBeVisible();
-  await expect(page).toHaveURL(
-    (url) => url.searchParams.get("offer") === netguruKey,
-  );
-
-  await offer.getByRole("button", { name: "Close", exact: true }).click();
-  await expect(offer).toBeHidden();
-  await expect(queue).toBeVisible();
-  await expect(page).toHaveURL((url) => !url.searchParams.has("offer"));
-
-  await queue.getByRole("button", { name: "Details", exact: true }).click();
-  await offer.getByRole("button", { name: "Queue (1)", exact: true }).click();
-  await expect(offer).toBeHidden();
-  await expect(queue).toBeVisible();
-  await queue.getByRole("button", { name: "Close", exact: true }).click();
-  await expect(queue).toBeHidden();
-  await expect(offer).toBeVisible();
-  await expect(page).toHaveURL(
-    (url) => url.searchParams.get("offer") === netguruKey,
-  );
-});
-
-test("queues unanalyzed offers across filtered pages and updates scores after the Demo batch", async ({
+test("keeps Demo scores in Analysis until cleared and restores the filtered offers page", async ({
   page,
 }) => {
   await page.goto("/?search=Developer&pageSize=2");
-  const table = page.getByRole("table", { name: "Job offers" });
-  const queue = page.getByRole("dialog", { name: "Analysis queue" });
-  const javaRow = table.getByRole("row", {
-    name: /Senior Java Back-End Developer/,
-  });
-  const visibleButtons = table.getByRole("button", {
-    name: /to analysis queue$/,
-  });
-  const javaButton = javaRow.getByRole("button", {
-    name: /to analysis queue$/,
-  });
-
+  const offers = page.getByRole("table", { name: "Job offers" });
+  const java = /Senior Java Back-End Developer/;
+  const data = /Data Platform Developer/;
+  const javaRow = offers.getByRole("row", { name: java });
   await expect(javaRow.getByText("Not analyzed")).toBeVisible();
-  await expect(visibleButtons).toHaveCount(2);
-  for (const button of await visibleButtons.all()) await button.click();
-  await expect(javaButton).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("button", { name: "Queue (2)", exact: true }).click();
-  await expect(queue.getByText(/1 cached.*1 to analyze/)).toBeVisible();
-  await queue.getByRole("button", { name: "Close", exact: true }).click();
-  await expect(visibleButtons).toHaveCount(2);
-  for (const button of await visibleButtons.all()) await button.click();
-  await expect(page.getByRole("button", { name: /^Queue \(/ })).toHaveCount(0);
-
-  await javaButton.click();
+  await javaRow.getByRole("button", { name: /^Add / }).click();
   await page.getByRole("button", { name: "Add filtered to analysis" }).click();
   await expect(
-    page.getByText("Added 1 unanalyzed offer to queue (1 already analyzed)"),
+    page.getByText("Added 1 unanalyzed offer to analysis (1 already analyzed)"),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Queue (2)", exact: true }).click();
-  await expect(queue.getByText(/0 cached.*2 to analyze/)).toBeVisible();
-  await queue.getByRole("button", { name: "Run analysis" }).click();
-  await expect(
-    queue.getByText(/2 queued.*2 cached.*0 to analyze/),
-  ).toBeVisible();
-  await expect(queue.getByRole("listitem")).toHaveCount(2);
-  await queue.getByRole("button", { name: "Close", exact: true }).click();
-  await expect(javaRow.getByRole("cell", { name: "32 / 100" })).toBeVisible();
-  await expect(javaButton).toHaveAttribute("aria-pressed", "true");
 
+  await page.reload();
+  await expect(javaRow.getByRole("button", { name: /^Added / })).toBeVisible();
   await page.getByRole("button", { name: "Next page" }).click();
+  await expect(page).toHaveURL(/page=2/);
+  const filteredPage = page.url();
+  const dataRow = offers.getByRole("row", { name: data });
+  await expect(dataRow.getByRole("button", { name: /^Added / })).toBeVisible();
+  await page.getByRole("link", { name: "Go to analysis →" }).click();
+  await expect(page).toHaveURL("/analysis");
+  await expect(page.getByRole("link", { name: "Analysis 2" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  const shortlist = page.getByRole("table", { name: "Queued offers" });
+  await expect(shortlist.getByText("Pending")).toHaveCount(2);
+  await page.getByRole("button", { name: "Run analysis" }).click();
   await expect(
-    table
-      .getByRole("row", { name: /Data Platform Developer/ })
+    shortlist
+      .getByRole("row", { name: java })
+      .getByRole("cell", { name: "32 / 100" }),
+  ).toBeVisible();
+  await expect(
+    shortlist
+      .getByRole("row", { name: data })
       .getByRole("cell", { name: "25 / 100" }),
   ).toBeVisible();
-  const scoreColumn = table.getByRole("columnheader", { name: "Match score" });
+  await page.getByRole("button", { name: "Clear completed" }).click();
+  await expect(page.getByText("No offers added for analysis")).toBeVisible();
+
+  await page.getByRole("link", { name: "Offers", exact: true }).click();
+  await expect(page).toHaveURL(filteredPage);
+  await expect(page.getByRole("searchbox")).toHaveValue("Developer");
+  await expect(dataRow.getByRole("cell", { name: "25 / 100" })).toBeVisible();
+  await expect(dataRow.getByRole("button", { name: /^Add / })).toBeVisible();
+  const scoreColumn = offers.getByRole("columnheader", { name: "Match score" });
   await scoreColumn.getByRole("button", { name: "Match score" }).click();
   await expect(page).toHaveURL(
     (url) =>
@@ -343,11 +305,60 @@ test("queues unanalyzed offers across filtered pages and updates scores after th
       !url.searchParams.has("page"),
   );
   await expect(scoreColumn).toHaveAttribute("aria-sort", "descending");
+  await expect(javaRow.getByRole("cell", { name: "32 / 100" })).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(
     (url) =>
       !url.searchParams.has("sortBy") && url.searchParams.get("page") === "2",
   );
+});
+
+test("Clear completed keeps pending offers and Back to offers restores the search", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("searchbox").fill("Developer");
+  await expect(page).toHaveURL("/?search=Developer");
+  const offers = page.getByRole("table", { name: "Job offers" });
+  await expect(offers.getByRole("row")).toHaveCount(4);
+  const pending = /Senior Java Back-End Developer/;
+  const completed = /Fullstack Developer/;
+  for (const name of [pending, completed]) {
+    await offers
+      .getByRole("row", { name })
+      .getByRole("button", { name: /^Add / })
+      .click();
+  }
+  await page.getByRole("link", { name: "Analysis 2" }).click();
+  await expect(page).toHaveURL("/analysis");
+  const shortlist = page.getByRole("table", { name: "Queued offers" });
+  await expect(
+    shortlist.getByRole("row", { name: completed }).getByText(/\/ 100/),
+  ).toBeVisible();
+  await shortlist
+    .getByRole("row", { name: pending })
+    .getByRole("button", { name: "Details" })
+    .click();
+  const drawer = page.getByRole("dialog", { name: pending });
+  await expect(
+    drawer.getByRole("button", { name: "In analysis" }),
+  ).toBeVisible();
+  await expect(
+    drawer.getByRole("link", { name: "Go to analysis →" }),
+  ).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Clear completed" }).click();
+  await expect(shortlist.getByRole("row", { name: completed })).toHaveCount(0);
+  await expect(
+    shortlist.getByRole("row", { name: pending }).getByText("Pending"),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Back to offers" }).click();
+  await expect(page).toHaveURL("/?search=Developer");
+  await expect(
+    offers
+      .getByRole("row", { name: pending })
+      .getByRole("button", { name: /^Added / }),
+  ).toBeVisible();
 });
 
 test("isolates Demo scores from Live mode and keeps the BYOK key in memory", async ({
@@ -437,7 +448,6 @@ test("loads cached Live scores into the table, analytics, and offer drawer witho
   await expect(
     page.getByRole("button", { name: "Configure AI & Key (No key)" }),
   ).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Queue \(/ })).toHaveCount(0);
 
   const statusRequest = page.waitForRequest("**/api/analyze/status");
   await page.getByRole("button", { name: "Live (BYOK)" }).click();
@@ -464,6 +474,6 @@ test("loads cached Live scores into the table, analytics, and offer drawer witho
   });
   await expect(drawer.getByText(cached.result.reasoning)).toBeVisible();
   await expect(
-    drawer.getByRole("button", { name: "Add to queue", exact: true }),
+    drawer.getByRole("button", { name: "Add to analysis", exact: true }),
   ).toBeVisible();
 });

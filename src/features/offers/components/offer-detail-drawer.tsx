@@ -1,12 +1,8 @@
 "use client";
 
-import {
-  ArrowUpRight,
-  Check,
-  ListPlus,
-  ListTodo,
-  Sparkles,
-} from "lucide-react";
+import { ArrowUpRight, Check, ListPlus, Sparkles } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { type ReactNode, useRef } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -38,8 +34,6 @@ type OfferDetailDrawerProps = {
   onOpenChange: (open: boolean) => void;
   onToggleQueue: (offerKey: OfferKey) => void;
   onAnalyzeOffer?: (offer: UnifiedOffer) => void;
-  onOpenQueue?: () => void;
-  queuedCount?: number;
 };
 
 const contractLabels: Record<EmploymentType, string> = {
@@ -348,9 +342,8 @@ export function OfferDetailDrawer({
   onOpenChange,
   onToggleQueue,
   onAnalyzeOffer,
-  onOpenQueue,
-  queuedCount = 0,
 }: OfferDetailDrawerProps) {
+  const pathname = usePathname();
   const trigger = useRef<HTMLElement | null>(null);
   const QueueIcon = isQueued ? Check : ListPlus;
   const queueButton = offer && (
@@ -361,7 +354,7 @@ export function OfferDetailDrawer({
       onClick={() => onToggleQueue(getOfferKey(offer))}
     >
       <QueueIcon aria-hidden="true" data-icon="inline-start" />
-      {isQueued ? "In queue" : "Add to queue"}
+      {isQueued ? "In analysis" : "Add to analysis"}
     </Button>
   );
   const analyze = offer && onAnalyzeOffer ? () => onAnalyzeOffer(offer) : null;
@@ -401,11 +394,13 @@ export function OfferDetailDrawer({
 
             <div className="flex flex-wrap items-center gap-2">
               {queueButton}
-              {onOpenQueue && queuedCount > 0 && (
-                <Button type="button" variant="outline" onClick={onOpenQueue}>
-                  <ListTodo aria-hidden="true" data-icon="inline-start" />
-                  Queue ({queuedCount})
-                </Button>
+              {isQueued && pathname !== "/analysis" && (
+                <Link
+                  href="/analysis"
+                  className={buttonVariants({ variant: "link" })}
+                >
+                  Go to analysis →
+                </Link>
               )}
               {!analysis && analyze && (
                 <Button type="button" onClick={analyze}>

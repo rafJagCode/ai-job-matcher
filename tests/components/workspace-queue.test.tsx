@@ -1,6 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
-  act,
   cleanup,
   render,
   screen,
@@ -28,7 +27,6 @@ const [firstOffer, secondOffer] = MOCK_OFFERS;
 if (!firstOffer || !secondOffer)
   throw new Error("Expected two offer fixtures.");
 const firstKey = getOfferKey(firstOffer);
-const secondKey = getOfferKey(secondOffer);
 
 function renderWorkspace(searchParams: URLSearchParams) {
   history.replaceState(null, "", `/?${searchParams}`);
@@ -62,76 +60,42 @@ afterEach(() => {
 });
 
 describe("Workspace queue", () => {
-  it("inspects a filtered-out queued offer and returns to the queue on browser Back", async () => {
-    const user = userEvent.setup();
-    useAnalysisStore.getState().addToQueue([firstKey]);
-    renderWorkspace(new URLSearchParams({ search: secondOffer.title }));
-
-    await user.click(await screen.findByRole("button", { name: "Queue (1)" }));
-    const queue = await screen.findByRole("dialog", { name: "Analysis queue" });
-    expect(await within(queue).findByText(firstOffer.company)).toBeVisible();
-    await user.click(within(queue).getByRole("button", { name: "Details" }));
-    expect(
-      await screen.findByRole("dialog", { name: firstOffer.title }),
-    ).toBeVisible();
-    expect(queue).not.toBeInTheDocument();
-
-    await waitFor(() => {
-      expect(new URLSearchParams(location.search).get("offer")).toBe(firstKey);
+  it("remembers the offers query for navigation back from analysis", async () => {
+    const query = new URLSearchParams({
+      search: "Developer",
+      pageSize: "2",
+      page: "2",
     });
-    await act(async () => {
-      const navigated = new Promise((resolve) =>
-        window.addEventListener("popstate", resolve, { once: true }),
-      );
-      history.back();
-      await navigated;
-    });
-
-    expect(
-      await screen.findByRole("dialog", { name: "Analysis queue" }),
-    ).toBeVisible();
-    expect(screen.getAllByRole("dialog")).toHaveLength(1);
-    expect(new URLSearchParams(location.search).has("offer")).toBe(false);
+    renderWorkspace(query);
+    await screen.findByRole("table", { name: "Job offers" });
+    expect(useAnalysisStore.getState().lastOffersQuery).toBe(`?${query}`);
   });
 
-  it("returns to the originating offer on Escape and gives a newly inspected offer its own return target", async () => {
+  it("toggles a filtered-out offer from its URL and closes back to the filtered list", async () => {
     const user = userEvent.setup();
-    useAnalysisStore.getState().addToQueue([firstKey, secondKey]);
-    renderWorkspace(new URLSearchParams({ offer: firstKey }));
-
-    const findOffer = () =>
-      screen.findByRole("dialog", { name: firstOffer.title });
-    const findQueue = () =>
-      screen.findByRole("dialog", { name: "Analysis queue" });
-    await user.click(
-      within(await findOffer()).getByRole("button", { name: "Queue (2)" }),
+    renderWorkspace(
+      new URLSearchParams({ search: secondOffer.title, offer: firstKey }),
     );
-    expect(await findQueue()).toBeVisible();
-    expect(screen.getAllByRole("dialog")).toHaveLength(1);
-    await user.keyboard("{Escape}");
-    const originalOffer = await findOffer();
-    expect(screen.getAllByRole("dialog")).toHaveLength(1);
-
-    await user.click(
-      within(originalOffer).getByRole("button", { name: "Queue (2)" }),
-    );
-    const secondRow = within(await findQueue())
-      .getAllByRole("listitem")
-      .find((row) => within(row).queryByText(secondOffer.title));
-    if (!secondRow) throw new Error("Expected the second queued offer.");
-    await user.click(
-      within(secondRow).getByRole("button", { name: "Details" }),
-    );
-    const secondDrawer = await screen.findByRole("dialog", {
-      name: secondOffer.title,
+    const dialog = await screen.findByRole("dialog", {
+      name: firstOffer.title,
     });
-    await user.click(
-      within(secondDrawer).getByRole("button", { name: "Close" }),
-    );
+    const drawer = within(dialog);
+    const analysisLink = () =>
+      drawer.queryByRole("link", { name: "Go to analysis →" });
+    expect(analysisLink()).not.toBeInTheDocument();
+    await user.click(drawer.getByRole("button", { name: "Add to analysis" }));
+    expect(useAnalysisStore.getState().queuedKeys).toEqual([firstKey]);
+    expect(analysisLink()).toHaveAttribute("href", "/analysis");
+    await user.click(drawer.getByRole("button", { name: "In analysis" }));
+    expect(useAnalysisStore.getState().queuedKeys).toEqual([]);
+    expect(analysisLink()).not.toBeInTheDocument();
 
-    expect(await findQueue()).toBeVisible();
     await user.keyboard("{Escape}");
+    await waitFor(() => {
+      expect(new URLSearchParams(location.search).has("offer")).toBe(false);
+    });
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByRole("searchbox")).toHaveValue(secondOffer.title);
   });
 
   it("adds only unanalyzed filtered offers to the queue", async () => {
@@ -150,7 +114,7 @@ describe("Workspace queue", () => {
     expect(queuedKeys).toContain(firstKey);
     expect(queuedKeys.every((key) => !demoAnalysesByKey[key])).toBe(true);
     expect(successToast).toHaveBeenCalledExactlyOnceWith(
-      "Added 2 unanalyzed offers to queue (1 already analyzed)",
+      "Added 2 unanalyzed offers to analysis (1 already analyzed)",
     );
   });
 });

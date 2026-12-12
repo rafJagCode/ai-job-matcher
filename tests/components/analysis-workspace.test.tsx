@@ -198,9 +198,9 @@ describe("Analysis workspace", () => {
       await screen.findByRole("dialog", { name: first.title }),
     );
     expect(location.href).toBe(url);
-    await user.click(drawer.getByRole("button", { name: "In queue" }));
+    await user.click(drawer.getByRole("button", { name: "In analysis" }));
     expect(useAnalysisStore.getState().queuedKeys).toEqual([]);
-    await user.click(drawer.getByRole("button", { name: "Add to queue" }));
+    await user.click(drawer.getByRole("button", { name: "Add to analysis" }));
     expect(useAnalysisStore.getState().queuedKeys).toEqual([firstKey]);
     const [analyze] = drawer.getAllByRole("button", { name: "Analyze offer" });
     if (!analyze) throw new Error("Expected an Analyze offer button.");
