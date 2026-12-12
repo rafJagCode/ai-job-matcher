@@ -209,7 +209,7 @@ test("opens an offer from a paginated row and restores the drawer from its URL",
   await expect(row.getByRole("cell", { name: "17 / 100" })).toBeVisible();
   await expect(
     row.getByRole("button", { name: /to analysis queue$/ }),
-  ).toHaveAttribute("aria-pressed", "false");
+  ).toHaveAttribute("aria-pressed", "true");
 
   await page.goBack();
   await expect(drawer).toBeVisible();
@@ -293,12 +293,13 @@ test("queues unanalyzed offers across filtered pages and updates scores after th
   await page.getByRole("button", { name: "Queue (2)", exact: true }).click();
   await expect(queue.getByText(/0 cached.*2 to analyze/)).toBeVisible();
   await queue.getByRole("button", { name: "Run analysis" }).click();
-  await expect(queue.getByRole("status")).toHaveText(
-    "All queued offers analyzed!",
-  );
+  await expect(
+    queue.getByText(/2 queued.*2 cached.*0 to analyze/),
+  ).toBeVisible();
+  await expect(queue.getByRole("listitem")).toHaveCount(2);
   await queue.getByRole("button", { name: "Close", exact: true }).click();
   await expect(javaRow.getByRole("cell", { name: "32 / 100" })).toBeVisible();
-  await expect(javaButton).toHaveAttribute("aria-pressed", "false");
+  await expect(javaButton).toHaveAttribute("aria-pressed", "true");
 
   await page.getByRole("button", { name: "Next page" }).click();
   await expect(

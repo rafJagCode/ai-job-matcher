@@ -53,6 +53,7 @@ export type AnalysisStoreActions = {
   removeFromQueue: (key: OfferKey) => void;
   toggleQueueKey: (key: OfferKey) => void;
   clearQueue: () => void;
+  clearCompleted: () => void;
   setLastOffersQuery: (query: string) => void;
   setConcurrency: (concurrency: number) => void;
   setQueueOpen: (open: boolean) => void;
@@ -87,6 +88,30 @@ function createQueueItems(queuedKeys: OfferKey[]) {
   return Object.fromEntries(
     queuedKeys.map((key) => [key, createQueuedItem(key)]),
   );
+}
+
+export function activeAnalyses(state: AnalysisStoreState) {
+  return state.mode === "demo"
+    ? state.demoAnalysesByKey
+    : state.liveAnalysesByKey;
+}
+
+export function isCompleted(state: AnalysisStoreState, key: OfferKey) {
+  return (
+    state.queueItems[key]?.status === "success" ||
+    Boolean(activeAnalyses(state)[key])
+  );
+}
+
+function resetLiveResults(state: AnalysisStoreState) {
+  if (state.mode !== "live") return { liveAnalysesByKey: {} };
+
+  const queueItems = { ...state.queueItems };
+  for (const key of state.queuedKeys) {
+    if (queueItems[key]?.status === "success")
+      queueItems[key] = createQueuedItem(key);
+  }
+  return { liveAnalysesByKey: {}, queueItems };
 }
 
 function withoutQueueItem(state: AnalysisStoreState, key: OfferKey) {
@@ -134,13 +159,15 @@ const createAnalysisState: StateCreator<AnalysisStore> = (set, get) => ({
     ),
   setModelId: (modelId) =>
     set((state) =>
-      state.modelId === modelId ? state : { modelId, liveAnalysesByKey: {} },
+      state.modelId === modelId
+        ? state
+        : { modelId, ...resetLiveResults(state) },
     ),
   setUserPrompt: (userPrompt) =>
     set((state) =>
       state.userPrompt === userPrompt
         ? state
-        : { userPrompt, liveAnalysesByKey: {} },
+        : { userPrompt, ...resetLiveResults(state) },
     ),
   resetUserPrompt: () => get().setUserPrompt(DEFAULT_USER_PROMPT),
   addToQueue: (keys) =>
@@ -191,6 +218,17 @@ const createAnalysisState: StateCreator<AnalysisStore> = (set, get) => ({
       batchTotal: 0,
       batchSucceeded: 0,
       lastError: null,
+    }),
+  clearCompleted: () =>
+    set((state) => {
+      const queueItems = { ...state.queueItems };
+      const queuedKeys = state.queuedKeys.filter((key) => {
+        if (!isCompleted(state, key)) return true;
+        delete queueItems[key];
+        return false;
+      });
+      if (queuedKeys.length === state.queuedKeys.length) return state;
+      return { queuedKeys, queueItems };
     }),
   setLastOffersQuery: (lastOffersQuery) => set({ lastOffersQuery }),
   setConcurrency: (concurrency) =>
@@ -257,16 +295,19 @@ const createAnalysisState: StateCreator<AnalysisStore> = (set, get) => ({
       const key = analysis.offerKey;
       const results =
         analysis.mode === "demo" ? "demoAnalysesByKey" : "liveAnalysesByKey";
-      const queue =
+      const success: AnalysisQueueItem | undefined =
         item && state.queueItems[key] === item
-          ? withoutQueueItem(state, item.offerKey)
-          : null;
+          ? { offerKey: item.offerKey, status: "success", error: null }
+          : undefined;
       return {
         [results]: { ...state[results], [key]: analysis },
-        ...queue,
+        ...(success && { queueItems: { ...state.queueItems, [key]: success } }),
         ...(fromBatch && { batchSucceeded: state.batchSucceeded + 1 }),
         ...(!fromBatch &&
-          queue?.queuedKeys.length === 0 && {
+          success &&
+          state.queuedKeys.every(
+            (other) => other === key || isCompleted(state, other),
+          ) && {
             runnerStatus: "completed",
             lastError: null,
           }),

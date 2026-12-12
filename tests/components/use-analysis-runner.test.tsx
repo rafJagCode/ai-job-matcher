@@ -180,6 +180,7 @@ describe("useAnalysisRunner", () => {
     expect(result.current.cachedKeys).toEqual(new Set([firstKey]));
     expect(result.current).toMatchObject({
       cachedCount: 1,
+      completedCount: 1,
       toAnalyzeCount: 2,
     });
 
@@ -222,6 +223,7 @@ describe("useAnalysisRunner", () => {
     expect(useAnalysisStore.getState().liveAnalysesByKey).toEqual({});
     expect(result.current).toMatchObject({
       cachedCount: 0,
+      completedCount: 0,
       toAnalyzeCount: 3,
     });
   });
@@ -298,6 +300,10 @@ describe("useAnalysisRunner", () => {
     await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
 
     await act(() => result.current.analyzeSingle(firstKey));
+    expect(useAnalysisStore.getState().queueItems[firstKey]?.status).toBe(
+      "success",
+    );
+    expect(result.current.completedCount).toBe(1);
     expect(
       useAnalysisStore.getState().liveAnalysesByKey[firstKey],
     ).toMatchObject({
@@ -321,7 +327,7 @@ describe("useAnalysisRunner", () => {
     ]);
   });
 
-  it("removes existing and newly simulated Demo results without making Live requests", async () => {
+  it("skips existing Demo results and retains simulated successes until cleared", async () => {
     const fetch = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(Response.json({ items: MOCK_OFFERS }));
@@ -338,23 +344,33 @@ describe("useAnalysisRunner", () => {
     await act(() => result.current.run());
 
     expect(useAnalysisStore.getState()).toMatchObject({
-      queuedKeys: [],
+      queuedKeys: [cachedKey, newKey],
+      queueItems: {
+        [newKey]: { offerKey: newKey, status: "success", error: null },
+      },
       runnerStatus: "completed",
-      batchSucceeded: 2,
-      batchTotal: 2,
+      batchSucceeded: 1,
+      batchTotal: 1,
       demoAnalysesByKey: {
         [cachedKey]: { mode: "demo" },
         [newKey]: { mode: "demo" },
       },
       liveAnalysesByKey: {},
     });
+    expect(result.current.completedCount).toBe(2);
     expect(fetch).toHaveBeenCalledExactlyOnceWith(
       "/api/offers?all=true",
       expect.anything(),
     );
+    act(() => useAnalysisStore.getState().clearCompleted());
+    expect(result.current.completedCount).toBe(0);
+    expect(useAnalysisStore.getState()).toMatchObject({
+      queuedKeys: [],
+      queueItems: {},
+    });
   });
 
-  it("removes fresh and cached successes while retaining a failed offer for retry", async () => {
+  it("retains fresh and cached successes while retrying only failed offers", async () => {
     const successToast = vi.spyOn(toast, "success");
     const analyze = vi.fn((offerKey: OfferKey) => {
       if (offerKey === secondKey) return new Response(null, { status: 404 });
@@ -368,17 +384,20 @@ describe("useAnalysisRunner", () => {
     expect(result.current).toMatchObject({
       status: "completed",
       batchSucceeded: 2,
+      completedCount: 2,
       batchTotal: 3,
       failedCount: 1,
     });
     expect(useAnalysisStore.getState()).toMatchObject({
-      queuedKeys: [secondKey],
+      queuedKeys: offerKeys,
       liveAnalysesByKey: {
         [firstKey]: { cached: true },
         [thirdKey]: { cached: false },
       },
     });
     expect(useAnalysisStore.getState().queueItems).toEqual({
+      [firstKey]: { offerKey: firstKey, status: "success", error: null },
+      [thirdKey]: { offerKey: thirdKey, status: "success", error: null },
       [secondKey]: {
         offerKey: secondKey,
         status: "error",
@@ -386,7 +405,7 @@ describe("useAnalysisRunner", () => {
       },
     });
     expect(window.localStorage.getItem("ai-job-matcher-queue")).toBe(
-      JSON.stringify({ state: { queuedKeys: [secondKey] }, version: 0 }),
+      JSON.stringify({ state: { queuedKeys: offerKeys }, version: 0 }),
     );
     expect(successToast).not.toHaveBeenCalled();
 
@@ -394,8 +413,8 @@ describe("useAnalysisRunner", () => {
     await act(() => result.current.retryFailed());
 
     expect(useAnalysisStore.getState()).toMatchObject({
-      queuedKeys: [],
-      queueItems: {},
+      queuedKeys: offerKeys,
+      queueItems: { [secondKey]: { status: "success", error: null } },
       runnerStatus: "completed",
       batchSucceeded: 1,
       batchTotal: 1,
@@ -403,6 +422,40 @@ describe("useAnalysisRunner", () => {
     expect(successToast).toHaveBeenCalledExactlyOnceWith(
       "Analyzed 1 offer. Queue complete!",
     );
+    expect(result.current.completedCount).toBe(3);
+    await act(() => result.current.run());
+    expect(analyze.mock.calls.map(([key]) => key)).toEqual([
+      ...offerKeys,
+      secondKey,
+    ]);
+    act(() => useAnalysisStore.getState().clearCompleted());
+    expect(useAnalysisStore.getState().queuedKeys).toEqual([]);
+    expect(useAnalysisStore.getState().queueItems).toEqual({});
+  });
+
+  it("reruns retained offers for a new Live prompt or model", async () => {
+    const analyze = vi.fn((key: OfferKey) => successfulAnalysis(key));
+    mockLiveRequests(analyze);
+    const { result } = await renderLiveRunner(1);
+    const store = useAnalysisStore.getState();
+    await act(() => result.current.run());
+    for (const change of [
+      () => store.setUserPrompt("Focus on backend work."),
+      () => store.setModelId("openai/gpt-4.1-mini"),
+    ]) {
+      act(change);
+      await waitFor(() => expect(result.current.isCheckingCache).toBe(false));
+      expect(result.current.completedCount).toBe(0);
+      act(() => store.clearCompleted());
+      expect(useAnalysisStore.getState().queuedKeys).toEqual(offerKeys);
+      await act(() => result.current.run());
+      expect(result.current.completedCount).toBe(3);
+    }
+    expect(analyze.mock.calls.map(([key]) => key)).toEqual([
+      ...offerKeys,
+      ...offerKeys,
+      ...offerKeys,
+    ]);
   });
 
   it("keeps a batch running when the page consuming the runner remounts", async () => {
@@ -433,7 +486,9 @@ describe("useAnalysisRunner", () => {
       await pending.promise;
     });
     expect(screen.getByRole("button")).toHaveTextContent("completed");
-    expect(useAnalysisStore.getState().queuedKeys).toEqual([]);
+    expect(useAnalysisStore.getState().queueItems[firstKey]?.status).toBe(
+      "success",
+    );
     expect(fetch.mock.calls.map(([url]) => url)).toEqual([
       "/api/offers?all=true",
       "/api/analyze/status",
@@ -492,10 +547,10 @@ describe("useAnalysisRunner", () => {
         secondKey,
         firstKey,
       ]);
-      expect(useAnalysisStore.getState().queuedKeys).toEqual([
-        secondKey,
-        thirdKey,
-      ]);
+      expect(useAnalysisStore.getState().queuedKeys).toEqual(offerKeys);
+      expect(useAnalysisStore.getState().queueItems[firstKey]?.status).toBe(
+        "success",
+      );
     },
   );
 
@@ -513,7 +568,7 @@ describe("useAnalysisRunner", () => {
       const batch = result.current.run();
       await secondRequestStarted.promise;
       expect(useAnalysisStore.getState()).toMatchObject({
-        queuedKeys: [secondKey, thirdKey],
+        queuedKeys: offerKeys,
         batchSucceeded: 1,
         batchTotal: 3,
       });
@@ -529,6 +584,7 @@ describe("useAnalysisRunner", () => {
       lastError: null,
     });
     expect(useAnalysisStore.getState().queueItems).toEqual({
+      [firstKey]: { offerKey: firstKey, status: "success", error: null },
       [secondKey]: { offerKey: secondKey, status: "cancelled", error: null },
       [thirdKey]: { offerKey: thirdKey, status: "cancelled", error: null },
     });

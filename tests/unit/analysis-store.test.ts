@@ -9,6 +9,7 @@ import {
   useApiKey,
 } from "@/features/analysis/context/api-key-context";
 import { DEMO_ANALYSES } from "@/mocks/demo-analyses";
+import type { OfferKey } from "@/features/offers/types";
 
 const storageKey = "ai-job-matcher-queue";
 const offerKey =
@@ -19,6 +20,7 @@ const secondKey =
 afterEach(() => {
   cleanup();
   window.localStorage.clear();
+  vi.resetModules();
 });
 
 describe("analysis store persistence", () => {
@@ -87,4 +89,62 @@ describe("analysis store persistence", () => {
     );
     expect(reloadedStore.getState().liveAnalysesByKey).toEqual({});
   });
+});
+
+describe("clearCompleted", () => {
+  it.each(["demo", "live"] as const)(
+    "clears successes and only active %s results",
+    async (mode) => {
+      const { useAnalysisStore } =
+        await import("@/features/analysis/store/analysis-store");
+      const fixture = DEMO_ANALYSES[offerKey];
+      if (!fixture) throw new Error("Expected a Demo fixture.");
+      const store = useAnalysisStore.getState();
+      const statuses = [
+        "idle",
+        "queued",
+        "running",
+        "cancelled",
+        "error",
+      ] as const;
+      const remaining = statuses.map(
+        (status): OfferKey => `justjoin:${status}`,
+      );
+      const success = "justjoin:success";
+      const analyzed = "justjoin:analyzed";
+      const inactive = "justjoin:inactive";
+      store.setMode(mode);
+      store.addToQueue([success, ...remaining, analyzed, inactive]);
+      store.setQueueItemState(success, {
+        offerKey: success,
+        status: "success",
+        error: null,
+      });
+      for (const status of statuses) {
+        const key: OfferKey = `justjoin:${status}`;
+        store.setQueueItemState(key, {
+          offerKey: key,
+          status,
+          error: status === "error" ? "Failed" : null,
+        });
+      }
+      const demoKey = mode === "demo" ? analyzed : inactive;
+      const liveKey = mode === "live" ? analyzed : inactive;
+      store.setDemoAnalysis(demoKey, { ...fixture, offerKey: demoKey });
+      store.setLiveAnalysis(liveKey, {
+        ...fixture,
+        offerKey: liveKey,
+        mode: "live",
+        modelId: DEFAULT_OPENROUTER_MODEL_ID,
+      });
+      const before = useAnalysisStore.getState().queueItems;
+      store.clearCompleted();
+
+      const kept = [...remaining, inactive];
+      expect(useAnalysisStore.getState().queuedKeys).toEqual(kept);
+      expect(useAnalysisStore.getState().queueItems).toEqual(
+        Object.fromEntries(kept.map((key) => [key, before[key]])),
+      );
+    },
+  );
 });
