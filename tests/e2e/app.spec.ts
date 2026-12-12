@@ -132,12 +132,12 @@ test("opens an offer from a paginated row and restores the drawer from its URL",
   await expect(drawer).toBeVisible();
 });
 
-test("queues all filtered pages, runs the Demo batch, and updates scores", async ({
+test("queues unanalyzed offers across filtered pages and updates scores after the Demo batch", async ({
   page,
 }) => {
   await page.goto("/?search=Developer&pageSize=2");
   const table = page.getByRole("table", { name: "Job offers" });
-  const queue = page.getByRole("region", { name: "Analysis queue" });
+  const queue = page.getByRole("dialog", { name: "Analysis queue" });
   const javaRow = table.getByRole("row", {
     name: /Senior Java Back-End Developer/,
   });
@@ -151,25 +151,26 @@ test("queues all filtered pages, runs the Demo batch, and updates scores", async
   await expect(javaRow.getByText("Not analyzed")).toBeVisible();
   await selectVisible.click();
   await expect(javaCheckbox).toBeChecked();
+  await page.getByRole("button", { name: "Queue (2)", exact: true }).click();
   await expect(queue.getByText(/1 cached.*1 to analyze/)).toBeVisible();
+  await queue.getByRole("button", { name: "Close", exact: true }).click();
   await selectVisible.click();
-  await expect(queue).toBeHidden();
+  await expect(page.getByRole("button", { name: /^Queue \(/ })).toHaveCount(0);
 
   await javaCheckbox.click();
-  await expect(javaRow.getByText("Queued", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Add filtered to queue" }).click();
-  await expect(page.getByText("Added 2 offers to the queue.")).toBeVisible();
-  await expect(queue.getByText(/1 cached.*2 to analyze/)).toBeVisible();
-
-  await queue.getByRole("button", { name: "Collapse analysis queue" }).click();
   await expect(
-    queue.getByRole("button", { name: "Run analysis" }),
-  ).toBeHidden();
-  await queue.getByRole("button", { name: "Expand analysis queue" }).click();
+    page.getByText("Added 1 unanalyzed offer to queue (1 already analyzed)"),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Queue (2)", exact: true }).click();
+  await expect(queue.getByText(/0 cached.*2 to analyze/)).toBeVisible();
   await queue.getByRole("button", { name: "Run analysis" }).click();
-  await expect(queue.getByRole("status")).toHaveText(/3 succeeded.*0 failed/);
+  await expect(queue.getByRole("status")).toHaveText(
+    "All queued offers analyzed!",
+  );
+  await queue.getByRole("button", { name: "Close", exact: true }).click();
   await expect(javaRow.getByRole("cell", { name: "32 / 100" })).toBeVisible();
-  await expect(javaRow.getByText("Queued", { exact: true })).toHaveCount(0);
+  await expect(javaCheckbox).not.toBeChecked();
 
   await page.getByRole("button", { name: "Next page" }).click();
   await expect(
