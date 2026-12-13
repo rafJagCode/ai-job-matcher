@@ -1,3 +1,4 @@
+import { DEFAULT_USER_PROMPT } from "../constants";
 import type { OfferAnalysis } from "../types";
 
 export function AnalysisRunDetails({ analysis }: { analysis: OfferAnalysis }) {
@@ -30,7 +31,7 @@ export function AnalysisRunDetails({ analysis }: { analysis: OfferAnalysis }) {
           tabIndex={0}
           className="max-h-36 overflow-y-auto overscroll-contain rounded-md border bg-muted/40 p-2 wrap-anywhere whitespace-pre-wrap focus-visible:outline-2 focus-visible:outline-ring"
         >
-          {analysis.userPrompt ?? "Default prompt"}
+          {analysis.userPrompt ?? DEFAULT_USER_PROMPT}
         </dd>
       </div>
     </dl>

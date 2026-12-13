@@ -11,6 +11,7 @@ import { NuqsAdapter } from "nuqs/adapters/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AnalysisWorkspace } from "@/features/analysis/components/analysis-workspace";
 import { GlobalByokKeyDialog } from "@/features/analysis/components/byok-key-dialog";
+import { DEFAULT_USER_PROMPT } from "@/features/analysis/constants";
 import { AnalysisRunnerProvider } from "@/features/analysis/context/analysis-runner-context";
 import { ApiKeyProvider } from "@/features/analysis/context/api-key-context";
 import * as demo from "@/features/analysis/demo-runner";
@@ -308,13 +309,20 @@ describe("Analysis workspace", () => {
     await user.keyboard("{Escape}");
   });
 
-  it("keeps each offer's run details hidden until opened", async () => {
+  it.each([
+    {
+      label: "the saved prompt",
+      savedPrompt: "Prioritize accessible frontend applications.",
+    },
+    { label: "the default prompt for an older run", savedPrompt: undefined },
+  ])("shows $label only after opening run details", async ({ savedPrompt }) => {
     const store = useAnalysisStore.getState();
     const historical = {
       ...result,
       modelId: "demo/historical-model",
-      userPrompt: "Prioritize accessible frontend applications.",
+      userPrompt: savedPrompt,
     };
+    const expectedPrompt = savedPrompt ?? DEFAULT_USER_PROMPT;
     const otherPrompt = "Prefer data engineering.";
     store.setDemoAnalysis(firstKey, historical);
     store.setDemoAnalysis(secondKey, {
@@ -332,13 +340,14 @@ describe("Analysis workspace", () => {
       table.getByRole("row", { name: new RegExp(first.company) }),
     );
     expect(screen.queryByText(historical.modelId)).not.toBeInTheDocument();
-    expect(screen.queryByText(historical.userPrompt)).not.toBeInTheDocument();
+    expect(screen.queryByText(expectedPrompt)).not.toBeInTheDocument();
     await user.click(row.getByRole("button", { name: "Show run details" }));
     const popover = within(
       await screen.findByRole("dialog", { name: "Run details" }),
     );
     expect(popover.getByText(historical.modelId)).toBeVisible();
-    expect(popover.getByText(historical.userPrompt)).toBeVisible();
+    expect(popover.getByText(expectedPrompt)).toBeVisible();
+    expect(popover.queryByText("Default prompt")).not.toBeInTheDocument();
     expect(popover.getByText(historical.analyzedAt)).toHaveAttribute(
       "datetime",
       historical.analyzedAt,
@@ -353,10 +362,11 @@ describe("Analysis workspace", () => {
     const drawer = within(
       await screen.findByRole("dialog", { name: first.title }),
     );
-    expect(drawer.getByText(historical.userPrompt)).not.toBeVisible();
+    expect(drawer.getByText(expectedPrompt)).not.toBeVisible();
     await user.click(drawer.getByText("Run details"));
     expect(drawer.getByText(historical.modelId)).toBeVisible();
-    expect(drawer.getByText(historical.userPrompt)).toBeVisible();
+    expect(drawer.getByText(expectedPrompt)).toBeVisible();
+    expect(drawer.queryByText("Default prompt")).not.toBeInTheDocument();
   });
 
   it("opens details locally, analyzes and toggles the offer, then removes it from the table", async () => {
@@ -388,7 +398,7 @@ describe("Analysis workspace", () => {
     expect(drawer.getByText(result.result.reasoning)).toBeVisible();
     expect(
       useAnalysisStore.getState().demoAnalysesByKey[firstKey]?.userPrompt,
-    ).toBe(userPrompt);
+    ).toBe(DEFAULT_USER_PROMPT);
     await user.click(drawer.getByRole("button", { name: "Close" }));
     await user.click(
       screen.getByRole("button", { name: `Remove ${first.title}` }),

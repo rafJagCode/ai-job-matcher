@@ -1,3 +1,4 @@
+import { DEFAULT_USER_PROMPT } from "@/features/analysis/constants";
 import { OfferAnalysisSchema } from "@/features/analysis/schemas";
 import type { OfferAnalysis } from "@/features/analysis/types";
 import type { OfferKey } from "@/features/offers/types";
@@ -302,6 +303,7 @@ export const DEMO_ANALYSES: Record<OfferKey, OfferAnalysis> =
           result,
           mode: "demo",
           modelId: "demo-simulated",
+          userPrompt: DEFAULT_USER_PROMPT,
           cached: false,
           analyzedAt: "2026-12-10T00:00:00.000Z",
         }),
