@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DecisionFilterSchema } from "@/features/analysis/schemas";
 
 export const JobSourceSchema = z.enum(["justjoin", "solidjobs", "theprotocol"]);
 export const OfferKeySchema = z.templateLiteral([
@@ -107,6 +108,7 @@ export const OfferFiltersSchema = z.object({
   onlyWithSalary: z.boolean().default(false),
   onlyAnalyzed: z.boolean().default(false),
   queueFilter: QueueFilterSchema.default("all"),
+  decisionFilter: DecisionFilterSchema.default("all"),
 });
 
 export const OfferQuerySchema = OfferFiltersSchema.extend({

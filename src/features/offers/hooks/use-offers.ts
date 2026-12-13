@@ -6,7 +6,7 @@ import {
   useQuery,
 } from "@tanstack/react-query";
 import { useMemo } from "react";
-import type { OfferAnalysis } from "@/features/analysis/types";
+import type { OfferAnalysis, OfferDecision } from "@/features/analysis/types";
 import {
   computeAnalyticsStats,
   type AnalyticsStats,
@@ -35,6 +35,7 @@ export type UseOffersParams = {
   pageSize: number;
   selectedOfferKey: OfferKey | null;
   analysesByKey: Record<string, OfferAnalysis>;
+  decisionsByKey?: Record<string, OfferDecision>;
   queuedKeys: OfferKey[];
 };
 
@@ -55,7 +56,10 @@ export type UseOffersResult = {
   refetch: () => void;
 };
 
-type ServerOfferFilters = Omit<OfferFilters, "onlyAnalyzed" | "queueFilter">;
+type ServerOfferFilters = Omit<
+  OfferFilters,
+  "onlyAnalyzed" | "queueFilter" | "decisionFilter"
+>;
 type OffersResponse = Pick<UseOffersResult, "items" | "availableOptions">;
 
 const defaultFilters = OfferFiltersSchema.parse({});
@@ -102,11 +106,13 @@ export function useOffersLookup() {
  * filters, sorting, and page. Totals and analytics cover the full filtered set.
  */
 export function useOffers(params: UseOffersParams): UseOffersResult {
-  const { onlyAnalyzed, queueFilter, ...serverFilters } = params.filters;
+  const { onlyAnalyzed, queueFilter, decisionFilter, ...serverFilters } =
+    params.filters;
   const {
     sortBy,
     sortDir,
     analysesByKey,
+    decisionsByKey,
     queuedKeys,
     page,
     pageSize,
@@ -122,8 +128,8 @@ export function useOffers(params: UseOffersParams): UseOffersResult {
   const { sorted, stats, allFilteredKeys } = useMemo(() => {
     const filtered = filterOffers(
       offers,
-      { ...defaultFilters, onlyAnalyzed, queueFilter },
-      { analysesByKey, queuedKeys: new Set(queuedKeys) },
+      { ...defaultFilters, onlyAnalyzed, queueFilter, decisionFilter },
+      { analysesByKey, decisionsByKey, queuedKeys: new Set(queuedKeys) },
     );
     const sorted = sortOffers(filtered, sortBy, sortDir, analysesByKey);
     return {
@@ -135,7 +141,9 @@ export function useOffers(params: UseOffersParams): UseOffersResult {
     offers,
     onlyAnalyzed,
     queueFilter,
+    decisionFilter,
     analysesByKey,
+    decisionsByKey,
     queuedKeys,
     sortBy,
     sortDir,

@@ -8,6 +8,7 @@ import {
   parseAsStringLiteral,
   useQueryStates,
 } from "nuqs";
+import { DecisionFilterSchema } from "@/features/analysis/schemas";
 import { DEFAULT_PAGE_SIZE } from "@/lib/pagination";
 import {
   EmploymentTypeSchema,
@@ -38,7 +39,7 @@ export type OfferQueryParamsState = {
 export type UseOfferQueryParamsResult = OfferQueryParamsState & {
   setFilters: (next: OfferFilters) => void;
   setSort: (sortBy: OfferSortField, sortDir: SortDirection) => void;
-  setPage: (page: number) => void;
+  setPage: (page: number, history?: "push" | "replace") => void;
   setSelectedOfferKey: (key: OfferKey | null) => void;
   resetFilters: () => void;
 };
@@ -84,6 +85,9 @@ const filterParsers = {
   queueFilter: parseAsStringLiteral(QueueFilterSchema.options).withDefault(
     "all",
   ),
+  decisionFilter: parseAsStringLiteral(
+    DecisionFilterSchema.options,
+  ).withDefault("all"),
 };
 
 const queryParsers = {
@@ -151,8 +155,8 @@ export function useOfferQueryParams(): UseOfferQueryParamsResult {
       }
     },
     setSort: (sortBy, sortDir) => void setQuery({ sortBy, sortDir, page: 1 }),
-    setPage: (nextPage) => {
-      if (nextPage !== page) void setQuery({ page: nextPage });
+    setPage: (nextPage, history = "push") => {
+      if (nextPage !== page) void setQuery({ page: nextPage }, { history });
     },
     setSelectedOfferKey: (key) => {
       if (key !== offer) void setQuery({ offer: key });

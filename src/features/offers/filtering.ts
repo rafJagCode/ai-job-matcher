@@ -1,4 +1,4 @@
-import type { OfferAnalysis } from "@/features/analysis/types";
+import type { OfferAnalysis, OfferDecision } from "@/features/analysis/types";
 import { getOfferMonthlyPlnRange } from "./salary";
 import type {
   OfferFilters,
@@ -11,6 +11,7 @@ import type {
 
 export type OfferFilterContext = {
   analysesByKey?: Record<string, OfferAnalysis>;
+  decisionsByKey?: Record<string, OfferDecision>;
   queuedKeys?: Set<string>;
 };
 
@@ -86,8 +87,8 @@ function matchesSalary(offer: UnifiedOffer, filters: OfferFilters): boolean {
  *
  * Missing or unknown values alone do not exclude an offer. Enabling
  * onlyWithSalary requires a stated bound, and an active salary limit additionally
- * requires that the pay can be normalized. Analysis and queue filters use
- * composite keys. A missing queue is treated as empty.
+ * requires that the pay can be normalized. Analysis, screening, and queue
+ * filters use composite keys. Missing decisions are treated as unscreened.
  */
 export function filterOffers(
   offers: UnifiedOffer[],
@@ -124,6 +125,17 @@ export function filterOffers(
     if (filters.onlyAnalyzed && context?.analysesByKey?.[key] == null) {
       return false;
     }
+
+    const decision = context?.decisionsByKey?.[key];
+    if (
+      (filters.decisionFilter === "passed" && decision?.decision !== "pass") ||
+      (filters.decisionFilter === "rejected" &&
+        decision?.decision !== "reject") ||
+      (filters.decisionFilter === "unscreened" && decision)
+    ) {
+      return false;
+    }
+
     if (filters.queueFilter === "all") return true;
 
     const isQueued = context?.queuedKeys?.has(key) ?? false;

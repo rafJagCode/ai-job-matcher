@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { OfferAnalysis } from "@/features/analysis/types";
+import type { OfferAnalysis, OfferDecision } from "@/features/analysis/types";
 import {
   extractFilterOptions,
   filterOffers,
@@ -62,6 +62,7 @@ function makeFilters(overrides: Partial<OfferFilters>): OfferFilters {
     onlyWithSalary: false,
     onlyAnalyzed: false,
     queueFilter: "all",
+    decisionFilter: "all",
     ...overrides,
   };
 }
@@ -84,6 +85,22 @@ function makeAnalysis(offerKey: string, matchScore: number): OfferAnalysis {
     modelId: "demo-model",
     cached: false,
     analyzedAt: "2026-01-01T00:00:00Z",
+  };
+}
+
+function makeDecision(
+  offer: UnifiedOffer,
+  decision: OfferDecision["decision"],
+): OfferDecision {
+  return {
+    offerKey: getOfferKey(offer),
+    decision,
+    probability: decision === "pass" ? 0.8 : 0.2,
+    mode: "demo",
+    modelId: "demo-model",
+    decisionPrompt: "Assess the candidate's fit.",
+    cached: false,
+    decidedAt: "2026-01-01T00:00:00Z",
   };
 }
 
@@ -213,6 +230,39 @@ describe("filterOffers", () => {
     expect(
       filterOffers(offers, makeFilters({ onlyAnalyzed: true }), context),
     ).toEqual([match]);
+  });
+
+  describe("decision screening", () => {
+    const passed = makeOffer("shared-id");
+    const rejected = makeOffer("shared-id", { source: "solidjobs" });
+    const unscreened = makeOffer("shared-id", { source: "theprotocol" });
+    const offers = [passed, rejected, unscreened];
+    const context: OfferFilterContext = {
+      decisionsByKey: {
+        [getOfferKey(passed)]: makeDecision(passed, "pass"),
+        [getOfferKey(rejected)]: makeDecision(rejected, "reject"),
+      },
+    };
+
+    it.each([
+      ["all", offers],
+      ["passed", [passed]],
+      ["rejected", [rejected]],
+      ["unscreened", [unscreened]],
+    ] as const)(
+      "uses composite keys for decisionFilter=%s",
+      (decisionFilter, expected) => {
+        expect(
+          filterOffers(offers, makeFilters({ decisionFilter }), context),
+        ).toEqual(expected);
+      },
+    );
+
+    it("treats offers as unscreened when decisions are unavailable", () => {
+      expect(
+        filterOffers(offers, makeFilters({ decisionFilter: "unscreened" })),
+      ).toEqual(offers);
+    });
   });
 
   describe("queue membership", () => {

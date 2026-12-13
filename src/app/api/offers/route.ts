@@ -61,11 +61,12 @@ export async function GET(request: Request) {
   const { all, ...query } = parsed.data;
   const allOffers = await getOfferRepository().getAllActiveOffers();
   const availableOptions = extractFilterOptions(allOffers);
-  // The client applies filters that depend on the active mode and queue state.
+  // The client applies filters that depend on analysis, screening, and queue state.
   const filtered = filterOffers(allOffers, {
     ...query,
     onlyAnalyzed: false,
     queueFilter: "all",
+    decisionFilter: "all",
   });
   const sorted = sortOffers(filtered, query.sortBy, query.sortDir);
   const allFilteredKeys = filtered.map(getOfferKey);
