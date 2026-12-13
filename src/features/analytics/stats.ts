@@ -1,4 +1,4 @@
-import type { OfferAnalysis } from "@/features/analysis/types";
+import type { OfferAnalysis, OfferDecision } from "@/features/analysis/types";
 import { getOfferKey } from "@/features/offers/filtering";
 import type { UnifiedOffer } from "@/features/offers/types";
 
@@ -8,6 +8,8 @@ export type ScoreBucket = { label: ScoreBucketLabel; count: number };
 
 export type AnalyticsStats = {
   totalFiltered: number;
+  passedCount: number;
+  screenedCount: number;
   analyzedCount: number;
   averageScore: number | null;
   strongMatches: number;
@@ -15,9 +17,8 @@ export type AnalyticsStats = {
 };
 
 /**
- * Summarizes the entire filtered offer list before pagination. totalFiltered
- * counts every input offer. Looks up each offer's analysis by its composite key
- * and ignores analyses for offers outside the list. Analyzed offers contribute
+ * Summarizes the supplied offers. Looks up each offer's screening decision
+ * and analysis by its composite key. Analyzed offers contribute
  * their matchScore to the count, the unrounded mean, and exactly one inclusive
  * bucket. A score of 75 or higher counts as a strong match.
  *
@@ -28,6 +29,7 @@ export type AnalyticsStats = {
 export function computeAnalyticsStats(
   offers: UnifiedOffer[],
   analysesByKey: Record<string, OfferAnalysis>,
+  decisionsByKey?: Record<string, OfferDecision>,
 ): AnalyticsStats {
   const buckets: (ScoreBucket & { max: number })[] = [
     { label: "0-24", count: 0, max: 24 },
@@ -38,9 +40,18 @@ export function computeAnalyticsStats(
   let analyzedCount = 0;
   let totalScore = 0;
   let strongMatches = 0;
+  let passedCount = 0;
+  let screenedCount = 0;
 
   for (const offer of offers) {
-    const analysis = analysesByKey[getOfferKey(offer)];
+    const key = getOfferKey(offer);
+    const decision = decisionsByKey?.[key];
+    if (decision) {
+      screenedCount++;
+      if (decision.decision === "pass") passedCount++;
+    }
+
+    const analysis = analysesByKey[key];
     if (!analysis) continue;
 
     const { matchScore } = analysis.result;
@@ -54,6 +65,8 @@ export function computeAnalyticsStats(
 
   return {
     totalFiltered: offers.length,
+    passedCount,
+    screenedCount,
     analyzedCount,
     averageScore: analyzedCount === 0 ? null : totalScore / analyzedCount,
     strongMatches,

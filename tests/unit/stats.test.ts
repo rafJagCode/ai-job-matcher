@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { OfferAnalysis } from "@/features/analysis/types";
+import type { OfferAnalysis, OfferDecision } from "@/features/analysis/types";
 import { computeAnalyticsStats } from "@/features/analytics/stats";
 import type { UnifiedOffer } from "@/features/offers/types";
 
@@ -52,6 +52,22 @@ function makeAnalysis(offerKey: string, matchScore: number): OfferAnalysis {
   };
 }
 
+function makeDecision(
+  offerKey: string,
+  decision: OfferDecision["decision"],
+): OfferDecision {
+  return {
+    offerKey,
+    decision,
+    probability: decision === "pass" ? 0.8 : 0.2,
+    mode: "demo",
+    modelId: "demo-model",
+    decisionPrompt: "Evaluate the role against the candidate's preferences.",
+    cached: false,
+    decidedAt: "2026-01-01T00:00:00Z",
+  };
+}
+
 describe("computeAnalyticsStats", () => {
   it("counts filtered offers and summarizes scores across all bucket boundaries", () => {
     const scores = [0, 24, 25, 49, 50, 62, 74, 75, 81, 90, 100];
@@ -70,6 +86,8 @@ describe("computeAnalyticsStats", () => {
       ),
     ).toEqual({
       totalFiltered: 12,
+      passedCount: 0,
+      screenedCount: 0,
       analyzedCount: 11,
       averageScore: 630 / 11,
       strongMatches: 4,
@@ -85,8 +103,10 @@ describe("computeAnalyticsStats", () => {
   it("returns a null average and zero analysis counts when no filtered offer is analyzed", () => {
     const offers = [makeOffer("frontend"), makeOffer("backend")];
 
-    expect(computeAnalyticsStats(offers, {})).toEqual({
+    expect(computeAnalyticsStats(offers, {}, {})).toEqual({
       totalFiltered: 2,
+      passedCount: 0,
+      screenedCount: 0,
       analyzedCount: 0,
       averageScore: null,
       strongMatches: 0,
@@ -109,6 +129,8 @@ describe("computeAnalyticsStats", () => {
 
     expect(computeAnalyticsStats(offers, analysesByKey)).toEqual({
       totalFiltered: 2,
+      passedCount: 0,
+      screenedCount: 0,
       analyzedCount: 1,
       averageScore: 50,
       strongMatches: 0,
@@ -118,6 +140,33 @@ describe("computeAnalyticsStats", () => {
         { label: "50-74", count: 1 },
         { label: "75-100", count: 0 },
       ],
+    });
+  });
+
+  it("counts passed and screened offers independently of match scores", () => {
+    const offers = [
+      makeOffer("passed"),
+      makeOffer("rejected"),
+      makeOffer("shared-id", "solidjobs"),
+    ];
+    const analysesByKey = {
+      "solidjobs:shared-id": makeAnalysis("solidjobs:shared-id", 90),
+    };
+    const decisionsByKey = {
+      "justjoin:passed": makeDecision("justjoin:passed", "pass"),
+      "justjoin:rejected": makeDecision("justjoin:rejected", "reject"),
+      "justjoin:shared-id": makeDecision("justjoin:shared-id", "pass"),
+      "justjoin:outside": makeDecision("justjoin:outside", "reject"),
+    };
+
+    expect(
+      computeAnalyticsStats(offers, analysesByKey, decisionsByKey),
+    ).toMatchObject({
+      passedCount: 1,
+      screenedCount: 2,
+      analyzedCount: 1,
+      averageScore: 90,
+      strongMatches: 1,
     });
   });
 });

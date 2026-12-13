@@ -5,8 +5,8 @@ import {
   ChevronDown,
   ChevronUp,
   Flame,
-  Layers,
   ScanLine,
+  Sparkles,
   Target,
   type LucideIcon,
 } from "lucide-react";
@@ -22,13 +22,9 @@ import {
 import { AnalyticsSkeleton } from "@/components/shared/loading-skeleton";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import type { AnalyticsStats } from "../stats";
 
-type AnalyticsSummaryProps = {
-  totalFiltered: number;
-  analyzedCount: number;
-  averageScore: number | null;
-  strongMatches: number;
-  distribution: { label: string; count: number }[];
+type AnalyticsSummaryProps = Omit<AnalyticsStats, "totalFiltered"> & {
   isLoading?: boolean;
 };
 
@@ -135,7 +131,8 @@ function ScoreDistribution({
 }
 
 export function AnalyticsSummary({
-  totalFiltered,
+  passedCount,
+  screenedCount,
   analyzedCount,
   averageScore,
   strongMatches,
@@ -180,11 +177,15 @@ export function AnalyticsSummary({
           ) : (
             <div className="grid grid-cols-2 gap-2 lg:grid-cols-5 lg:gap-3">
               <MetricCard
-                title="Total filtered"
-                description="Matching offers"
-                icon={Layers}
+                title="Passed screening"
+                description={
+                  screenedCount > 0
+                    ? `of ${screenedCount} screened`
+                    : "No offers screened yet"
+                }
+                icon={Sparkles}
               >
-                {totalFiltered}
+                {passedCount}
               </MetricCard>
               <MetricCard
                 title="Analyzed"

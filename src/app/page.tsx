@@ -2,7 +2,7 @@
 
 import { Database } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useRef } from "react";
+import { Suspense, useEffect, useMemo, useRef } from "react";
 import { toast } from "sonner";
 import { OffersTableSkeleton } from "@/components/shared/loading-skeleton";
 import { Separator } from "@/components/ui/separator";
@@ -12,6 +12,7 @@ import {
   useAnalysisStore,
 } from "@/features/analysis/store/analysis-store";
 import { AnalyticsSummary } from "@/features/analytics/components/analytics-summary";
+import { computeAnalyticsStats } from "@/features/analytics/stats";
 import { OfferDetailDrawer } from "@/features/offers/components/offer-detail-drawer";
 import { OffersFilters } from "@/features/offers/components/offers-filters";
 import { OffersTable } from "@/features/offers/components/offers-table";
@@ -33,6 +34,8 @@ function Workspace() {
   } = state;
   const {
     analyzeSingle,
+    offersByKey,
+    isLoadingOffers,
     activeDecisionsByKey,
     runDecisionScreening,
     cancelDecisionScreening,
@@ -44,6 +47,15 @@ function Workspace() {
     decisionLastError,
   } = useAnalysisRunner();
   const activeAnalysesByKey = activeAnalyses(state);
+  const globalStats = useMemo(
+    () =>
+      computeAnalyticsStats(
+        Object.values(offersByKey),
+        activeAnalysesByKey,
+        activeDecisionsByKey,
+      ),
+    [offersByKey, activeAnalysesByKey, activeDecisionsByKey],
+  );
   const queuedKeySet = new Set(queuedKeys);
   const {
     filters,
@@ -149,13 +161,13 @@ function Workspace() {
           </div>
 
           <AnalyticsSummary
-            {...stats}
+            {...globalStats}
             averageScore={
-              stats.averageScore !== null
-                ? Math.round(stats.averageScore)
+              globalStats.averageScore !== null
+                ? Math.round(globalStats.averageScore)
                 : null
             }
-            isLoading={isLoading}
+            isLoading={isLoadingOffers}
           />
 
           <section
