@@ -240,12 +240,17 @@ function AnalysisControls() {
         )}
         <div className="flex flex-wrap gap-1 sm:ml-auto">
           {completedCount > 0 && (
-            <Button variant="ghost" disabled={running} onClick={clearCompleted}>
+            <Button
+              variant="outline"
+              disabled={running}
+              onClick={clearCompleted}
+            >
               Clear completed
             </Button>
           )}
           <Button
-            variant="ghost"
+            variant="outline"
+            className="hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive dark:hover:bg-destructive/10"
             disabled={running || !queuedKeys.length}
             onClick={clearQueue}
           >
