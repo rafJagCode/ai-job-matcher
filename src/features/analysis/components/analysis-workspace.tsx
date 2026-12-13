@@ -30,10 +30,7 @@ import { formatOfferSalary } from "@/features/offers/salary";
 import type { OfferKey } from "@/features/offers/types";
 import { DEFAULT_PAGE_SIZE } from "@/lib/pagination";
 import { cn } from "@/lib/utils";
-import {
-  DEFAULT_ANALYSIS_MODELS,
-  MAX_ANALYSIS_CONCURRENCY,
-} from "../constants";
+import { MAX_ANALYSIS_CONCURRENCY } from "../constants";
 import { useApiKey } from "../context/api-key-context";
 import { useAnalysisRunner } from "../hooks/use-analysis-runner";
 import { activeAnalyses, useAnalysisStore } from "../store/analysis-store";
@@ -46,6 +43,9 @@ const warningClass =
 function AnalysisControls() {
   const {
     mode,
+    modelId,
+    decisionModelId,
+    userPrompt,
     queuedKeys,
     queueItems,
     concurrency,
@@ -94,6 +94,33 @@ function AnalysisControls() {
 
   return (
     <Card className="rounded-lg border px-4 ring-0 sm:px-5">
+      <section
+        aria-labelledby="active-ai-configuration"
+        className="min-w-0 space-y-2 border-b pb-3"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <h2 id="active-ai-configuration" className="text-sm font-semibold">
+            Active AI Configuration
+          </h2>
+          <Button variant="ghost" size="sm" onClick={() => setConfigOpen(true)}>
+            Edit
+          </Button>
+        </div>
+        <dl className="grid gap-2 text-xs sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)]">
+          <div className="min-w-0">
+            <dt className="text-muted-foreground">Analysis model</dt>
+            <dd className="font-mono wrap-anywhere">{modelId}</dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-muted-foreground">Decision model</dt>
+            <dd className="font-mono wrap-anywhere">{decisionModelId}</dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="text-muted-foreground">Analysis prompt</dt>
+            <dd className="truncate">{userPrompt || "Default prompt"}</dd>
+          </div>
+        </dl>
+      </section>
       <dl className="grid grid-cols-3 gap-y-3 sm:grid-cols-5 sm:divide-x">
         {Object.entries(counts).map(([label, count]) => (
           <div key={label} className="space-y-1 sm:px-5 sm:first:pl-0">
@@ -275,7 +302,6 @@ export function AnalysisWorkspace() {
   const state = useAnalysisStore();
   const {
     mode,
-    modelId,
     queuedKeys,
     queueItems,
     lastOffersQuery,
@@ -290,7 +316,6 @@ export function AnalysisWorkspace() {
     ? (offersByKey[selectedOfferKey] ?? null)
     : null;
   const offersHref = lastOffersQuery ? `/${lastOffersQuery}` : "/";
-  const model = DEFAULT_ANALYSIS_MODELS.find((option) => option.id === modelId);
   const pageCount = Math.max(
     1,
     Math.ceil(queuedKeys.length / DEFAULT_PAGE_SIZE),
@@ -328,9 +353,7 @@ export function AnalysisWorkspace() {
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <Badge variant="secondary">
-            {mode === "demo" ? "Demo" : "Live"} · {model?.name ?? modelId}
-          </Badge>
+          <Badge variant="secondary">{mode === "demo" ? "Demo" : "Live"}</Badge>
           <Button variant="outline" onClick={() => setConfigOpen(true)}>
             <KeyRound aria-hidden="true" /> Configure AI &amp; Key
           </Button>
