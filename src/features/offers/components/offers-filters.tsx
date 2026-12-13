@@ -358,7 +358,7 @@ export function OffersFilters({
 
   return (
     <div className="border-b">
-      <div className="flex flex-col gap-3 p-3 sm:p-5">
+      <div className="flex flex-col gap-3 p-3 sm:px-5 sm:pt-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <BriefcaseBusiness
@@ -490,14 +490,13 @@ export function OffersFilters({
             <FilterCount count={activeFilterCount} />
           </Button>
         </div>
+      </div>
 
-        <div
-          id={filtersId}
-          className={cn(
-            "flex-wrap items-center gap-1.5 md:flex",
-            areFiltersOpen ? "flex" : "hidden",
-          )}
-        >
+      <div
+        id={filtersId}
+        className={cn("md:block", !areFiltersOpen && "hidden")}
+      >
+        <div className="flex flex-wrap items-center gap-1.5 px-3 pb-3 sm:px-5">
           <MultiSelectFilter
             label="Work mode"
             options={workModeOptions}
@@ -594,44 +593,6 @@ export function OffersFilters({
               }
             />
           </FilterPopover>
-          <Button
-            type="button"
-            variant="outline"
-            className={cn("text-xs", filters.onlyAnalyzed && activePillClass)}
-            aria-pressed={filters.onlyAnalyzed}
-            onClick={() =>
-              onFiltersChange({
-                ...filters,
-                onlyAnalyzed: !filters.onlyAnalyzed,
-              })
-            }
-          >
-            Analyzed only
-          </Button>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-xs text-muted-foreground">Analysis list</span>
-            <div
-              role="group"
-              aria-label="Analysis list"
-              className="inline-flex items-center gap-0.5 rounded-full border bg-muted p-0.5"
-            >
-              {queueOptions.map(({ value, label }) => (
-                <Button
-                  key={value}
-                  type="button"
-                  size="xs"
-                  variant="ghost"
-                  className={segmentedButtonClass}
-                  aria-pressed={filters.queueFilter === value}
-                  onClick={() =>
-                    onFiltersChange({ ...filters, queueFilter: value })
-                  }
-                >
-                  {label}
-                </Button>
-              ))}
-            </div>
-          </div>
           {hasActiveFilters && (
             <Button
               type="button"
@@ -645,6 +606,49 @@ export function OffersFilters({
               Clear filters
             </Button>
           )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5 border-t px-3 py-2.5 sm:gap-x-2 sm:px-5">
+          <h3 className="text-sm font-medium">Analysis</h3>
+          <div
+            role="group"
+            aria-label="Analysis queue"
+            className="inline-flex items-center gap-0.5 rounded-full border bg-muted p-0.5"
+          >
+            {queueOptions.map(({ value, label }) => (
+              <Button
+                key={value}
+                type="button"
+                size="xs"
+                variant="ghost"
+                className={cn(segmentedButtonClass, "px-1 sm:px-2")}
+                aria-pressed={filters.queueFilter === value}
+                onClick={() =>
+                  onFiltersChange({ ...filters, queueFilter: value })
+                }
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className={cn(
+              "rounded-full px-2 text-xs sm:px-2.5",
+              filters.onlyAnalyzed && activePillClass,
+            )}
+            aria-pressed={filters.onlyAnalyzed}
+            onClick={() =>
+              onFiltersChange({
+                ...filters,
+                onlyAnalyzed: !filters.onlyAnalyzed,
+              })
+            }
+          >
+            Analyzed only
+          </Button>
         </div>
       </div>
 
