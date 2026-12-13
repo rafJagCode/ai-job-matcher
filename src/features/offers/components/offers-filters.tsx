@@ -8,6 +8,7 @@ import {
   ListPlus,
   Search,
   SlidersHorizontal,
+  Sparkles,
 } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
@@ -21,6 +22,7 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { Progress } from "@/components/ui/progress";
 import {
   Select,
   SelectContent,
@@ -29,8 +31,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import type { DecisionScreeningResult } from "@/features/analysis/hooks/use-decision-screening";
+import type { AiMode } from "@/features/analysis/types";
 import { cn } from "@/lib/utils";
 import type {
+  DecisionFilter,
   EmploymentType,
   ExperienceLevel,
   JobSource,
@@ -52,8 +57,20 @@ type OffersFiltersProps = {
   onSortChange: (sortBy: OfferSortField, sortDir: SortDirection) => void;
   onResetFilters: () => void;
   onAddFilteredToQueue: () => void;
-  isAddFilteredDisabled: boolean;
-};
+  areFilteredActionsDisabled: boolean;
+  mode: AiMode;
+  onRunDecisionScreening: () => void;
+  onCancelDecisionScreening: () => void;
+  onConfigureKey: () => void;
+} & Pick<
+  DecisionScreeningResult,
+  | "decisionStatus"
+  | "decisionTotal"
+  | "decisionCompleted"
+  | "decisionPassed"
+  | "decisionFailed"
+  | "decisionLastError"
+>;
 
 type FilterOption<Value extends string> = { value: Value; label: string };
 
@@ -92,6 +109,13 @@ const queueOptions: FilterOption<QueueFilter>[] = [
   { value: "all", label: "All" },
   { value: "added", label: "Added" },
   { value: "not_added", label: "Not added" },
+];
+
+const decisionOptions: FilterOption<DecisionFilter>[] = [
+  { value: "all", label: "All" },
+  { value: "passed", label: "Passed" },
+  { value: "rejected", label: "Rejected" },
+  { value: "unscreened", label: "Unscreened" },
 ];
 
 const sortOptions: FilterOption<OfferSortField>[] = [
@@ -253,12 +277,23 @@ export function OffersFilters({
   onSortChange,
   onResetFilters,
   onAddFilteredToQueue,
-  isAddFilteredDisabled,
+  areFilteredActionsDisabled,
+  mode,
+  onRunDecisionScreening,
+  onCancelDecisionScreening,
+  onConfigureKey,
+  decisionStatus,
+  decisionTotal,
+  decisionCompleted,
+  decisionPassed,
+  decisionFailed,
+  decisionLastError,
 }: OffersFiltersProps) {
   const searchRef = useRef<HTMLInputElement>(null);
   const [areFiltersOpen, setAreFiltersOpen] = useState(false);
   const filtersId = useId();
   const salaryId = useId();
+  const decisionFilterId = useId();
   const salaryCount =
     Number(filters.salaryMin !== null) + Number(filters.onlyWithSalary);
   const activeFilterCount = [
@@ -271,6 +306,7 @@ export function OffersFilters({
     salaryCount,
     filters.onlyAnalyzed,
     filters.queueFilter !== "all",
+    filters.decisionFilter !== "all",
   ].filter(Boolean).length;
   const hasActiveFilters =
     activeFilterCount > 0 ||
@@ -278,6 +314,11 @@ export function OffersFilters({
     filters.salaryMax !== null;
   const nextSortDir = sortDir === "asc" ? "desc" : "asc";
   const SortIcon = sortDir === "asc" ? ArrowUpNarrowWide : ArrowDownWideNarrow;
+  const isScreening = decisionStatus === "running";
+  const screenedCount = decisionCompleted + decisionFailed;
+  const decisionRejected = decisionCompleted - decisionPassed;
+  const disableFilteredActions =
+    totalFiltered === 0 || areFilteredActionsDisabled;
 
   useEffect(() => {
     function focusSearch(event: KeyboardEvent) {
@@ -328,10 +369,21 @@ export function OffersFilters({
         <div className="flex w-full flex-wrap gap-2 sm:w-auto">
           <Button
             type="button"
+            variant="outline"
+            size="lg"
+            className="grow text-xs sm:text-sm"
+            onClick={onRunDecisionScreening}
+            disabled={disableFilteredActions || isScreening}
+          >
+            <Sparkles aria-hidden="true" className="size-4" />
+            AI Screen
+          </Button>
+          <Button
+            type="button"
             size="lg"
             className="grow text-xs sm:text-sm"
             onClick={onAddFilteredToQueue}
-            disabled={totalFiltered === 0 || isAddFilteredDisabled}
+            disabled={disableFilteredActions}
           >
             <ListPlus aria-hidden="true" className="size-4" />
             Add filtered to analysis
@@ -348,6 +400,48 @@ export function OffersFilters({
           </Link>
         </div>
       </div>
+
+      {isScreening && (
+        <div className="flex items-center gap-3 rounded-lg border bg-muted/40 px-3 py-2">
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <p className="text-xs tabular-nums" role="status">
+              Screening {screenedCount} / {decisionTotal} · {decisionPassed}{" "}
+              passed · {decisionRejected} rejected
+            </p>
+            <Progress
+              aria-label="Screening progress"
+              max={decisionTotal}
+              value={screenedCount}
+            />
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={onCancelDecisionScreening}
+          >
+            Cancel
+          </Button>
+        </div>
+      )}
+      {(decisionLastError || decisionFailed > 0) && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800 dark:border-rose-400/25 dark:bg-rose-400/10 dark:text-rose-300">
+          <p role="alert">
+            {decisionLastError ??
+              `Screening failed for ${decisionFailed} offers.`}
+          </p>
+          {mode === "live" && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={onConfigureKey}
+            >
+              Configure key
+            </Button>
+          )}
+        </div>
+      )}
 
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
         <div className="relative col-span-2 md:col-span-1">
@@ -555,6 +649,32 @@ export function OffersFilters({
             </Button>
           ))}
         </fieldset>
+        <div
+          role="group"
+          aria-labelledby={decisionFilterId}
+          className="inline-flex max-w-full flex-wrap items-center gap-1.5"
+        >
+          <span id={decisionFilterId} className="text-xs text-muted-foreground">
+            Decision
+          </span>
+          <div className="inline-flex items-center gap-0.5 rounded-full border bg-muted p-0.5">
+            {decisionOptions.map(({ value, label }) => (
+              <Button
+                key={value}
+                type="button"
+                size="xs"
+                variant="ghost"
+                className="rounded-full text-muted-foreground aria-pressed:bg-card aria-pressed:font-semibold aria-pressed:text-foreground aria-pressed:shadow-xs"
+                aria-pressed={filters.decisionFilter === value}
+                onClick={() =>
+                  onFiltersChange({ ...filters, decisionFilter: value })
+                }
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
+        </div>
         {hasActiveFilters && (
           <Button
             type="button"

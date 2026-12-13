@@ -30,9 +30,11 @@ const firstKey = getOfferKey(firstOffer);
 
 function renderWorkspace(searchParams: URLSearchParams) {
   history.replaceState(null, "", `/?${searchParams}`);
-  vi.spyOn(globalThis, "fetch").mockImplementation((input) =>
-    getOffers(new Request(new URL(String(input), location.origin))),
-  );
+  const fetchOffers = vi
+    .spyOn(globalThis, "fetch")
+    .mockImplementation((input) =>
+      getOffers(new Request(new URL(String(input), location.origin))),
+    );
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -49,6 +51,7 @@ function renderWorkspace(searchParams: URLSearchParams) {
       </NuqsAdapter>
     </QueryClientProvider>,
   );
+  return fetchOffers;
 }
 
 afterEach(() => {
@@ -115,6 +118,47 @@ describe("Workspace queue", () => {
     expect(queuedKeys.every((key) => !demoAnalysesByKey[key])).toBe(true);
     expect(successToast).toHaveBeenCalledExactlyOnceWith(
       "Added 2 unanalyzed offers to analysis (1 already analyzed)",
+    );
+  });
+});
+
+describe("Workspace screening", () => {
+  it("screens filtered offers across pages and applies Decision locally", async () => {
+    const user = userEvent.setup();
+    const fetchOffers = renderWorkspace(
+      new URLSearchParams({ search: "Developer", pageSize: "1", page: "2" }),
+    );
+    const offers = within(
+      await screen.findByRole("table", { name: "Job offers" }),
+    );
+    const toolbar = within(screen.getByRole("region", { name: "Job offers" }));
+    const screenOffers = toolbar.getByRole("button", { name: "AI Screen" });
+    await waitFor(() => expect(screenOffers).toBeEnabled());
+
+    await user.click(screenOffers);
+    expect(
+      await toolbar.findByRole("progressbar", { name: "Screening progress" }),
+    ).toHaveAttribute("aria-valuemax", "3");
+    await waitFor(() => expect(screenOffers).toBeEnabled());
+    expect(useAnalysisStore.getState().decisionCompleted).toBe(3);
+    const fetchCount = fetchOffers.mock.calls.length;
+
+    const decisionFilter = within(
+      toolbar.getByRole("group", { name: "Decision" }),
+    );
+    await user.click(decisionFilter.getByRole("button", { name: "Passed" }));
+    expect(offers.getByText("Pass · 83%")).toBeInTheDocument();
+    await waitFor(() => {
+      const params = new URLSearchParams(location.search);
+      expect(params.get("decisionFilter")).toBe("passed");
+      expect(params.has("page")).toBe(false);
+    });
+    expect(fetchOffers).toHaveBeenCalledTimes(fetchCount);
+
+    await user.click(toolbar.getByRole("button", { name: "Clear filters" }));
+    expect(decisionFilter.getByRole("button", { name: "All" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
     );
   });
 });

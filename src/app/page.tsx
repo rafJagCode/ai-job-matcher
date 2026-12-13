@@ -29,7 +29,20 @@ function Workspace() {
     queueItems,
     addToQueue,
     toggleQueueKey,
+    setConfigOpen,
   } = state;
+  const {
+    analyzeSingle,
+    activeDecisionsByKey,
+    runDecisionScreening,
+    cancelDecisionScreening,
+    decisionStatus,
+    decisionTotal,
+    decisionCompleted,
+    decisionPassed,
+    decisionFailed,
+    decisionLastError,
+  } = useAnalysisRunner();
   const activeAnalysesByKey = activeAnalyses(state);
   const queuedKeySet = new Set(queuedKeys);
   const {
@@ -63,21 +76,37 @@ function Workspace() {
     pageSize,
     selectedOfferKey,
     analysesByKey: activeAnalysesByKey,
+    decisionsByKey: activeDecisionsByKey,
     queuedKeys,
   });
-  const { analyzeSingle, activeDecisionsByKey } = useAnalysisRunner();
 
   useEffect(() => {
     setLastOffersQuery(window.location.search);
   }, [searchParams, setLastOffersQuery]);
 
   const previousMode = useRef(mode);
+  const lastPage = Math.max(1, Math.ceil(stats.totalFiltered / pageSize));
   useEffect(() => {
     if (previousMode.current !== mode) {
       previousMode.current = mode;
       setPage(1);
+    } else if (
+      filters.decisionFilter === "unscreened" &&
+      !isFetching &&
+      error === null &&
+      page > lastPage
+    ) {
+      setPage(lastPage, "replace");
     }
-  }, [mode, setPage]);
+  }, [
+    mode,
+    setPage,
+    filters.decisionFilter,
+    isFetching,
+    error,
+    page,
+    lastPage,
+  ]);
 
   function queueFilteredOffers() {
     const unanalyzedKeys = allFilteredKeys.filter(
@@ -145,7 +174,19 @@ function Workspace() {
               onSortChange={setSort}
               onResetFilters={resetFilters}
               onAddFilteredToQueue={queueFilteredOffers}
-              isAddFilteredDisabled={isFetching || error !== null}
+              areFilteredActionsDisabled={isFetching || error !== null}
+              mode={mode}
+              onRunDecisionScreening={() =>
+                void runDecisionScreening(allFilteredKeys)
+              }
+              onCancelDecisionScreening={cancelDecisionScreening}
+              onConfigureKey={() => setConfigOpen(true)}
+              decisionStatus={decisionStatus}
+              decisionTotal={decisionTotal}
+              decisionCompleted={decisionCompleted}
+              decisionPassed={decisionPassed}
+              decisionFailed={decisionFailed}
+              decisionLastError={decisionLastError}
             />
             <OffersTable
               offers={items}
