@@ -13,9 +13,13 @@ import { toast } from "sonner";
 import { useShallow } from "zustand/react/shallow";
 import { useOffersLookup } from "@/features/offers/hooks/use-offers";
 import type { OfferKey, UnifiedOffer } from "@/features/offers/types";
-import { MAX_ANALYSIS_CONCURRENCY } from "../constants";
 import { useApiKey } from "./api-key-context";
 import { runDemoOfferSimulation } from "../demo-runner";
+import {
+  fetchWithRateLimitRetry,
+  MAX_CACHE_STATUS_KEYS,
+  runWorkerPool,
+} from "../runner-utils";
 import { OfferAnalysisSchema } from "../schemas";
 import {
   activeAnalyses,
@@ -71,9 +75,6 @@ export function AnalysisRunnerProvider({ children }: { children: ReactNode }) {
   );
 }
 
-const MAX_CACHE_STATUS_KEYS = 200;
-const RATE_LIMIT_RETRY_DELAY_MS = 1000;
-
 type CacheConfiguration = Pick<AnalysisStoreState, "modelId" | "userPrompt">;
 type CacheStatusInput = CacheConfiguration & { offerKeys: OfferKey[] };
 type CachePreview = CacheStatusInput & {
@@ -89,40 +90,12 @@ class AnalysisRequestError extends Error {
   }
 }
 
-function retryDelay(retryAfter: string | null): number {
-  if (!retryAfter) return RATE_LIMIT_RETRY_DELAY_MS;
-
-  const delay = /^\d+$/.test(retryAfter)
-    ? Number(retryAfter) * 1000
-    : Date.parse(retryAfter) - Date.now();
-  return Number.isFinite(delay)
-    ? Math.max(0, delay)
-    : RATE_LIMIT_RETRY_DELAY_MS;
-}
-
-function waitForRetry(delay: number, signal: AbortSignal): Promise<void> {
-  signal.throwIfAborted();
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(() => {
-      signal.removeEventListener("abort", onAbort);
-      resolve();
-    }, delay);
-
-    function onAbort() {
-      clearTimeout(timer);
-      reject(signal.reason);
-    }
-
-    signal.addEventListener("abort", onAbort, { once: true });
-  });
-}
-
 async function requestLiveAnalysis(
   input: AnalyzeOfferRequest,
   apiKey: string | undefined,
   signal: AbortSignal,
 ) {
-  const request: RequestInit = {
+  const response = await fetchWithRateLimitRetry("/api/analyze", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -130,14 +103,7 @@ async function requestLiveAnalysis(
     },
     body: JSON.stringify(input),
     signal,
-  };
-
-  let response = await fetch("/api/analyze", request);
-  if (response.status === 429) {
-    await waitForRetry(retryDelay(response.headers.get("Retry-After")), signal);
-    signal.throwIfAborted();
-    response = await fetch("/api/analyze", request);
-  }
+  });
 
   switch (response.status) {
     case 401:
@@ -429,15 +395,10 @@ function useRunnerController(activeOfferKeys: OfferKey[]) {
         ? Math.min(state.batchSucceeded, state.queuedKeys.length - keys.length)
         : 0;
     const items = state.startBatch(keys, succeeded);
-    let nextIndex = 0;
-
-    async function worker() {
-      while (!signal.aborted) {
-        const item = items[nextIndex++];
-        if (!item) return;
-
+    try {
+      await runWorkerPool(items, state.concurrency, signal, async (item) => {
         const runningItem = updateQueueItem(item, "running");
-        if (!runningItem) continue;
+        if (!runningItem) return;
 
         try {
           const analysis = await analyzeOffer(item.offerKey, state, signal);
@@ -454,17 +415,7 @@ function useRunnerController(activeOfferKeys: OfferKey[]) {
             toast.error(message);
           }
         }
-      }
-    }
-
-    const concurrency = Math.min(
-      MAX_ANALYSIS_CONCURRENCY,
-      Math.max(1, state.concurrency),
-    );
-    try {
-      await Promise.all(
-        Array.from({ length: Math.min(concurrency, items.length) }, worker),
-      );
+      });
     } finally {
       abortController.current = null;
       const current = useAnalysisStore.getState();
