@@ -1,6 +1,14 @@
 "use client";
 
-import { KeyRound, Layers, LoaderCircle, Moon, Sun } from "lucide-react";
+import {
+  Briefcase,
+  KeyRound,
+  Layers,
+  LoaderCircle,
+  Moon,
+  Sparkles,
+  Sun,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
@@ -19,7 +27,10 @@ import { useAnalysisStore } from "@/features/analysis/store/analysis-store";
 import { cn } from "@/lib/utils";
 
 const tabClass =
-  "inline-flex h-9 cursor-pointer items-center justify-center gap-1 rounded-md px-2 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:bg-muted aria-[current=page]:text-foreground sm:gap-2 sm:px-3";
+  "group flex cursor-pointer flex-wrap items-center justify-center gap-1.5 rounded-md border border-transparent px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:border-border/80 aria-[current=page]:bg-background aria-[current=page]:text-foreground aria-[current=page]:shadow-sm";
+
+const tabIconClass =
+  "size-4 shrink-0 group-aria-[current=page]:text-amber-700 dark:group-aria-[current=page]:text-primary";
 
 export function AppHeader() {
   const pathname = usePathname();
@@ -48,13 +59,14 @@ export function AppHeader() {
 
         <nav
           aria-label="Main"
-          className="col-span-2 row-start-3 mx-auto grid w-full max-w-sm grid-cols-2 items-center gap-0.5 max-sm:border max-sm:border-transparent max-sm:p-0.5 sm:col-span-1 sm:col-start-2 sm:row-start-2 sm:mx-0 sm:flex sm:w-auto sm:max-w-none sm:justify-end sm:gap-1 xl:col-start-3 xl:row-start-1 xl:justify-start"
+          className="col-span-2 row-start-3 mx-auto grid w-full max-w-sm grid-cols-2 gap-0.5 rounded-lg border bg-muted/40 p-1 sm:col-span-1 sm:col-start-2 sm:row-start-2 sm:mx-0 sm:inline-flex sm:w-auto sm:justify-self-end xl:col-start-3 xl:row-start-1 xl:justify-self-start"
         >
           <Link
             className={tabClass}
             href={lastOffersQuery ? `/${lastOffersQuery}` : "/"}
             aria-current={pathname === "/" ? "page" : undefined}
           >
+            <Briefcase aria-hidden="true" className={tabIconClass} />
             Offers
           </Link>
           <Link
@@ -62,12 +74,13 @@ export function AppHeader() {
             href="/analysis"
             aria-current={pathname === "/analysis" ? "page" : undefined}
           >
+            <Sparkles aria-hidden="true" className={tabIconClass} />
             Analysis
             <Badge variant="outline" className="bg-card tabular-nums">
               {queuedKeys.length}
             </Badge>
             {status === "running" && (
-              <span className="inline-flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
+              <span className="inline-flex items-center gap-1 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
                 <LoaderCircle
                   aria-hidden="true"
                   className="hidden size-3.5 motion-safe:animate-spin sm:block"
