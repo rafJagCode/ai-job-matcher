@@ -2,7 +2,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { OfferAnalysis } from "@/features/analysis/types";
+import type { OfferAnalysis, OfferDecision } from "@/features/analysis/types";
 import { OffersTable } from "@/features/offers/components/offers-table";
 import type { UnifiedOffer } from "@/features/offers/types";
 
@@ -56,6 +56,24 @@ const frontendAnalysis: OfferAnalysis = {
   modelId: "demo-model",
   cached: false,
   analyzedAt: "2026-01-02T00:00:00Z",
+};
+
+const frontendDecision: OfferDecision = {
+  offerKey: "justjoin:frontend-engineer",
+  decision: "pass",
+  probability: 0.86,
+  mode: "demo",
+  modelId: "demo-model",
+  decisionPrompt: "Assess the candidate's fit.",
+  cached: false,
+  decidedAt: "2026-01-02T00:00:00Z",
+};
+
+const backendDecision: OfferDecision = {
+  ...frontendDecision,
+  offerKey: "justjoin:backend-engineer",
+  decision: "reject",
+  probability: 0.24,
 };
 
 function renderTable(overrides: Partial<Props> = {}) {
@@ -119,6 +137,36 @@ describe("OffersTable", () => {
     expect(
       backendRow.getByRole("cell", { name: "Not analyzed" }),
     ).toBeInTheDocument();
+  });
+
+  it("renders screening badges alongside match scores in table rows and mobile cards", () => {
+    renderTable({
+      decisionsByKey: {
+        [frontendDecision.offerKey]: frontendDecision,
+        [backendDecision.offerKey]: backendDecision,
+      },
+    });
+
+    const table = desktopTable();
+    const frontendRow = within(
+      table.getByRole("row", { name: /Frontend Engineer/ }),
+    );
+    const backendRow = within(
+      table.getByRole("row", { name: /Backend Engineer/ }),
+    );
+    expect(frontendRow.getByText("Pass · 86%")).toBeInTheDocument();
+    expect(backendRow.getByText("Reject · 24%")).toBeInTheDocument();
+    expect(
+      backendRow.getByRole("button", {
+        name: "Add Backend Engineer at Northwind Labs to analysis queue",
+      }),
+    ).toBeEnabled();
+
+    const mobileOffers = within(
+      screen.getByRole("list", { name: "Job offers" }),
+    );
+    expect(mobileOffers.getByText("Pass · 86%")).toBeInTheDocument();
+    expect(mobileOffers.getByText("Reject · 24%")).toBeInTheDocument();
   });
 
   it("shows loading skeletons while offers load", () => {

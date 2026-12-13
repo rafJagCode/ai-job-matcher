@@ -30,6 +30,7 @@ import { MatchScoreBadge } from "@/features/analysis/components/match-score-badg
 import type {
   AnalysisQueueItem,
   OfferAnalysis,
+  OfferDecision,
 } from "@/features/analysis/types";
 import { cn } from "@/lib/utils";
 import type {
@@ -39,6 +40,7 @@ import type {
   UnifiedOffer,
 } from "../types";
 import { CompanyAvatar } from "./company-avatar";
+import { OfferDecisionBadge } from "./offer-decision-badge";
 import {
   formatSalaryAmount,
   getOfferKey,
@@ -50,6 +52,7 @@ import {
 type OffersTableProps = {
   offers: UnifiedOffer[];
   analysesByKey: Record<string, OfferAnalysis>;
+  decisionsByKey?: Record<string, OfferDecision>;
   queuedKeys: Set<string>;
   queueItems: Record<string, AnalysisQueueItem>;
   page: number;
@@ -226,17 +229,22 @@ function OfferQueueButton({
 function OfferScore({
   offer,
   analysesByKey,
+  decisionsByKey,
   queueItems,
-}: Pick<OffersTableProps, "analysesByKey" | "queueItems"> & {
+}: Pick<OffersTableProps, "analysesByKey" | "decisionsByKey" | "queueItems"> & {
   offer: UnifiedOffer;
 }) {
   const key = getOfferKey(offer);
+  const decision = decisionsByKey?.[key];
 
   return (
-    <MatchScoreBadge
-      score={analysesByKey[key]?.result.matchScore ?? null}
-      status={queueItems[key]?.status}
-    />
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <MatchScoreBadge
+        score={analysesByKey[key]?.result.matchScore ?? null}
+        status={queueItems[key]?.status}
+      />
+      {decision && <OfferDecisionBadge decision={decision} />}
+    </div>
   );
 }
 
@@ -246,7 +254,11 @@ const features = tableFeatures({
     metaHelper<
       Pick<
         OffersTableProps,
-        "analysesByKey" | "queuedKeys" | "queueItems" | "onToggleQueue"
+        | "analysesByKey"
+        | "decisionsByKey"
+        | "queuedKeys"
+        | "queueItems"
+        | "onToggleQueue"
       >
     >(),
 });
@@ -302,6 +314,7 @@ const columns: ColumnDef<typeof features, UnifiedOffer>[] = [
 export function OffersTable({
   offers,
   analysesByKey,
+  decisionsByKey,
   queuedKeys,
   queueItems,
   page,
@@ -318,7 +331,13 @@ export function OffersTable({
   onResetFilters,
   onRetry,
 }: OffersTableProps) {
-  const meta = { analysesByKey, queuedKeys, queueItems, onToggleQueue };
+  const meta = {
+    analysesByKey,
+    decisionsByKey,
+    queuedKeys,
+    queueItems,
+    onToggleQueue,
+  };
   const table = useReactTable({
     features,
     columns,

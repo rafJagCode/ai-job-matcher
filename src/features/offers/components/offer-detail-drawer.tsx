@@ -15,10 +15,11 @@ import {
 } from "@/components/ui/sheet";
 import { AnalysisRunDetails } from "@/features/analysis/components/analysis-run-details";
 import { MatchScoreBadge } from "@/features/analysis/components/match-score-badge";
-import type { OfferAnalysis } from "@/features/analysis/types";
+import type { OfferAnalysis, OfferDecision } from "@/features/analysis/types";
 import { cn } from "@/lib/utils";
 import type { EmploymentType, OfferKey, UnifiedOffer } from "../types";
 import { CompanyAvatar } from "./company-avatar";
+import { OfferDecisionBadge } from "./offer-decision-badge";
 import {
   formatSalaryAmount,
   getOfferKey,
@@ -30,6 +31,7 @@ import {
 type OfferDetailDrawerProps = {
   offer: UnifiedOffer | null;
   analysis: OfferAnalysis | null;
+  decision?: OfferDecision | null;
   isQueued: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -330,6 +332,7 @@ function JobDescription({ description }: { description: string }) {
 export function OfferDetailDrawer({
   offer,
   analysis,
+  decision,
   isQueued,
   open,
   onOpenChange,
@@ -383,6 +386,11 @@ export function OfferDetailDrawer({
                   {offer.company} · {sourceNames[offer.source]}
                 </SheetDescription>
               </div>
+              {decision && (
+                <div>
+                  <OfferDecisionBadge decision={decision} showLabel />
+                </div>
+              )}
             </SheetHeader>
 
             <div className="flex flex-wrap items-center gap-2">

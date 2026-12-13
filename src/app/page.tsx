@@ -65,7 +65,7 @@ function Workspace() {
     analysesByKey: activeAnalysesByKey,
     queuedKeys,
   });
-  const { analyzeSingle } = useAnalysisRunner();
+  const { analyzeSingle, activeDecisionsByKey } = useAnalysisRunner();
 
   useEffect(() => {
     setLastOffersQuery(window.location.search);
@@ -150,6 +150,7 @@ function Workspace() {
             <OffersTable
               offers={items}
               analysesByKey={activeAnalysesByKey}
+              decisionsByKey={activeDecisionsByKey}
               queuedKeys={queuedKeySet}
               queueItems={queueItems}
               page={page}
@@ -177,6 +178,11 @@ function Workspace() {
             analysis={
               selectedOfferKey
                 ? (activeAnalysesByKey[selectedOfferKey] ?? null)
+                : null
+            }
+            decision={
+              selectedOfferKey
+                ? (activeDecisionsByKey[selectedOfferKey] ?? null)
                 : null
             }
             isQueued={
