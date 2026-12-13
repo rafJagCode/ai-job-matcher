@@ -136,7 +136,7 @@ describe("Analysis workspace", () => {
       await waitFor(() => expect(location.search).toBe("?page=2"));
 
       await user.click(
-        screen.getByRole("button", {
+        (action === "Remove" ? table : screen).getByRole("button", {
           name: action === "Remove" ? `Remove ${lastOffer.title}` : action,
         }),
       );
@@ -239,8 +239,9 @@ describe("Analysis workspace", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Clear completed" }));
     expect(useAnalysisStore.getState().queuedKeys).toEqual([secondKey]);
-    expect(screen.queryByText(first.title)).not.toBeInTheDocument();
-    expect(screen.getByText(second.title)).toBeVisible();
+    const table = within(screen.getByRole("table", { name: "Queued offers" }));
+    expect(table.queryByText(first.title)).not.toBeInTheDocument();
+    expect(table.getByText(second.title)).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Clear all" }));
     expect(useAnalysisStore.getState().queuedKeys).toEqual([]);
     expect(screen.getByRole("link", { name: "Browse offers" })).toHaveAttribute(
@@ -379,7 +380,10 @@ describe("Analysis workspace", () => {
       .mockResolvedValue(result);
     const user = renderWorkspace();
     const url = location.href;
-    await user.click(await screen.findByRole("button", { name: "Details" }));
+    const table = within(
+      await screen.findByRole("table", { name: "Queued offers" }),
+    );
+    await user.click(table.getByRole("button", { name: "Details" }));
     const drawer = within(
       await screen.findByRole("dialog", { name: first.title }),
     );
@@ -401,7 +405,52 @@ describe("Analysis workspace", () => {
     ).toBe(DEFAULT_USER_PROMPT);
     await user.click(drawer.getByRole("button", { name: "Close" }));
     await user.click(
-      screen.getByRole("button", { name: `Remove ${first.title}` }),
+      within(screen.getByRole("table", { name: "Queued offers" })).getByRole(
+        "button",
+        { name: `Remove ${first.title}` },
+      ),
+    );
+    expect(useAnalysisStore.getState().queuedKeys).toEqual([]);
+  });
+
+  it("opens and removes a queued offer from its mobile card", async () => {
+    const store = useAnalysisStore.getState();
+    store.setDemoAnalysis(firstKey, result);
+    store.addToQueue([firstKey]);
+    const user = renderWorkspace();
+    const list = within(
+      await screen.findByRole("list", { name: "Queued offers" }),
+    );
+    const card = within(list.getByRole("listitem"));
+    const heading = card.getByRole("button", {
+      name: (name) => name.startsWith(`${first.title} at ${first.company}`),
+    });
+
+    expect(
+      card.getByText(String(result.result.matchScore)).parentElement,
+    ).toHaveTextContent(`${result.result.matchScore} / 100`);
+    await user.click(card.getByRole("button", { name: "Show run details" }));
+    expect(
+      await screen.findByRole("dialog", { name: "Run details" }),
+    ).toBeVisible();
+    await user.keyboard("{Escape}");
+
+    heading.focus();
+    await user.keyboard("{Enter}");
+    const drawer = within(
+      await screen.findByRole("dialog", { name: first.title }),
+    );
+    await user.click(drawer.getByRole("button", { name: "Close" }));
+    expect(heading).toHaveFocus();
+
+    await user.click(card.getByRole("button", { name: "Details" }));
+    await user.click(
+      within(
+        await screen.findByRole("dialog", { name: first.title }),
+      ).getByRole("button", { name: "Close" }),
+    );
+    await user.click(
+      card.getByRole("button", { name: `Remove ${first.title}` }),
     );
     expect(useAnalysisStore.getState().queuedKeys).toEqual([]);
   });

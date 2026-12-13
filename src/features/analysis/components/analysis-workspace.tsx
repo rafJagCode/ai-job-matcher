@@ -33,6 +33,11 @@ import {
   sourceNames,
   workModeLabels,
 } from "@/features/offers/components/offer-display";
+import {
+  OfferHeading,
+  OfferSalary,
+  OfferWorkMode,
+} from "@/features/offers/components/offer-summary";
 import { formatOfferSalary } from "@/features/offers/salary";
 import type { OfferKey } from "@/features/offers/types";
 import { DEFAULT_PAGE_SIZE } from "@/lib/pagination";
@@ -338,6 +343,38 @@ function OfferStatus({
   );
 }
 
+function QueueActions({
+  title,
+  onOpen,
+  onRemove,
+}: {
+  title: string;
+  onOpen?: () => void;
+  onRemove: () => void;
+}) {
+  return (
+    <div className="flex shrink-0 justify-end gap-1">
+      <Button
+        variant="outline"
+        size="sm"
+        aria-haspopup="dialog"
+        disabled={!onOpen}
+        onClick={onOpen}
+      >
+        Details
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label={`Remove ${title}`}
+        onClick={onRemove}
+      >
+        <X aria-hidden="true" />
+      </Button>
+    </div>
+  );
+}
+
 export function AnalysisWorkspace() {
   const [selectedOfferKey, setSelectedOfferKey] = useState<OfferKey | null>(
     null,
@@ -421,12 +458,12 @@ export function AnalysisWorkspace() {
           }
         />
       ) : (
-        <div className="overflow-hidden rounded-xl border bg-card text-card-foreground">
+        <div className="overflow-hidden rounded-xl text-card-foreground md:border md:bg-card">
           <table
             aria-label="Queued offers"
-            className="block w-full table-fixed text-left text-sm md:table"
+            className="hidden w-full table-fixed text-left text-sm md:table"
           >
-            <thead className="border-b bg-muted/40 text-xs font-medium tracking-wider text-muted-foreground uppercase max-md:sr-only">
+            <thead className="border-b bg-muted/40 text-xs font-medium tracking-wider text-muted-foreground uppercase">
               <tr className="[&>th]:h-9 [&>th]:pr-2 [&>th]:font-medium [&>th:first-child]:pl-4 lg:[&>th:first-child]:pl-5 [&>th:last-child]:pr-4 lg:[&>th:last-child]:pr-5">
                 <th scope="col">Offer</th>
                 <th scope="col" className="w-[26%]">
@@ -440,17 +477,17 @@ export function AnalysisWorkspace() {
                 </th>
               </tr>
             </thead>
-            <tbody className="block md:table-row-group">
+            <tbody>
               {pageKeys.map((key) => {
                 const offer = offersByKey[key];
                 const title = offer?.title ?? key;
                 return (
                   <tr
                     key={key}
-                    className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-3 border-b last:border-b-0 max-md:p-3 md:table-row md:[&>td]:h-[4.25rem] md:[&>td]:py-3 md:[&>td]:pr-2 md:[&>td]:align-middle md:[&>td:first-child]:pl-4 lg:[&>td:first-child]:pl-5 md:[&>td:last-child]:pr-4 lg:[&>td:last-child]:pr-5"
+                    className="border-b last:border-b-0 [&>td]:h-[4.25rem] [&>td]:py-3 [&>td]:pr-2 [&>td]:align-middle [&>td:first-child]:pl-4 lg:[&>td:first-child]:pl-5 [&>td:last-child]:pr-4 lg:[&>td:last-child]:pr-5"
                   >
-                    <td className="col-span-2">
-                      <div className="flex min-w-0 items-start gap-2.5 md:items-center">
+                    <td>
+                      <div className="flex min-w-0 items-center gap-2.5">
                         <CompanyAvatar
                           company={offer?.company ?? ""}
                           url={offer?.companyLogoUrl ?? null}
@@ -476,7 +513,7 @@ export function AnalysisWorkspace() {
                         </div>
                       </div>
                     </td>
-                    <td className="col-span-2 space-y-0.5 text-xs wrap-anywhere">
+                    <td className="space-y-0.5 text-xs wrap-anywhere">
                       {offer && (
                         <>
                           <p className="font-medium">
@@ -496,31 +533,66 @@ export function AnalysisWorkspace() {
                       />
                     </td>
                     <td>
-                      <div className="flex justify-end gap-1">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          aria-haspopup="dialog"
-                          disabled={!offer}
-                          onClick={() => setSelectedOfferKey(key)}
-                        >
-                          Details
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label={`Remove ${title}`}
-                          onClick={() => removeFromQueue(key)}
-                        >
-                          <X aria-hidden="true" />
-                        </Button>
-                      </div>
+                      <QueueActions
+                        title={title}
+                        onOpen={offer && (() => setSelectedOfferKey(key))}
+                        onRemove={() => removeFromQueue(key)}
+                      />
                     </td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
+          <ul aria-label="Queued offers" className="space-y-3 p-4 md:hidden">
+            {pageKeys.map((key) => {
+              const offer = offersByKey[key];
+              const onOpen = offer && (() => setSelectedOfferKey(key));
+
+              return (
+                <li
+                  key={key}
+                  className="space-y-3 rounded-xl border bg-card/50 p-4"
+                >
+                  {offer ? (
+                    <OfferHeading offer={offer} onOpen={onOpen} showChevron />
+                  ) : (
+                    <div className="flex items-start gap-2.5">
+                      <CompanyAvatar company="" url={null} />
+                      <div className="min-w-0 space-y-0.5">
+                        <p className="text-sm leading-snug font-semibold wrap-break-word">
+                          {key}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          Offer unavailable
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <OfferStatus
+                        item={queueItems[key]}
+                        analysis={activeAnalysesByKey[key]}
+                        running={status === "running"}
+                      />
+                    </div>
+                    <QueueActions
+                      title={offer?.title ?? key}
+                      onOpen={onOpen}
+                      onRemove={() => removeFromQueue(key)}
+                    />
+                  </div>
+                  {offer && (
+                    <div className="grid grid-cols-2 gap-3">
+                      <OfferWorkMode offer={offer} />
+                      <OfferSalary offer={offer} />
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
           <TablePagination
             page={page}
             pageSize={DEFAULT_PAGE_SIZE}
