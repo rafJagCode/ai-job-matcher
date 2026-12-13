@@ -278,6 +278,36 @@ describe("Analysis workspace", () => {
     expect(screen.getByRole("button", { name: "Run analysis" })).toBeDisabled();
   });
 
+  it("shows the configured models and full multiline analysis prompt", async () => {
+    const store = useAnalysisStore.getState();
+    const userPrompt =
+      "Focus on frontend product engineering with React and TypeScript.\nPrefer teams that build accessible web applications and test their components.";
+    store.setModelId("openai/current-model");
+    store.setDecisionModelId("google/current-decision-model");
+    store.setUserPrompt(userPrompt);
+
+    const user = renderWorkspace();
+    const config = within(
+      screen.getByRole("region", { name: "Active AI Configuration" }),
+    );
+    expect(config.getByText("openai/current-model")).toBeVisible();
+    expect(config.getByText("google/current-decision-model")).toBeVisible();
+    const prompt = config.getByText(userPrompt, {
+      normalizer: (text) => text,
+    });
+    expect(prompt).toBeVisible();
+    expect(prompt).toHaveClass(
+      "whitespace-pre-wrap",
+      "max-h-24",
+      "overflow-y-auto",
+    );
+    await user.click(config.getByRole("button", { name: "Edit" }));
+    expect(
+      await screen.findByRole("dialog", { name: "Configure AI & Key" }),
+    ).toBeVisible();
+    await user.keyboard("{Escape}");
+  });
+
   it("keeps each offer's run details hidden until opened", async () => {
     const store = useAnalysisStore.getState();
     const historical = {
@@ -291,26 +321,10 @@ describe("Analysis workspace", () => {
       ...secondResult,
       userPrompt: otherPrompt,
     });
-    store.setModelId("openai/current-model");
-    store.setDecisionModelId("google/current-decision-model");
     store.setUserPrompt("Focus on product engineering.");
     store.addToQueue([firstKey, secondKey]);
 
     const user = renderWorkspace();
-    const config = within(
-      screen.getByRole("region", { name: "Active AI Configuration" }),
-    );
-    expect(config.getByText("openai/current-model")).toBeVisible();
-    expect(config.getByText("google/current-decision-model")).toBeVisible();
-    expect(config.getByText("Focus on product engineering.")).toHaveClass(
-      "truncate",
-    );
-    await user.click(config.getByRole("button", { name: "Edit" }));
-    expect(
-      await screen.findByRole("dialog", { name: "Configure AI & Key" }),
-    ).toBeVisible();
-    await user.keyboard("{Escape}");
-
     const table = within(
       await screen.findByRole("table", { name: "Queued offers" }),
     );

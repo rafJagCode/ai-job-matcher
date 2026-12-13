@@ -37,7 +37,7 @@ import { formatOfferSalary } from "@/features/offers/salary";
 import type { OfferKey } from "@/features/offers/types";
 import { DEFAULT_PAGE_SIZE } from "@/lib/pagination";
 import { cn } from "@/lib/utils";
-import { MAX_ANALYSIS_CONCURRENCY } from "../constants";
+import { DEFAULT_USER_PROMPT, MAX_ANALYSIS_CONCURRENCY } from "../constants";
 import { useApiKey } from "../context/api-key-context";
 import { useAnalysisRunner } from "../hooks/use-analysis-runner";
 import { activeAnalyses, useAnalysisStore } from "../store/analysis-store";
@@ -110,11 +110,15 @@ function AnalysisControls() {
           <h2 id="active-ai-configuration" className="text-sm font-semibold">
             Active AI Configuration
           </h2>
-          <Button variant="ghost" size="sm" onClick={() => setConfigOpen(true)}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setConfigOpen(true)}
+          >
             Edit
           </Button>
         </div>
-        <dl className="grid gap-2 text-xs sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)]">
+        <dl className="grid grid-cols-1 gap-4 text-xs sm:grid-cols-2">
           <div className="min-w-0">
             <dt className="text-muted-foreground">Analysis model</dt>
             <dd className="font-mono wrap-anywhere">{modelId}</dd>
@@ -123,9 +127,14 @@ function AnalysisControls() {
             <dt className="text-muted-foreground">Decision model</dt>
             <dd className="font-mono wrap-anywhere">{decisionModelId}</dd>
           </div>
-          <div className="min-w-0">
+          <div className="min-w-0 space-y-1 sm:col-span-2">
             <dt className="text-muted-foreground">Analysis prompt</dt>
-            <dd className="truncate">{userPrompt || "Default prompt"}</dd>
+            <dd
+              tabIndex={0}
+              className="max-h-24 overflow-y-auto rounded-md border bg-muted/30 px-3 py-2 text-xs wrap-anywhere whitespace-pre-wrap text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              {userPrompt || DEFAULT_USER_PROMPT}
+            </dd>
           </div>
         </dl>
       </section>
