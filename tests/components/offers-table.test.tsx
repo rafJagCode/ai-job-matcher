@@ -137,9 +137,12 @@ describe("OffersTable", () => {
     expect(
       backendRow.getByRole("cell", { name: "Not analyzed" }),
     ).toBeInTheDocument();
+    expect(
+      backendRow.getByRole("cell", { name: "Not screened" }),
+    ).toHaveTextContent("—");
   });
 
-  it("renders screening badges alongside match scores in table rows and mobile cards", () => {
+  it("puts screening decisions in a dedicated column before match score and shows them in mobile cards", () => {
     renderTable({
       decisionsByKey: {
         [frontendDecision.offerKey]: frontendDecision,
@@ -148,14 +151,25 @@ describe("OffersTable", () => {
     });
 
     const table = desktopTable();
+    const headers = table.getAllByRole("columnheader");
+    const screeningIndex = headers.indexOf(
+      table.getByRole("columnheader", { name: "Screening" }),
+    );
+    expect(headers[screeningIndex + 1]).toHaveAccessibleName(/match score/i);
     const frontendRow = within(
       table.getByRole("row", { name: /Frontend Engineer/ }),
     );
     const backendRow = within(
       table.getByRole("row", { name: /Backend Engineer/ }),
     );
-    expect(frontendRow.getByText("Pass · 86%")).toBeInTheDocument();
-    expect(backendRow.getByText("Reject · 24%")).toBeInTheDocument();
+    const frontendCells = frontendRow.getAllByRole("cell");
+    const backendCells = backendRow.getAllByRole("cell");
+    expect(frontendCells[screeningIndex]).toHaveAccessibleName("Pass · 86%");
+    expect(frontendCells[screeningIndex + 1]).toHaveAccessibleName("82 / 100");
+    expect(backendCells[screeningIndex]).toHaveAccessibleName("Reject · 24%");
+    expect(backendCells[screeningIndex + 1]).toHaveAccessibleName(
+      "Not analyzed",
+    );
     expect(
       backendRow.getByRole("button", {
         name: "Add Backend Engineer at Northwind Labs to analysis queue",

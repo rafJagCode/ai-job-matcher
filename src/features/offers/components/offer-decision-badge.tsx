@@ -1,3 +1,4 @@
+import { CheckCircle2, XCircle } from "lucide-react";
 import type { OfferDecision } from "@/features/analysis/types";
 import { cn } from "@/lib/utils";
 
@@ -9,16 +10,18 @@ export function OfferDecisionBadge({
   showLabel?: boolean;
 }) {
   const passed = decision.decision === "pass";
+  const Icon = passed ? CheckCircle2 : XCircle;
 
   return (
     <span
       className={cn(
-        "inline-flex h-6 items-center rounded-full border border-transparent px-2 font-mono text-[0.6875rem] whitespace-nowrap tabular-nums",
+        "inline-flex h-6 items-center gap-1 rounded-md border px-1.5 text-xs font-medium whitespace-nowrap tabular-nums",
         passed
-          ? "bg-emerald-100/70 text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-300"
-          : "bg-rose-100/70 text-rose-800 dark:bg-rose-400/15 dark:text-rose-300",
+          ? "border-emerald-700/45 text-emerald-800 dark:border-emerald-400/45 dark:text-emerald-300"
+          : "border-rose-700/35 text-rose-800 dark:border-rose-400/35 dark:text-rose-300",
       )}
     >
+      <Icon aria-hidden="true" className="size-3 shrink-0" />
       {`${showLabel ? "AI Screening: " : ""}${passed ? "Pass" : "Reject"} · ${Math.round(decision.probability * 100)}%`}
     </span>
   );

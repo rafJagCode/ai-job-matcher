@@ -140,22 +140,17 @@ function OfferQueueButton({
 function OfferScore({
   offer,
   analysesByKey,
-  decisionsByKey,
   queueItems,
-}: Pick<OffersTableProps, "analysesByKey" | "decisionsByKey" | "queueItems"> & {
+}: Pick<OffersTableProps, "analysesByKey" | "queueItems"> & {
   offer: UnifiedOffer;
 }) {
   const key = getOfferKey(offer);
-  const decision = decisionsByKey?.[key];
 
   return (
-    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      <MatchScoreBadge
-        score={analysesByKey[key]?.result.matchScore ?? null}
-        status={queueItems[key]?.status}
-      />
-      {decision && <OfferDecisionBadge decision={decision} />}
-    </div>
+    <MatchScoreBadge
+      score={analysesByKey[key]?.result.matchScore ?? null}
+      status={queueItems[key]?.status}
+    />
   );
 }
 
@@ -194,6 +189,21 @@ const columns: ColumnDef<typeof features, UnifiedOffer>[] = [
     id: "skills",
     header: "Tech skills",
     cell: ({ row }) => <OfferSkills skills={row.original.skills} />,
+  },
+  {
+    id: "screening",
+    header: "Screening",
+    cell: ({ row, table }) => {
+      const decision = table.options.meta?.decisionsByKey?.[row.id];
+      return decision ? (
+        <OfferDecisionBadge decision={decision} />
+      ) : (
+        <span className="text-xs text-muted-foreground">
+          <span aria-hidden="true">—</span>
+          <span className="sr-only">Not screened</span>
+        </span>
+      );
+    },
   },
   {
     id: "matchScore",
@@ -304,121 +314,135 @@ export function OffersTable({
 
   return (
     <>
-      <table className="hidden w-full table-fixed text-left md:table">
-        <caption className="sr-only">Job offers</caption>
-        <colgroup>
-          <col />
-          <col className="w-[15%]" />
-          <col className="w-[15%]" />
-          <col className="w-[15%] lg:w-[19%]" />
-          <col className="w-30 lg:w-[16%]" />
-          <col className="w-22" />
-          <col className="w-8 lg:w-13" />
-        </colgroup>
-        <thead className="border-b bg-muted/40 text-xs font-medium tracking-wider text-muted-foreground uppercase">
-          {table.getHeaderGroups().map((group) => (
-            <tr key={group.id}>
-              {group.headers.map((header) => {
-                const id = header.column.id;
-                const sortable = id === "salary" || id === "matchScore";
-                const active = sortable && sortBy === id;
-                const SortIcon = active
-                  ? sortDir === "asc"
-                    ? ArrowUp
-                    : ArrowDown
-                  : ArrowUpDown;
-                const label = flexRender(
-                  header.column.columnDef.header,
-                  header.getContext(),
-                );
+      <div className="relative hidden overflow-x-auto md:block">
+        <table className="w-full min-w-[51rem] table-fixed text-left">
+          <caption className="sr-only">Job offers</caption>
+          <colgroup>
+            <col />
+            <col className="w-[12%] lg:w-[14%]" />
+            <col className="w-[12%] lg:w-[15%]" />
+            <col className="w-[11%] lg:w-[16%]" />
+            <col className="w-26 lg:w-30" />
+            <col className="w-29 lg:w-32" />
+            <col className="w-22" />
+            <col className="w-6 lg:w-13" />
+          </colgroup>
+          <thead className="border-b bg-muted/40 text-xs font-medium tracking-wider text-muted-foreground uppercase">
+            {table.getHeaderGroups().map((group) => (
+              <tr key={group.id}>
+                {group.headers.map((header) => {
+                  const id = header.column.id;
+                  const sortable = id === "salary" || id === "matchScore";
+                  const active = sortable && sortBy === id;
+                  const SortIcon = active
+                    ? sortDir === "asc"
+                      ? ArrowUp
+                      : ArrowDown
+                    : ArrowUpDown;
+                  const label = flexRender(
+                    header.column.columnDef.header,
+                    header.getContext(),
+                  );
 
-                return (
-                  <th
-                    key={header.id}
-                    scope="col"
-                    aria-sort={
-                      active
-                        ? sortDir === "asc"
-                          ? "ascending"
-                          : "descending"
-                        : undefined
-                    }
-                    className="h-9 pr-2 font-medium first:pl-4 lg:first:pl-5"
+                  return (
+                    <th
+                      key={header.id}
+                      scope="col"
+                      aria-sort={
+                        active
+                          ? sortDir === "asc"
+                            ? "ascending"
+                            : "descending"
+                          : undefined
+                      }
+                      className="h-9 pr-2 font-medium first:pl-4 lg:first:pl-5"
+                    >
+                      {id === "open" && (
+                        <span className="sr-only">Open offer</span>
+                      )}
+                      {sortable ? (
+                        <button
+                          type="button"
+                          onClick={() => onSortChange(id)}
+                          className={cn(
+                            "inline-flex cursor-pointer items-center gap-1 rounded-sm text-left whitespace-nowrap uppercase hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+                            active && "text-foreground",
+                          )}
+                        >
+                          {label}
+                          <SortIcon
+                            aria-hidden="true"
+                            className="size-3 shrink-0"
+                          />
+                        </button>
+                      ) : (
+                        label
+                      )}
+                    </th>
+                  );
+                })}
+              </tr>
+            ))}
+          </thead>
+          <tbody>
+            {rows.map((row) => (
+              <tr
+                key={row.id}
+                onClick={(event) => openOffer(event, row.original)}
+                className={cn(
+                  rowClass,
+                  "border-b last:border-b-0",
+                  queuedKeys.has(row.id) && "bg-primary/5",
+                )}
+              >
+                {row.getAllCells().map((cell) => (
+                  <td
+                    key={cell.id}
+                    className="h-[4.25rem] py-3 pr-2 align-middle first:pl-4 lg:first:pl-5"
                   >
-                    {id === "open" && (
-                      <span className="sr-only">Open offer</span>
-                    )}
-                    {sortable ? (
-                      <button
-                        type="button"
-                        onClick={() => onSortChange(id)}
-                        className={cn(
-                          "inline-flex cursor-pointer items-center gap-1 rounded-sm text-left uppercase hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-                          active && "text-foreground",
-                        )}
-                      >
-                        {label}
-                        <SortIcon
-                          aria-hidden="true"
-                          className="size-3 shrink-0"
-                        />
-                      </button>
-                    ) : (
-                      label
-                    )}
-                  </th>
-                );
-              })}
-            </tr>
-          ))}
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr
-              key={row.id}
-              onClick={(event) => openOffer(event, row.original)}
-              className={cn(
-                rowClass,
-                "border-b last:border-b-0",
-                queuedKeys.has(row.id) && "bg-primary/5",
-              )}
-            >
-              {row.getAllCells().map((cell) => (
-                <td
-                  key={cell.id}
-                  className="h-[4.25rem] py-3 pr-2 align-middle first:pl-4 lg:first:pl-5"
-                >
-                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+                    {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
 
       <ul className="space-y-2.5 p-3 md:hidden" aria-label="Job offers">
-        {rows.map(({ id, original: offer }) => (
-          <li
-            key={id}
-            onClick={(event) => openOffer(event, offer)}
-            className={cn(
-              rowClass,
-              "space-y-2.5 rounded-lg border p-3",
-              queuedKeys.has(id) && "border-primary/40 bg-primary/5",
-            )}
-          >
-            <OfferHeading offer={offer} showChevron />
-            <div className="flex items-center justify-between gap-2">
-              <OfferScore offer={offer} {...meta} />
-              <OfferQueueButton offer={offer} {...meta} />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <OfferWorkMode offer={offer} />
-              <OfferSalary offer={offer} />
-            </div>
-            {offer.skills.length > 0 && <OfferSkills skills={offer.skills} />}
-          </li>
-        ))}
+        {rows.map(({ id, original: offer }) => {
+          const decision = decisionsByKey?.[id];
+          return (
+            <li
+              key={id}
+              onClick={(event) => openOffer(event, offer)}
+              className={cn(
+                rowClass,
+                "space-y-2.5 rounded-lg border p-3",
+                queuedKeys.has(id) && "border-primary/40 bg-primary/5",
+              )}
+            >
+              <OfferHeading offer={offer} showChevron />
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                  <OfferScore offer={offer} {...meta} />
+                  {decision && (
+                    <span className="inline-flex">
+                      <span className="sr-only">Screening</span>
+                      <OfferDecisionBadge decision={decision} />
+                    </span>
+                  )}
+                </div>
+                <OfferQueueButton offer={offer} {...meta} />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <OfferWorkMode offer={offer} />
+                <OfferSalary offer={offer} />
+              </div>
+              {offer.skills.length > 0 && <OfferSkills skills={offer.skills} />}
+            </li>
+          );
+        })}
       </ul>
 
       <TablePagination
