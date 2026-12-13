@@ -21,13 +21,30 @@ import type {
   AiMode,
   AnalysisQueueItem,
   OfferAnalysis,
+  OfferDecision,
   OpenRouterModelId,
 } from "../types";
 
 export type AnalysisRunnerStatus =
   "idle" | "running" | "completed" | "cancelled";
 
-export type AnalysisStoreState = {
+type DecisionRunnerState = {
+  decisionStatus: AnalysisRunnerStatus;
+  decisionTotal: number;
+  decisionCompleted: number;
+  decisionFailed: number;
+  decisionLastError: string | null;
+};
+
+const initialDecisionRunnerState: DecisionRunnerState = {
+  decisionStatus: "idle",
+  decisionTotal: 0,
+  decisionCompleted: 0,
+  decisionFailed: 0,
+  decisionLastError: null,
+};
+
+export type AnalysisStoreState = DecisionRunnerState & {
   mode: AiMode;
   modelId: OpenRouterModelId;
   userPrompt: string;
@@ -39,6 +56,8 @@ export type AnalysisStoreState = {
   demoAnalysesByKey: Record<string, OfferAnalysis>;
   /** Results from Live analysis and Live cache hits. */
   liveAnalysesByKey: Record<string, OfferAnalysis>;
+  demoDecisionsByKey: Record<string, OfferDecision>;
+  liveDecisionsByKey: Record<string, OfferDecision>;
   concurrency: number;
   isConfigOpen: boolean;
   lastOffersQuery: string;
@@ -72,6 +91,10 @@ export type AnalysisStoreActions = {
   setLiveAnalysis: (key: OfferKey, analysis: OfferAnalysis) => void;
   setManyLiveAnalyses: (analyses: Record<string, OfferAnalysis>) => void;
   replaceLiveAnalyses: (analyses: Record<string, OfferAnalysis>) => void;
+  setDemoDecision: (key: OfferKey, decision: OfferDecision) => void;
+  setLiveDecision: (key: OfferKey, decision: OfferDecision) => void;
+  replaceLiveDecisions: (decisions: Record<string, OfferDecision>) => void;
+  setDecisionRunnerState: (state: Partial<DecisionRunnerState>) => void;
   completeAnalysis: (
     analysis: OfferAnalysis,
     item: AnalysisQueueItem | undefined,
@@ -103,6 +126,12 @@ export function activeAnalyses(state: AnalysisStoreState) {
     : state.liveAnalysesByKey;
 }
 
+export function activeDecisions(state: AnalysisStoreState) {
+  return state.mode === "demo"
+    ? state.demoDecisionsByKey
+    : state.liveDecisionsByKey;
+}
+
 export function isCompleted(state: AnalysisStoreState, key: OfferKey) {
   return (
     state.queueItems[key]?.status === "success" ||
@@ -119,6 +148,13 @@ function resetLiveResults(state: AnalysisStoreState) {
       queueItems[key] = createQueuedItem(key);
   }
   return { liveAnalysesByKey: {}, queueItems };
+}
+
+function resetLiveDecisions(state: AnalysisStoreState) {
+  return {
+    liveDecisionsByKey: {},
+    ...(state.mode === "live" && initialDecisionRunnerState),
+  };
 }
 
 function withoutQueueItem(state: AnalysisStoreState, key: OfferKey) {
@@ -145,6 +181,8 @@ const createAnalysisState: StateCreator<AnalysisStore> = (set, get) => ({
     }),
   ),
   liveAnalysesByKey: {},
+  demoDecisionsByKey: {},
+  liveDecisionsByKey: {},
   concurrency: DEFAULT_ANALYSIS_CONCURRENCY,
   isConfigOpen: false,
   lastOffersQuery: "",
@@ -152,6 +190,7 @@ const createAnalysisState: StateCreator<AnalysisStore> = (set, get) => ({
   batchTotal: 0,
   batchSucceeded: 0,
   lastError: null,
+  ...initialDecisionRunnerState,
 
   setMode: (mode) =>
     set((state) =>
@@ -163,6 +202,7 @@ const createAnalysisState: StateCreator<AnalysisStore> = (set, get) => ({
             batchTotal: 0,
             batchSucceeded: 0,
             lastError: null,
+            ...initialDecisionRunnerState,
             queueItems: createQueueItems(state.queuedKeys),
           },
     ),
@@ -179,8 +219,18 @@ const createAnalysisState: StateCreator<AnalysisStore> = (set, get) => ({
         : { userPrompt, ...resetLiveResults(state) },
     ),
   resetUserPrompt: () => get().setUserPrompt(DEFAULT_USER_PROMPT),
-  setDecisionModelId: (decisionModelId) => set({ decisionModelId }),
-  setDecisionPrompt: (decisionPrompt) => set({ decisionPrompt }),
+  setDecisionModelId: (decisionModelId) =>
+    set((state) =>
+      state.decisionModelId === decisionModelId
+        ? state
+        : { decisionModelId, ...resetLiveDecisions(state) },
+    ),
+  setDecisionPrompt: (decisionPrompt) =>
+    set((state) =>
+      state.decisionPrompt === decisionPrompt
+        ? state
+        : { decisionPrompt, ...resetLiveDecisions(state) },
+    ),
   resetDecisionPrompt: () => get().setDecisionPrompt(DEFAULT_DECISION_PROMPT),
   addToQueue: (keys) =>
     set((state) => {
@@ -300,6 +350,27 @@ const createAnalysisState: StateCreator<AnalysisStore> = (set, get) => ({
         ),
       ),
     }),
+  setDemoDecision: (key, decision) => {
+    if (decision.mode !== "demo") return;
+    set((state) => ({
+      demoDecisionsByKey: { ...state.demoDecisionsByKey, [key]: decision },
+    }));
+  },
+  setLiveDecision: (key, decision) => {
+    if (decision.mode !== "live") return;
+    set((state) => ({
+      liveDecisionsByKey: { ...state.liveDecisionsByKey, [key]: decision },
+    }));
+  },
+  replaceLiveDecisions: (decisions) =>
+    set({
+      liveDecisionsByKey: Object.fromEntries(
+        Object.entries(decisions).filter(
+          ([, decision]) => decision.mode === "live",
+        ),
+      ),
+    }),
+  setDecisionRunnerState: (state) => set(state),
   completeAnalysis: (analysis, item, fromBatch) =>
     set((state) => {
       if (state.mode !== analysis.mode) return state;
