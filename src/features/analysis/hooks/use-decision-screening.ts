@@ -1,0 +1,295 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import { toast } from "sonner";
+import { useShallow } from "zustand/react/shallow";
+import type { OfferKey } from "@/features/offers/types";
+import { useApiKey } from "../context/api-key-context";
+import { runDemoOfferDecisionSimulation } from "../demo-runner";
+import {
+  fetchWithRateLimitRetry,
+  MAX_CACHE_STATUS_KEYS,
+  runWorkerPool,
+} from "../runner-utils";
+import { OfferDecisionSchema } from "../schemas";
+import {
+  activeDecisions,
+  useAnalysisStore,
+  type AnalysisStoreState,
+} from "../store/analysis-store";
+import type {
+  DecideOfferRequest,
+  DecideStatusResponse,
+  OfferDecision,
+} from "../types";
+
+export type DecisionScreeningResult = Pick<
+  AnalysisStoreState,
+  | "decisionStatus"
+  | "decisionTotal"
+  | "decisionCompleted"
+  | "decisionFailed"
+  | "decisionLastError"
+> & {
+  activeDecisionsByKey: Record<string, OfferDecision>;
+  runDecisionScreening: (keys: OfferKey[]) => Promise<void>;
+  cancelDecisionScreening: () => void;
+};
+
+class DecisionRequestError extends Error {
+  constructor(
+    message: string,
+    readonly stopsBatch = false,
+  ) {
+    super(message);
+  }
+}
+
+async function requestLiveDecision(
+  input: DecideOfferRequest,
+  apiKey: string | undefined,
+  signal: AbortSignal,
+) {
+  const response = await fetchWithRateLimitRetry("/api/decide", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(apiKey === undefined ? {} : { "x-openrouter-api-key": apiKey }),
+    },
+    body: JSON.stringify(input),
+    signal,
+  });
+
+  if (response.status === 401 || response.status === 402) {
+    const error: unknown = await response.json().catch(() => null);
+    const message =
+      error &&
+      typeof error === "object" &&
+      "error" in error &&
+      typeof error.error === "string"
+        ? error.error.trim()
+        : null;
+    const fallback =
+      response.status === 402
+        ? "The OpenRouter account has insufficient credits."
+        : apiKey === undefined
+          ? "Add an OpenRouter API key to screen offers."
+          : "OpenRouter rejected the API key. Check your AI configuration.";
+    throw new DecisionRequestError(message || fallback, true);
+  }
+  if (response.status === 404)
+    throw new DecisionRequestError("The requested offer was not found.");
+  if (response.status === 429)
+    throw new DecisionRequestError(
+      "OpenRouter rate limit reached. Try again shortly.",
+    );
+  if (!response.ok)
+    throw new DecisionRequestError("Could not complete the Live decision.");
+
+  const decision = OfferDecisionSchema.parse(await response.json());
+  if (decision.mode !== "live" || decision.offerKey !== input.offerKey)
+    throw new DecisionRequestError(
+      "Received an invalid Live decision response.",
+    );
+  return decision;
+}
+
+export function useDecisionScreening(
+  activeOfferKeys: OfferKey[],
+): DecisionScreeningResult {
+  const { apiKey, hasApiKey } = useApiKey();
+  const { mode, decisionModelId, decisionPrompt, ...progress } =
+    useAnalysisStore(
+      useShallow((state) => ({
+        mode: state.mode,
+        decisionModelId: state.decisionModelId,
+        decisionPrompt: state.decisionPrompt,
+        activeDecisionsByKey: activeDecisions(state),
+        decisionStatus: state.decisionStatus,
+        decisionTotal: state.decisionTotal,
+        decisionCompleted: state.decisionCompleted,
+        decisionFailed: state.decisionFailed,
+        decisionLastError: state.decisionLastError,
+      })),
+    );
+  const screeningController = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    if (mode !== "live" || activeOfferKeys.length === 0) return;
+
+    const controller = new AbortController();
+    const { signal } = controller;
+    const initialDecisions = useAnalysisStore.getState().liveDecisionsByKey;
+    const isCurrent = () => {
+      const state = useAnalysisStore.getState();
+      return (
+        !signal.aborted &&
+        state.mode === "live" &&
+        state.decisionModelId === decisionModelId &&
+        state.decisionPrompt === decisionPrompt
+      );
+    };
+
+    async function loadCache() {
+      const cached: DecideStatusResponse["cached"] = {};
+      try {
+        for (
+          let start = 0;
+          start < activeOfferKeys.length;
+          start += MAX_CACHE_STATUS_KEYS
+        ) {
+          if (!isCurrent()) return;
+          const offerKeys = activeOfferKeys.slice(
+            start,
+            start + MAX_CACHE_STATUS_KEYS,
+          );
+          const response = await fetch("/api/decide/status", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              offerKeys,
+              modelId: decisionModelId,
+              decisionPrompt,
+            }),
+            signal,
+          });
+          if (!response.ok)
+            throw new Error("Could not check the Live decision cache.");
+          const result: DecideStatusResponse = await response.json();
+          Object.assign(cached, result.cached);
+        }
+
+        if (!isCurrent()) return;
+        const state = useAnalysisStore.getState();
+        // Keep decisions that finished while the cache request was in flight.
+        for (const [key, decision] of Object.entries(
+          state.liveDecisionsByKey,
+        )) {
+          if (decision !== initialDecisions[key]) cached[key] = decision;
+        }
+        state.replaceLiveDecisions(cached);
+      } catch {
+        if (isCurrent())
+          toast.error("Could not check the Live decision cache.");
+      }
+    }
+
+    void loadCache();
+    return () => controller.abort();
+  }, [activeOfferKeys, mode, decisionModelId, decisionPrompt]);
+
+  useEffect(() => {
+    const unsubscribe = useAnalysisStore.subscribe((state, previous) => {
+      if (
+        state.mode !== previous.mode ||
+        (state.mode === "live" &&
+          (state.decisionModelId !== previous.decisionModelId ||
+            state.decisionPrompt !== previous.decisionPrompt))
+      ) {
+        screeningController.current?.abort();
+      }
+    });
+    return () => {
+      unsubscribe();
+      if (!screeningController.current) return;
+      screeningController.current.abort();
+      const state = useAnalysisStore.getState();
+      if (state.decisionStatus === "running")
+        state.setDecisionRunnerState({ decisionStatus: "idle" });
+    };
+  }, []);
+
+  async function runDecisionScreening(keys: OfferKey[]) {
+    const state = useAnalysisStore.getState();
+    if (screeningController.current || state.decisionStatus === "running")
+      return;
+
+    const decisions = activeDecisions(state);
+    const pending = [...new Set(keys)].filter((key) => !decisions[key]);
+    if (pending.length === 0) {
+      toast.info(
+        keys.length
+          ? "These offers have already been screened."
+          : "Select offers to screen.",
+      );
+      return;
+    }
+
+    const controller = new AbortController();
+    const { signal } = controller;
+    screeningController.current = controller;
+    state.setDecisionRunnerState({
+      decisionStatus: "running",
+      decisionTotal: pending.length,
+      decisionCompleted: 0,
+      decisionFailed: 0,
+      decisionLastError: null,
+    });
+
+    try {
+      await runWorkerPool(
+        pending,
+        state.concurrency,
+        signal,
+        async (offerKey) => {
+          try {
+            const decision =
+              state.mode === "demo"
+                ? await runDemoOfferDecisionSimulation(offerKey, { signal })
+                : await requestLiveDecision(
+                    {
+                      offerKey,
+                      modelId: state.decisionModelId,
+                      decisionPrompt: state.decisionPrompt,
+                    },
+                    hasApiKey ? apiKey : undefined,
+                    signal,
+                  );
+            signal.throwIfAborted();
+            const current = useAnalysisStore.getState();
+            if (state.mode === "demo")
+              current.setDemoDecision(offerKey, decision);
+            else current.setLiveDecision(offerKey, decision);
+
+            current.setDecisionRunnerState({
+              decisionCompleted: current.decisionCompleted + 1,
+            });
+          } catch (error) {
+            if (signal.aborted) return;
+
+            const message =
+              error instanceof DecisionRequestError
+                ? error.message
+                : `Could not complete the ${state.mode === "demo" ? "Demo" : "Live"} decision.`;
+            const current = useAnalysisStore.getState();
+            current.setDecisionRunnerState({
+              decisionFailed: current.decisionFailed + 1,
+              decisionLastError: message,
+            });
+            if (error instanceof DecisionRequestError && error.stopsBatch) {
+              controller.abort(error);
+              toast.error(message);
+            }
+          }
+        },
+      );
+    } finally {
+      screeningController.current = null;
+      const current = useAnalysisStore.getState();
+      if (current.decisionStatus === "running")
+        current.setDecisionRunnerState({ decisionStatus: "completed" });
+    }
+  }
+
+  function cancelDecisionScreening() {
+    const controller = screeningController.current;
+    if (!controller || controller.signal.aborted) return;
+
+    controller.abort();
+    useAnalysisStore
+      .getState()
+      .setDecisionRunnerState({ decisionStatus: "cancelled" });
+  }
+
+  return { ...progress, runDecisionScreening, cancelDecisionScreening };
+}

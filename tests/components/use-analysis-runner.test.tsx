@@ -11,17 +11,23 @@ import type { ReactNode } from "react";
 import { toast } from "sonner";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  DEFAULT_DECISION_MODEL_ID,
+  DEFAULT_DECISION_PROMPT,
   DEFAULT_OPENROUTER_MODEL_ID,
   DEFAULT_USER_PROMPT,
 } from "@/features/analysis/constants";
 import { AnalysisRunnerProvider } from "@/features/analysis/context/analysis-runner-context";
-import { ApiKeyProvider } from "@/features/analysis/context/api-key-context";
+import {
+  ApiKeyProvider,
+  useApiKey,
+} from "@/features/analysis/context/api-key-context";
 import { useAnalysisRunner } from "@/features/analysis/hooks/use-analysis-runner";
 import { useAnalysisStore } from "@/features/analysis/store/analysis-store";
-import type { OfferAnalysis } from "@/features/analysis/types";
+import type { OfferAnalysis, OfferDecision } from "@/features/analysis/types";
 import type { OfferKey } from "@/features/offers/types";
 import { getOfferKey } from "@/features/offers/filtering";
 import { INITIAL_DEMO_ANALYZED_KEYS } from "@/mocks/demo-analyses";
+import { DEMO_DECISIONS } from "@/mocks/demo-decisions";
 import { MOCK_OFFERS } from "@/mocks/offers";
 
 const firstKey = "justjoin:first";
@@ -75,24 +81,37 @@ function mockLiveRequests(
     offerKey: OfferKey,
     signal: AbortSignal,
   ) => Response | Promise<Response>,
+  decide: (
+    offerKey: OfferKey,
+    signal: AbortSignal,
+  ) => Response | Promise<Response> = (key) => Response.json(liveDecision(key)),
+  cachedDecisions: Record<string, OfferDecision> = {},
 ) {
   return vi
     .spyOn(globalThis, "fetch")
     .mockImplementation(async (input, init) => {
       if (input === "/api/offers?all=true") return offersResponse();
+      if (input === "/api/decide/status") {
+        return Response.json({
+          cached: cachedDecisions,
+          uncachedKeys: offerKeys,
+        });
+      }
       if (input === "/api/analyze/status") {
         return Response.json({ cached: {}, uncachedKeys: offerKeys });
       }
 
       if (
-        input !== "/api/analyze" ||
+        (input !== "/api/analyze" && input !== "/api/decide") ||
         typeof init?.body !== "string" ||
         !init.signal
       ) {
         throw new Error(`Unexpected request: ${String(input)}`);
       }
       const { offerKey }: { offerKey: OfferKey } = JSON.parse(init.body);
-      return analyze(offerKey, init.signal);
+      return input === "/api/analyze"
+        ? analyze(offerKey, init.signal)
+        : decide(offerKey, init.signal);
     });
 }
 
@@ -126,6 +145,34 @@ function successfulAnalysis(offerKey: OfferKey, cached = false) {
   return Response.json(liveAnalysis(offerKey, cached));
 }
 
+function liveDecision(offerKey: OfferKey, cached = false): OfferDecision {
+  return {
+    offerKey,
+    decision: "pass",
+    probability: 0.8,
+    mode: "live",
+    modelId: DEFAULT_DECISION_MODEL_ID,
+    decisionPrompt: DEFAULT_DECISION_PROMPT,
+    cached,
+    decidedAt: "2026-01-01T12:00:00Z",
+  };
+}
+
+function mockAnalysisCacheRequests() {
+  const analysisStatus = vi.fn<(init?: RequestInit) => Promise<Response>>();
+  const offers = vi.fn(() => Promise.resolve(offersResponse()));
+  const fetch = vi
+    .spyOn(globalThis, "fetch")
+    .mockImplementation(async (input, init) => {
+      if (input === "/api/offers?all=true") return offers();
+      if (input === "/api/analyze/status") return analysisStatus(init);
+      if (input === "/api/decide/status") return Response.json({ cached: {} });
+      if (input === "/api/analyze") return successfulAnalysis(firstKey);
+      throw new Error(`Unexpected request: ${String(input)}`);
+    });
+  return { fetch, offers, analysisStatus };
+}
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -134,13 +181,300 @@ afterEach(() => {
 });
 
 describe("useAnalysisRunner", () => {
+  it("loads the Live decision cache without a key and ignores stale decision configurations", async () => {
+    const nextModelId = "google/next-decision-model";
+    const nextPrompt = "Pass frontend platform work.";
+    const first = liveDecision(firstKey, true);
+    const second = {
+      ...liveDecision(secondKey, true),
+      modelId: nextModelId,
+      decisionPrompt: nextPrompt,
+    };
+    const stale = Promise.withResolvers<Response>();
+    const status = vi
+      .fn<(init?: RequestInit) => Promise<Response>>()
+      .mockResolvedValueOnce(Response.json({ cached: { [firstKey]: first } }))
+      .mockReturnValueOnce(stale.promise)
+      .mockResolvedValueOnce(
+        Response.json({ cached: { [secondKey]: second } }),
+      );
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      if (input === "/api/offers?all=true") return offersResponse();
+      if (input === "/api/analyze/status") return Response.json({ cached: {} });
+      if (input === "/api/decide/status") return status(init);
+      throw new Error(`Unexpected request: ${String(input)}`);
+    });
+
+    const store = useAnalysisStore.getState();
+    const { result } = renderHook(useAnalysisRunner, createHarness());
+    await waitFor(() => expect(result.current.isLoadingOffers).toBe(false));
+    expect(status).not.toHaveBeenCalled();
+
+    act(() => store.setMode("live"));
+    await waitFor(() =>
+      expect(result.current.activeDecisionsByKey).toEqual({
+        [firstKey]: first,
+      }),
+    );
+
+    act(() => store.setDecisionModelId(nextModelId));
+    expect(result.current.activeDecisionsByKey).toEqual({});
+    await waitFor(() => expect(status).toHaveBeenCalledTimes(2));
+    const oldSignal = status.mock.calls[1]?.[0]?.signal;
+
+    act(() => store.setDecisionPrompt(nextPrompt));
+    await waitFor(() =>
+      expect(result.current.activeDecisionsByKey).toEqual({
+        [secondKey]: second,
+      }),
+    );
+    expect(oldSignal?.aborted).toBe(true);
+    await act(async () => {
+      stale.resolve(Response.json({ cached: { [firstKey]: first } }));
+      await stale.promise;
+    });
+    expect(result.current.activeDecisionsByKey).toEqual({
+      [secondKey]: second,
+    });
+    expect(status.mock.calls.map(([init]) => init)).toEqual(
+      [
+        [DEFAULT_DECISION_MODEL_ID, DEFAULT_DECISION_PROMPT],
+        [nextModelId, DEFAULT_DECISION_PROMPT],
+        [nextModelId, nextPrompt],
+      ].map(([modelId, decisionPrompt]) => ({
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ offerKeys, modelId, decisionPrompt }),
+        signal: expect.any(AbortSignal),
+      })),
+    );
+    act(() => store.setMode("demo"));
+    expect(result.current.activeDecisionsByKey).toEqual({});
+  });
+
+  it("merges 200-offer decision cache chunks and keeps screening results produced during the lookup", async () => {
+    const keys: OfferKey[] = [
+      firstKey,
+      ...Array.from(
+        { length: 199 },
+        (_, index): OfferKey => `justjoin:offer-${index}`,
+      ),
+      secondKey,
+    ];
+    const first = liveDecision(firstKey, true);
+    const second = liveDecision(secondKey, true);
+    const fresh = liveDecision(secondKey);
+    const pending = Promise.withResolvers<Response>();
+    const status = vi
+      .fn<(init?: RequestInit) => Promise<Response>>()
+      .mockResolvedValueOnce(Response.json({ cached: { [firstKey]: first } }))
+      .mockReturnValueOnce(pending.promise);
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      if (input === "/api/offers?all=true") return offersResponse(keys);
+      if (input === "/api/analyze/status") return Response.json({ cached: {} });
+      if (input === "/api/decide/status") return status(init);
+      if (input === "/api/decide") return Response.json(fresh);
+      throw new Error(`Unexpected request: ${String(input)}`);
+    });
+
+    useAnalysisStore.getState().setMode("live");
+    const { result } = renderHook(useAnalysisRunner, createHarness());
+    await waitFor(() => expect(status).toHaveBeenCalledTimes(2));
+    expect(
+      status.mock.calls.map(
+        ([init]) => JSON.parse(String(init?.body)).offerKeys,
+      ),
+    ).toEqual([keys.slice(0, 200), [secondKey]]);
+
+    await act(() => result.current.runDecisionScreening([secondKey]));
+    await act(async () => {
+      pending.resolve(Response.json({ cached: { [secondKey]: second } }));
+      await pending.promise;
+    });
+    expect(result.current.activeDecisionsByKey).toEqual({
+      [firstKey]: first,
+      [secondKey]: fresh,
+    });
+  });
+
+  it("screens each uncached Live offer once and retries a rate-limited request", async () => {
+    const decide = vi
+      .fn()
+      .mockReturnValueOnce(
+        new Response(null, { status: 429, headers: { "Retry-After": "0" } }),
+      )
+      .mockImplementation((key: OfferKey) => Response.json(liveDecision(key)));
+    const cached = liveDecision(firstKey, true);
+    const fetch = mockLiveRequests((key) => successfulAnalysis(key), decide, {
+      [firstKey]: cached,
+    });
+    const info = vi.spyOn(toast, "info");
+    const store = useAnalysisStore.getState();
+    store.setMode("live");
+    const { result } = renderHook(
+      () => ({ runner: useAnalysisRunner(), key: useApiKey() }),
+      createHarness(),
+    );
+    await waitFor(() =>
+      expect(result.current.runner.activeDecisionsByKey).toEqual({
+        [firstKey]: cached,
+      }),
+    );
+    act(() => result.current.key.setApiKey("test-api-key"));
+
+    await act(() =>
+      result.current.runner.runDecisionScreening([
+        firstKey,
+        secondKey,
+        secondKey,
+      ]),
+    );
+    const requests = fetch.mock.calls.filter(([url]) => url === "/api/decide");
+    expect(requests).toEqual(
+      Array.from({ length: 2 }, () => [
+        "/api/decide",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-openrouter-api-key": "test-api-key",
+          },
+          body: JSON.stringify({
+            offerKey: secondKey,
+            modelId: DEFAULT_DECISION_MODEL_ID,
+            decisionPrompt: DEFAULT_DECISION_PROMPT,
+          }),
+          signal: expect.any(AbortSignal),
+        },
+      ]),
+    );
+    expect(result.current.runner).toMatchObject({
+      decisionStatus: "completed",
+      decisionTotal: 1,
+      decisionCompleted: 1,
+      decisionFailed: 0,
+      decisionLastError: null,
+      activeDecisionsByKey: {
+        [firstKey]: cached,
+        [secondKey]: liveDecision(secondKey),
+      },
+    });
+    await act(() =>
+      result.current.runner.runDecisionScreening([firstKey, secondKey]),
+    );
+    expect(decide).toHaveBeenCalledTimes(2);
+    expect(info).toHaveBeenCalledWith(
+      "These offers have already been screened.",
+    );
+  });
+
+  it.each([
+    [401, "INVALID_API_KEY", "OpenRouter rejected the API key."],
+    [
+      402,
+      "INSUFFICIENT_CREDITS",
+      "The OpenRouter account has insufficient credits.",
+    ],
+  ])(
+    "stops the screening batch on %i and leaves background analysis running",
+    async (status, code, error) => {
+      const analysisStarted = Promise.withResolvers<AbortSignal>();
+      const pendingAnalysis = Promise.withResolvers<Response>();
+      const analyze = (_key: OfferKey, signal: AbortSignal) => {
+        analysisStarted.resolve(signal);
+        return pendingAnalysis.promise;
+      };
+      const decide = vi.fn((key: OfferKey, signal: AbortSignal) =>
+        key === firstKey
+          ? Response.json({ error, code }, { status })
+          : waitForAbort(signal),
+      );
+      const fetch = mockLiveRequests(analyze, decide);
+      const errorToast = vi.spyOn(toast, "error");
+      const { result } = await renderLiveRunner(2);
+
+      await act(async () => {
+        const analysis = result.current.analyzeSingle(firstKey);
+        const analysisSignal = await analysisStarted.promise;
+        await result.current.runDecisionScreening(offerKeys);
+        expect(analysisSignal.aborted).toBe(false);
+        pendingAnalysis.resolve(successfulAnalysis(firstKey));
+        await analysis;
+      });
+
+      expect(result.current).toMatchObject({
+        decisionStatus: "completed",
+        decisionTotal: 3,
+        decisionCompleted: 0,
+        decisionFailed: 1,
+        decisionLastError: error,
+        activeDecisionsByKey: {},
+        completedCount: 1,
+        lastError: null,
+      });
+      expect(errorToast).toHaveBeenCalledExactlyOnceWith(error);
+      expect(decide.mock.calls.map(([key]) => key)).toEqual([
+        firstKey,
+        secondKey,
+      ]);
+      expect(decide.mock.calls[1]?.[1].aborted).toBe(true);
+      expect(fetch).toHaveBeenCalledWith(
+        "/api/decide",
+        expect.objectContaining({
+          headers: { "Content-Type": "application/json" },
+        }),
+      );
+      act(() => useAnalysisStore.getState().setMode("demo"));
+      expect(result.current).toMatchObject({
+        decisionStatus: "idle",
+        decisionLastError: null,
+      });
+    },
+  );
+
+  it("cancels Demo screening and resumes against fixtures without calling the Live APIs", async () => {
+    const [key] = MOCK_OFFERS.map(getOfferKey);
+    if (!key) throw new Error("Expected an offer fixture.");
+    const fixture = DEMO_DECISIONS[key];
+    if (!fixture) throw new Error("Expected a Demo decision fixture.");
+    const fetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(Response.json({ items: MOCK_OFFERS }));
+    const { result } = renderHook(useAnalysisRunner, createHarness());
+    await waitFor(() => expect(result.current.isLoadingOffers).toBe(false));
+    await act(async () => {
+      const run = result.current.runDecisionScreening([key]);
+      result.current.cancelDecisionScreening();
+      await run;
+    });
+    expect(result.current).toMatchObject({
+      decisionStatus: "cancelled",
+      decisionCompleted: 0,
+      decisionFailed: 0,
+      activeDecisionsByKey: {},
+    });
+
+    await act(() => result.current.runDecisionScreening([key]));
+    const decision = result.current.activeDecisionsByKey[key];
+    expect(decision).toMatchObject({
+      ...fixture,
+      decidedAt: expect.any(String),
+    });
+    expect(decision).not.toBe(fixture);
+    expect(decision?.decidedAt).not.toBe(fixture.decidedAt);
+    expect(
+      JSON.parse(window.localStorage.getItem("ai-job-matcher-queue") ?? "{}")
+        .state,
+    ).toEqual({ queuedKeys: [] });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
   it("loads Live cache hits without a key or queue and replaces them for each configuration", async () => {
     const first = liveAnalysis(firstKey, true);
     const nextModelId = "openai/gpt-4.1-mini";
     const second = { ...liveAnalysis(secondKey, true), modelId: nextModelId };
-    const fetch = vi
-      .spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(offersResponse())
+    const { fetch, analysisStatus } = mockAnalysisCacheRequests();
+    analysisStatus
       .mockResolvedValueOnce(Response.json({ cached: { [firstKey]: first } }))
       .mockResolvedValueOnce(Response.json({ cached: { [secondKey]: second } }))
       .mockResolvedValueOnce(Response.json({ cached: {} }));
@@ -164,7 +498,7 @@ describe("useAnalysisRunner", () => {
         [firstKey]: first,
       }),
     );
-    expect(fetch).toHaveBeenNthCalledWith(2, "/api/analyze/status", {
+    expect(analysisStatus).toHaveBeenNthCalledWith(1, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -199,26 +533,15 @@ describe("useAnalysisRunner", () => {
     expect(useAnalysisStore.getState().liveAnalysesByKey).toEqual({});
     await waitFor(() => expect(result.current.isCheckingCache).toBe(false));
     expect(
-      fetch.mock.calls
-        .slice(1)
-        .map(([input, init]) => [input, JSON.parse(String(init?.body))]),
+      analysisStatus.mock.calls.map(([init]) => JSON.parse(String(init?.body))),
     ).toEqual([
-      [
-        "/api/analyze/status",
-        {
-          offerKeys,
-          modelId: DEFAULT_OPENROUTER_MODEL_ID,
-          userPrompt: DEFAULT_USER_PROMPT,
-        },
-      ],
-      [
-        "/api/analyze/status",
-        { offerKeys, modelId: nextModelId, userPrompt: DEFAULT_USER_PROMPT },
-      ],
-      [
-        "/api/analyze/status",
-        { offerKeys, modelId: nextModelId, userPrompt: nextPrompt },
-      ],
+      {
+        offerKeys,
+        modelId: DEFAULT_OPENROUTER_MODEL_ID,
+        userPrompt: DEFAULT_USER_PROMPT,
+      },
+      { offerKeys, modelId: nextModelId, userPrompt: DEFAULT_USER_PROMPT },
+      { offerKeys, modelId: nextModelId, userPrompt: nextPrompt },
     ]);
     expect(useAnalysisStore.getState().liveAnalysesByKey).toEqual({});
     expect(result.current).toMatchObject({
@@ -233,17 +556,16 @@ describe("useAnalysisRunner", () => {
     const first = liveAnalysis(firstKey, true);
     const second = liveAnalysis(secondKey, true);
     const previous = liveAnalysis(thirdKey, true);
-    const fetch = vi
-      .spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(offersResponse([thirdKey]))
-      .mockReturnValueOnce(pending.promise);
+    const { offers, analysisStatus } = mockAnalysisCacheRequests();
+    offers.mockResolvedValueOnce(offersResponse([thirdKey]));
+    analysisStatus.mockReturnValueOnce(pending.promise);
     const store = useAnalysisStore.getState();
     store.setMode("live");
     store.setLiveAnalysis(thirdKey, previous);
     const harness = createHarness();
     renderHook(useAnalysisRunner, harness);
-    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
-    const oldSignal = fetch.mock.calls[1]?.[1]?.signal;
+    await waitFor(() => expect(analysisStatus).toHaveBeenCalledTimes(1));
+    const oldSignal = analysisStatus.mock.calls[0]?.[0]?.signal;
 
     const keys: OfferKey[] = [
       firstKey,
@@ -253,8 +575,8 @@ describe("useAnalysisRunner", () => {
       ),
       secondKey,
     ];
-    fetch
-      .mockResolvedValueOnce(offersResponse(keys))
+    offers.mockResolvedValueOnce(offersResponse(keys));
+    analysisStatus
       .mockResolvedValueOnce(Response.json({ cached: { [firstKey]: first } }))
       .mockResolvedValueOnce(
         Response.json({ cached: { [secondKey]: second } }),
@@ -270,9 +592,9 @@ describe("useAnalysisRunner", () => {
       }),
     );
     expect(
-      fetch.mock.calls
-        .slice(3)
-        .map(([, init]) => JSON.parse(String(init?.body)).offerKeys),
+      analysisStatus.mock.calls
+        .slice(1)
+        .map(([init]) => JSON.parse(String(init?.body)).offerKeys),
     ).toEqual([keys.slice(0, 200), [secondKey]]);
 
     await act(async () => {
@@ -288,16 +610,15 @@ describe("useAnalysisRunner", () => {
   it("rechecks a cache snapshot taken before a Live analysis finished", async () => {
     const pending = Promise.withResolvers<Response>();
     const first = liveAnalysis(firstKey, true);
-    const fetch = vi
-      .spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(offersResponse([firstKey]))
+    const { fetch, offers, analysisStatus } = mockAnalysisCacheRequests();
+    offers.mockResolvedValueOnce(offersResponse([firstKey]));
+    analysisStatus
       .mockReturnValueOnce(pending.promise)
-      .mockResolvedValueOnce(successfulAnalysis(firstKey))
       .mockResolvedValueOnce(Response.json({ cached: { [firstKey]: first } }));
     useAnalysisStore.getState().setMode("live");
     useAnalysisStore.getState().addToQueue([firstKey]);
     const { result } = renderHook(useAnalysisRunner, createHarness());
-    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(analysisStatus).toHaveBeenCalledTimes(1));
 
     await act(() => result.current.analyzeSingle(firstKey));
     expect(useAnalysisStore.getState().queueItems[firstKey]?.status).toBe(
@@ -319,7 +640,11 @@ describe("useAnalysisRunner", () => {
         [firstKey]: first,
       }),
     );
-    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+    expect(
+      fetch.mock.calls
+        .map(([url]) => url)
+        .filter((url) => url !== "/api/decide/status"),
+    ).toEqual([
       "/api/offers?all=true",
       "/api/analyze/status",
       "/api/analyze",
@@ -489,11 +814,11 @@ describe("useAnalysisRunner", () => {
     expect(useAnalysisStore.getState().queueItems[firstKey]?.status).toBe(
       "success",
     );
-    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
-      "/api/offers?all=true",
-      "/api/analyze/status",
-      "/api/analyze",
-    ]);
+    expect(
+      fetch.mock.calls
+        .map(([url]) => url)
+        .filter((url) => url !== "/api/decide/status"),
+    ).toEqual(["/api/offers?all=true", "/api/analyze/status", "/api/analyze"]);
   });
 
   it.each([

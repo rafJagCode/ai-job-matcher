@@ -39,7 +39,7 @@ function renderWorkspace() {
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
     if (input === "/api/offers?all=true")
       return Response.json({ items: MOCK_OFFERS });
-    if (input === "/api/analyze/status")
+    if (input === "/api/analyze/status" || input === "/api/decide/status")
       return Response.json({ cached: {}, uncachedKeys: [] });
     throw new Error(`Unexpected request to ${input}`);
   });

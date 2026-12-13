@@ -16,6 +16,10 @@ import type { OfferKey, UnifiedOffer } from "@/features/offers/types";
 import { useApiKey } from "./api-key-context";
 import { runDemoOfferSimulation } from "../demo-runner";
 import {
+  useDecisionScreening,
+  type DecisionScreeningResult,
+} from "../hooks/use-decision-screening";
+import {
   fetchWithRateLimitRetry,
   MAX_CACHE_STATUS_KEYS,
   runWorkerPool,
@@ -35,7 +39,7 @@ import type {
   AnalyzeStatusResponse,
 } from "../types";
 
-export type UseAnalysisRunnerResult = {
+export type UseAnalysisRunnerResult = DecisionScreeningResult & {
   offersByKey: Record<string, UnifiedOffer>;
   isLoadingOffers: boolean;
   run: () => Promise<void>;
@@ -65,10 +69,11 @@ export function AnalysisRunnerProvider({ children }: { children: ReactNode }) {
     [offersByKey],
   );
   const runner = useRunnerController(activeOfferKeys);
+  const decisionScreening = useDecisionScreening(activeOfferKeys);
 
   return (
     <AnalysisRunnerContext.Provider
-      value={{ ...runner, offersByKey, isLoadingOffers }}
+      value={{ ...runner, ...decisionScreening, offersByKey, isLoadingOffers }}
     >
       {children}
     </AnalysisRunnerContext.Provider>
