@@ -28,6 +28,7 @@ export type DecisionScreeningResult = Pick<
   | "decisionStatus"
   | "decisionTotal"
   | "decisionCompleted"
+  | "decisionPassed"
   | "decisionFailed"
   | "decisionLastError"
 > & {
@@ -108,6 +109,7 @@ export function useDecisionScreening(
         decisionStatus: state.decisionStatus,
         decisionTotal: state.decisionTotal,
         decisionCompleted: state.decisionCompleted,
+        decisionPassed: state.decisionPassed,
         decisionFailed: state.decisionFailed,
         decisionLastError: state.decisionLastError,
       })),
@@ -222,6 +224,7 @@ export function useDecisionScreening(
       decisionStatus: "running",
       decisionTotal: pending.length,
       decisionCompleted: 0,
+      decisionPassed: 0,
       decisionFailed: 0,
       decisionLastError: null,
     });
@@ -253,6 +256,8 @@ export function useDecisionScreening(
 
             current.setDecisionRunnerState({
               decisionCompleted: current.decisionCompleted + 1,
+              decisionPassed:
+                current.decisionPassed + Number(decision.decision === "pass"),
             });
           } catch (error) {
             if (signal.aborted) return;

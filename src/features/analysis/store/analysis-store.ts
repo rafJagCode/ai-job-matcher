@@ -32,6 +32,7 @@ type DecisionRunnerState = {
   decisionStatus: AnalysisRunnerStatus;
   decisionTotal: number;
   decisionCompleted: number;
+  decisionPassed: number;
   decisionFailed: number;
   decisionLastError: string | null;
 };
@@ -40,6 +41,7 @@ const initialDecisionRunnerState: DecisionRunnerState = {
   decisionStatus: "idle",
   decisionTotal: 0,
   decisionCompleted: 0,
+  decisionPassed: 0,
   decisionFailed: 0,
   decisionLastError: null,
 };

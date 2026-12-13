@@ -352,6 +352,7 @@ describe("useAnalysisRunner", () => {
       decisionStatus: "completed",
       decisionTotal: 1,
       decisionCompleted: 1,
+      decisionPassed: 1,
       decisionFailed: 0,
       decisionLastError: null,
       activeDecisionsByKey: {
