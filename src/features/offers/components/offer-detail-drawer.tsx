@@ -1,9 +1,10 @@
 "use client";
 
-import { ArrowUpRight, Check, ListPlus, Sparkles } from "lucide-react";
+import { ArrowUpRight, Check, Copy, ListPlus, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { type ReactNode, useRef } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -81,45 +82,54 @@ function MetadataRow({
   );
 }
 
-function OfferSalaries({ offer }: { offer: UnifiedOffer }) {
+function formatOfferSalaries(offer: UnifiedOffer) {
   if (!offer.salaries.some(({ min, max }) => min !== null || max !== null)) {
     const amount = formatSalaryAmount(
       offer.salaryMonthlyMin,
       offer.salaryMonthlyMax,
     );
-    if (amount === null) return notSpecified;
+    const label =
+      amount === null
+        ? notSpecified
+        : [amount, offer.salaryCurrency, salaryPeriods.MONTH]
+            .filter(Boolean)
+            .join(" ");
 
-    return [amount, offer.salaryCurrency, salaryPeriods.MONTH]
-      .filter(Boolean)
-      .join(" ");
+    return [{ label, details: "" }];
   }
+
+  return offer.salaries.map((salary) => {
+    const amount = formatSalaryAmount(salary.min, salary.max);
+    const label =
+      amount === null
+        ? notSpecified
+        : `${amount} ${salary.currency} ${salaryPeriods[salary.period]}`;
+    const details = [
+      salary.employmentType && contractLabels[salary.employmentType],
+      salary.taxType !== "UNKNOWN" && salary.taxType.toLowerCase(),
+    ]
+      .filter(Boolean)
+      .join(" · ");
+
+    return { label, details };
+  });
+}
+
+function OfferSalaries({ offer }: { offer: UnifiedOffer }) {
+  const salaries = formatOfferSalaries(offer);
 
   return (
     <ul className="space-y-1.5">
-      {offer.salaries.map((salary, index) => {
-        const amount = formatSalaryAmount(salary.min, salary.max);
-        const details = [
-          salary.employmentType && contractLabels[salary.employmentType],
-          salary.taxType !== "UNKNOWN" && salary.taxType.toLowerCase(),
-        ]
-          .filter(Boolean)
-          .join(" · ");
-
-        return (
-          <li key={index}>
-            <span className="tabular-nums">
-              {amount === null
-                ? notSpecified
-                : `${amount} ${salary.currency} ${salaryPeriods[salary.period]}`}
+      {salaries.map(({ label, details }, index) => (
+        <li key={index}>
+          <span className="tabular-nums">{label}</span>
+          {details && (
+            <span className="block text-xs font-normal text-muted-foreground">
+              {details}
             </span>
-            {details && (
-              <span className="block text-xs font-normal text-muted-foreground">
-                {details}
-              </span>
-            )}
-          </li>
-        );
-      })}
+          )}
+        </li>
+      ))}
     </ul>
   );
 }
@@ -310,6 +320,87 @@ function descriptionParagraphs(description: string) {
     .filter(Boolean);
 }
 
+function formatOfferForClipboard(
+  offer: UnifiedOffer,
+  analysis: OfferAnalysis | null,
+) {
+  const salaries = formatOfferSalaries(offer).map(({ label, details }) =>
+    details ? `${label} (${details})` : label,
+  );
+  const contracts = offer.employmentTypes.map((type) => contractLabels[type]);
+  const skills = offer.skills.map(({ name, level }) =>
+    level ? `${name} (${level})` : name,
+  );
+  const description = descriptionParagraphs(offer.description)
+    .join(" ")
+    .replace(/\s+/g, " ");
+  const excerpt =
+    description.length > 300
+      ? `${description.slice(0, 300).trimEnd()}…`
+      : description;
+  const lines = [
+    `Title: ${offer.title}`,
+    `Company: ${offer.company}`,
+    `Source: ${sourceNames[offer.source]}`,
+    `Work mode: ${workModeLabels[offer.workMode]}`,
+    `Locations: ${offer.locations.join(", ") || notSpecified}`,
+    `Experience levels: ${offer.experienceLevels.join(", ") || notSpecified}`,
+    `Contract types: ${contracts.join(", ") || notSpecified}`,
+    `Salary: ${salaries.join("; ")}`,
+    `Tech skills: ${skills.join(", ") || notSpecified}`,
+    `URL: ${offer.url}`,
+  ];
+
+  if (analysis) {
+    lines.push(
+      "",
+      `Match Score: ${analysis.result.matchScore} / 100`,
+      `Reasoning: ${analysis.result.reasoning}`,
+    );
+  }
+  if (excerpt) lines.push("", `Job description: ${excerpt}`);
+
+  return lines.join("\n");
+}
+
+function CopyOfferDetailsButton({
+  offer,
+  analysis,
+}: {
+  offer: UnifiedOffer;
+  analysis: OfferAnalysis | null;
+}) {
+  const [copiedAt, setCopiedAt] = useState<number | null>(null);
+  const Icon = copiedAt === null ? Copy : Check;
+
+  useEffect(() => {
+    if (copiedAt === null) return;
+
+    const timeout = window.setTimeout(() => setCopiedAt(null), 2000);
+    return () => window.clearTimeout(timeout);
+  }, [copiedAt]);
+
+  async function copyDetails() {
+    try {
+      await navigator.clipboard.writeText(
+        formatOfferForClipboard(offer, analysis),
+      );
+      setCopiedAt(Date.now());
+      toast.success("Offer details copied.");
+    } catch {
+      setCopiedAt(null);
+      toast.error("Could not copy offer details.");
+    }
+  }
+
+  return (
+    <Button type="button" variant="outline" onClick={copyDetails}>
+      <Icon aria-hidden="true" data-icon="inline-start" />
+      Copy details
+    </Button>
+  );
+}
+
 function JobDescription({ description }: { description: string }) {
   const paragraphs = descriptionParagraphs(description);
 
@@ -409,6 +500,11 @@ export function OfferDetailDrawer({
                   Analyze offer
                 </Button>
               )}
+              <CopyOfferDetailsButton
+                key={getOfferKey(offer)}
+                offer={offer}
+                analysis={analysis}
+              />
               <a
                 href={offer.url}
                 target="_blank"
