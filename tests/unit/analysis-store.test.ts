@@ -169,3 +169,72 @@ describe("clearCompleted", () => {
     },
   );
 });
+
+describe("clearPending", () => {
+  it.each(["demo", "live"] as const)(
+    "keeps running items and offers analyzed in %s mode",
+    async (mode) => {
+      const { getPendingQueuedKeys, useAnalysisStore } =
+        await import("@/features/analysis/store/analysis-store");
+      const fixture = DEMO_ANALYSES[offerKey];
+      if (!fixture) throw new Error("Expected a Demo fixture.");
+
+      const store = useAnalysisStore.getState();
+      const running = "justjoin:running";
+      const demoAnalyzed = "justjoin:demo-analyzed";
+      const liveAnalyzed = "justjoin:live-analyzed";
+      const active = mode === "demo" ? demoAnalyzed : liveAnalyzed;
+      const inactive = mode === "demo" ? liveAnalyzed : demoAnalyzed;
+      const pendingStatuses = [
+        "idle",
+        "queued",
+        "cancelled",
+        "error",
+        "success",
+      ] as const;
+      const pending = pendingStatuses.map<OfferKey>(
+        (status) => `justjoin:${status}`,
+      );
+
+      store.setMode(mode);
+      store.addToQueue([...pending, running, demoAnalyzed, liveAnalyzed]);
+      for (const status of pendingStatuses) {
+        const key: OfferKey = `justjoin:${status}`;
+        store.setQueueItemState(key, {
+          offerKey: key,
+          status,
+          error: status === "error" ? "Failed" : null,
+        });
+      }
+      store.setQueueItemState(running, {
+        offerKey: running,
+        status: "running",
+        error: null,
+      });
+      store.setDemoAnalysis(demoAnalyzed, {
+        ...fixture,
+        offerKey: demoAnalyzed,
+      });
+      store.setLiveAnalysis(liveAnalyzed, {
+        ...fixture,
+        offerKey: liveAnalyzed,
+        mode: "live",
+        modelId: DEFAULT_OPENROUTER_MODEL_ID,
+      });
+
+      const before = useAnalysisStore.getState();
+      expect(getPendingQueuedKeys(before)).toEqual([...pending, inactive]);
+      store.clearPending();
+
+      const after = useAnalysisStore.getState();
+      expect(after.queuedKeys).toEqual([running, active]);
+      expect(after.queueItems).toEqual({
+        [running]: before.queueItems[running],
+        [active]: before.queueItems[active],
+      });
+      expect(after.demoAnalysesByKey).toBe(before.demoAnalysesByKey);
+      expect(after.liveAnalysesByKey).toBe(before.liveAnalysesByKey);
+      expect(getPendingQueuedKeys(after)).toEqual([]);
+    },
+  );
+});

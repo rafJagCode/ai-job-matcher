@@ -9,6 +9,7 @@ import { Separator } from "@/components/ui/separator";
 import { useAnalysisRunner } from "@/features/analysis/hooks/use-analysis-runner";
 import {
   activeAnalyses,
+  getPendingQueuedKeys,
   useAnalysisStore,
 } from "@/features/analysis/store/analysis-store";
 import { AnalyticsSummary } from "@/features/analytics/components/analytics-summary";
@@ -29,6 +30,7 @@ function Workspace() {
     queuedKeys,
     queueItems,
     addToQueue,
+    clearPending,
     toggleQueueKey,
     setConfigOpen,
   } = state;
@@ -58,6 +60,7 @@ function Workspace() {
     [offersByKey, activeAnalysesByKey, activeDecisionsByKey],
   );
   const queuedKeySet = new Set(queuedKeys);
+  const pendingQueuedCount = getPendingQueuedKeys(state).length;
   const {
     filters,
     sortBy,
@@ -187,6 +190,11 @@ function Workspace() {
               onSortChange={setSort}
               onResetFilters={resetFilters}
               onAddFilteredToQueue={queueFilteredOffers}
+              pendingQueuedCount={pendingQueuedCount}
+              onClearPending={() => {
+                clearPending();
+                toast.success("Cleared pending offers.");
+              }}
               areFilteredActionsDisabled={isFetching || error !== null}
               mode={mode}
               onRunDecisionScreening={() =>

@@ -84,6 +84,7 @@ export type AnalysisStoreActions = {
   toggleQueueKey: (key: OfferKey) => void;
   clearQueue: () => void;
   clearCompleted: () => void;
+  clearPending: () => void;
   setLastOffersQuery: (query: string) => void;
   setConcurrency: (concurrency: number) => void;
   setConfigOpen: (open: boolean) => void;
@@ -140,6 +141,13 @@ export function isCompleted(state: AnalysisStoreState, key: OfferKey) {
   return (
     state.queueItems[key]?.status === "success" ||
     Boolean(activeAnalyses(state)[key])
+  );
+}
+
+export function getPendingQueuedKeys(state: AnalysisStoreState) {
+  const analyses = activeAnalyses(state);
+  return state.queuedKeys.filter(
+    (key) => !analyses[key] && state.queueItems[key]?.status !== "running",
   );
 }
 
@@ -295,6 +303,18 @@ const createAnalysisState: StateCreator<AnalysisStore> = (set, get) => ({
       });
       if (queuedKeys.length === state.queuedKeys.length) return state;
       return { queuedKeys, queueItems };
+    }),
+  clearPending: () =>
+    set((state) => {
+      const pendingKeys = new Set(getPendingQueuedKeys(state));
+      if (pendingKeys.size === 0) return state;
+
+      const queueItems = { ...state.queueItems };
+      for (const key of pendingKeys) delete queueItems[key];
+      return {
+        queuedKeys: state.queuedKeys.filter((key) => !pendingKeys.has(key)),
+        queueItems,
+      };
     }),
   setLastOffersQuery: (lastOffersQuery) => set({ lastOffersQuery }),
   setConcurrency: (concurrency) =>

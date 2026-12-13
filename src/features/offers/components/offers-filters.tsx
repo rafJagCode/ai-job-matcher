@@ -57,6 +57,8 @@ type OffersFiltersProps = {
   onSortChange: (sortBy: OfferSortField, sortDir: SortDirection) => void;
   onResetFilters: () => void;
   onAddFilteredToQueue: () => void;
+  pendingQueuedCount: number;
+  onClearPending: () => void;
   areFilteredActionsDisabled: boolean;
   mode: AiMode;
   onRunDecisionScreening: () => void;
@@ -281,6 +283,8 @@ export function OffersFilters({
   onSortChange,
   onResetFilters,
   onAddFilteredToQueue,
+  pendingQueuedCount,
+  onClearPending,
   areFilteredActionsDisabled,
   mode,
   onRunDecisionScreening,
@@ -376,13 +380,27 @@ export function OffersFilters({
             <Button
               type="button"
               size="lg"
-              className="grow text-xs sm:text-sm"
+              className={cn(
+                "grow text-xs sm:text-sm",
+                pendingQueuedCount > 0 && "basis-full sm:basis-auto",
+              )}
               onClick={onAddFilteredToQueue}
               disabled={disableFilteredActions}
             >
               <ListPlus aria-hidden="true" className="size-4" />
               Add filtered to analysis
             </Button>
+            {pendingQueuedCount > 0 && (
+              <Button
+                type="button"
+                variant="outline"
+                size="lg"
+                className="grow text-xs sm:text-sm"
+                onClick={onClearPending}
+              >
+                Clear pending ({pendingQueuedCount})
+              </Button>
+            )}
             <Link
               href="/analysis"
               prefetch={false}
