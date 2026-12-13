@@ -145,11 +145,12 @@ function OfferScore({
   offer: UnifiedOffer;
 }) {
   const key = getOfferKey(offer);
+  const status = queueItems[key]?.status;
 
   return (
     <MatchScoreBadge
       score={analysesByKey[key]?.result.matchScore ?? null}
-      status={queueItems[key]?.status}
+      status={status === "running" || status === "error" ? status : undefined}
     />
   );
 }

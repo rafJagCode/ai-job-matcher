@@ -4,6 +4,7 @@ import type { ComponentProps } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { OfferAnalysis, OfferDecision } from "@/features/analysis/types";
 import { OffersTable } from "@/features/offers/components/offers-table";
+import { getOfferKey } from "@/features/offers/filtering";
 import type { UnifiedOffer } from "@/features/offers/types";
 
 type Props = ComponentProps<typeof OffersTable>;
@@ -108,6 +109,39 @@ function desktopTable() {
 afterEach(cleanup);
 
 describe("OffersTable", () => {
+  it.each(["idle", "queued"] as const)(
+    "keeps the match score and Added button without a Queued label for %s offers",
+    (status) => {
+      const offerKey = getOfferKey(frontendOffer);
+      renderTable({
+        queuedKeys: new Set([offerKey]),
+        queueItems: { [offerKey]: { offerKey, status, error: null } },
+      });
+
+      const row = within(
+        desktopTable().getByRole("row", { name: /Frontend Engineer/ }),
+      );
+      expect(row.getByRole("cell", { name: "82 / 100" })).toBeVisible();
+      expect(row.getByRole("button", { name: /^Added / })).toBeVisible();
+      expect(
+        screen.queryByText("Queued", { exact: true }),
+      ).not.toBeInTheDocument();
+    },
+  );
+
+  it.each([
+    { status: "running", label: "Analyzing" },
+    { status: "error", label: "Analysis failed" },
+  ] as const)("shows $label for $status offers", ({ status, label }) => {
+    const offerKey = getOfferKey(frontendOffer);
+    renderTable({
+      queuedKeys: new Set([offerKey]),
+      queueItems: { [offerKey]: { offerKey, status, error: null } },
+    });
+
+    expect(desktopTable().getByText(label, { exact: true })).toBeVisible();
+  });
+
   it("renders titles, companies, and match scores in the corresponding rows", () => {
     renderTable();
 
