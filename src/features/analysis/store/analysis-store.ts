@@ -35,6 +35,7 @@ type DecisionRunnerState = {
   decisionPassed: number;
   decisionFailed: number;
   decisionLastError: string | null;
+  decisionNeedsKeyConfiguration: boolean;
 };
 
 const initialDecisionRunnerState: DecisionRunnerState = {
@@ -44,6 +45,7 @@ const initialDecisionRunnerState: DecisionRunnerState = {
   decisionPassed: 0,
   decisionFailed: 0,
   decisionLastError: null,
+  decisionNeedsKeyConfiguration: false,
 };
 
 export type AnalysisStoreState = DecisionRunnerState & {

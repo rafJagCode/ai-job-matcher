@@ -45,6 +45,7 @@ function Workspace() {
     decisionPassed,
     decisionFailed,
     decisionLastError,
+    decisionNeedsKeyConfiguration,
   } = useAnalysisRunner();
   const activeAnalysesByKey = activeAnalyses(state);
   const globalStats = useMemo(
@@ -199,6 +200,7 @@ function Workspace() {
               decisionPassed={decisionPassed}
               decisionFailed={decisionFailed}
               decisionLastError={decisionLastError}
+              decisionNeedsKeyConfiguration={decisionNeedsKeyConfiguration}
             />
             <OffersTable
               offers={items}

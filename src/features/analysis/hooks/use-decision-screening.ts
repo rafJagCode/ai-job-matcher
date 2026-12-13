@@ -31,6 +31,7 @@ export type DecisionScreeningResult = Pick<
   | "decisionPassed"
   | "decisionFailed"
   | "decisionLastError"
+  | "decisionNeedsKeyConfiguration"
 > & {
   activeDecisionsByKey: Record<string, OfferDecision>;
   runDecisionScreening: (keys: OfferKey[]) => Promise<void>;
@@ -40,7 +41,7 @@ export type DecisionScreeningResult = Pick<
 class DecisionRequestError extends Error {
   constructor(
     message: string,
-    readonly stopsBatch = false,
+    readonly needsKeyConfiguration = false,
   ) {
     super(message);
   }
@@ -112,6 +113,7 @@ export function useDecisionScreening(
         decisionPassed: state.decisionPassed,
         decisionFailed: state.decisionFailed,
         decisionLastError: state.decisionLastError,
+        decisionNeedsKeyConfiguration: state.decisionNeedsKeyConfiguration,
       })),
     );
   const screeningController = useRef<AbortController | null>(null);
@@ -227,6 +229,7 @@ export function useDecisionScreening(
       decisionPassed: 0,
       decisionFailed: 0,
       decisionLastError: null,
+      decisionNeedsKeyConfiguration: false,
     });
 
     try {
@@ -267,11 +270,15 @@ export function useDecisionScreening(
                 ? error.message
                 : `Could not complete the ${state.mode === "demo" ? "Demo" : "Live"} decision.`;
             const current = useAnalysisStore.getState();
+            const needsKeyConfiguration =
+              error instanceof DecisionRequestError &&
+              error.needsKeyConfiguration;
             current.setDecisionRunnerState({
               decisionFailed: current.decisionFailed + 1,
               decisionLastError: message,
+              decisionNeedsKeyConfiguration: needsKeyConfiguration,
             });
-            if (error instanceof DecisionRequestError && error.stopsBatch) {
+            if (needsKeyConfiguration) {
               controller.abort(error);
               toast.error(message);
             }

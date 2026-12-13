@@ -70,6 +70,7 @@ type OffersFiltersProps = {
   | "decisionPassed"
   | "decisionFailed"
   | "decisionLastError"
+  | "decisionNeedsKeyConfiguration"
 >;
 
 type FilterOption<Value extends string> = { value: Value; label: string };
@@ -126,6 +127,9 @@ const sortOptions: FilterOption<OfferSortField>[] = [
 
 const activePillClass =
   "border-primary/60 bg-primary/15 hover:bg-primary/25 aria-expanded:bg-primary/15 aria-expanded:hover:bg-primary/25 dark:border-primary/60 dark:bg-primary/15 dark:hover:bg-primary/25";
+
+const segmentedButtonClass =
+  "rounded-full text-muted-foreground aria-pressed:bg-card aria-pressed:font-semibold aria-pressed:text-foreground aria-pressed:shadow-xs";
 
 function FilterCount({ count }: { count: number }) {
   return count > 0 ? (
@@ -288,12 +292,13 @@ export function OffersFilters({
   decisionPassed,
   decisionFailed,
   decisionLastError,
+  decisionNeedsKeyConfiguration,
 }: OffersFiltersProps) {
   const searchRef = useRef<HTMLInputElement>(null);
   const [areFiltersOpen, setAreFiltersOpen] = useState(false);
   const filtersId = useId();
   const salaryId = useId();
-  const decisionFilterId = useId();
+  const screeningHeadingId = useId();
   const salaryCount =
     Number(filters.salaryMin !== null) + Number(filters.onlyWithSalary);
   const activeFilterCount = [
@@ -306,16 +311,16 @@ export function OffersFilters({
     salaryCount,
     filters.onlyAnalyzed,
     filters.queueFilter !== "all",
-    filters.decisionFilter !== "all",
   ].filter(Boolean).length;
   const hasActiveFilters =
     activeFilterCount > 0 ||
     filters.search !== "" ||
-    filters.salaryMax !== null;
+    filters.salaryMax !== null ||
+    filters.decisionFilter !== "all";
   const nextSortDir = sortDir === "asc" ? "desc" : "asc";
   const SortIcon = sortDir === "asc" ? ArrowUpNarrowWide : ArrowDownWideNarrow;
   const isScreening = decisionStatus === "running";
-  const screenedCount = decisionCompleted + decisionFailed;
+  const decisionProcessed = decisionCompleted + decisionFailed;
   const decisionRejected = decisionCompleted - decisionPassed;
   const disableFilteredActions =
     totalFiltered === 0 || areFilteredActionsDisabled;
@@ -348,347 +353,367 @@ export function OffersFilters({
   }, []);
 
   return (
-    <div className="space-y-3 border-b p-3 sm:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <BriefcaseBusiness
-            aria-hidden="true"
-            className="size-4.5 text-muted-foreground"
-          />
-          <h2 className="font-semibold tracking-tight sm:text-lg">
-            Job offers
-          </h2>
-          <Badge
-            variant="secondary"
-            className="rounded-sm border-border px-1.5 font-mono text-[0.625rem] tabular-nums"
-            aria-label={`${totalFiltered} offers`}
-          >
-            {totalFiltered}
-          </Badge>
-        </div>
-        <div className="flex w-full flex-wrap gap-2 sm:w-auto">
-          <Button
-            type="button"
-            variant="outline"
-            size="lg"
-            className="grow text-xs sm:text-sm"
-            onClick={onRunDecisionScreening}
-            disabled={disableFilteredActions || isScreening}
-          >
-            <Sparkles aria-hidden="true" className="size-4" />
-            AI Screen
-          </Button>
-          <Button
-            type="button"
-            size="lg"
-            className="grow text-xs sm:text-sm"
-            onClick={onAddFilteredToQueue}
-            disabled={disableFilteredActions}
-          >
-            <ListPlus aria-hidden="true" className="size-4" />
-            Add filtered to analysis
-          </Button>
-          <Link
-            href="/analysis"
-            prefetch={false}
-            className={cn(
-              buttonVariants({ variant: "outline", size: "lg" }),
-              "grow text-xs sm:text-sm",
-            )}
-          >
-            Go to analysis →
-          </Link>
-        </div>
-      </div>
-
-      {isScreening && (
-        <div className="flex items-center gap-3 rounded-lg border bg-muted/40 px-3 py-2">
-          <div className="min-w-0 flex-1 space-y-1.5">
-            <p className="text-xs tabular-nums" role="status">
-              Screening {screenedCount} / {decisionTotal} · {decisionPassed}{" "}
-              passed · {decisionRejected} rejected
-            </p>
-            <Progress
-              aria-label="Screening progress"
-              max={decisionTotal}
-              value={screenedCount}
+    <div className="border-b">
+      <div className="flex flex-col gap-3 p-3 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <BriefcaseBusiness
+              aria-hidden="true"
+              className="size-4.5 text-muted-foreground"
             />
+            <h2 className="font-semibold tracking-tight sm:text-lg">
+              Job offers
+            </h2>
+            <Badge
+              variant="secondary"
+              className="rounded-sm border-border px-1.5 font-mono text-[0.625rem] tabular-nums"
+              aria-label={`${totalFiltered} offers`}
+            >
+              {totalFiltered}
+            </Badge>
+          </div>
+          <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+            <Button
+              type="button"
+              size="lg"
+              className="grow text-xs sm:text-sm"
+              onClick={onAddFilteredToQueue}
+              disabled={disableFilteredActions}
+            >
+              <ListPlus aria-hidden="true" className="size-4" />
+              Add filtered to analysis
+            </Button>
+            <Link
+              href="/analysis"
+              prefetch={false}
+              className={cn(
+                buttonVariants({ variant: "outline", size: "lg" }),
+                "grow text-xs sm:text-sm",
+              )}
+            >
+              Go to analysis →
+            </Link>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+          <div className="relative col-span-2 md:col-span-1">
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+            />
+            <Input
+              ref={searchRef}
+              type="search"
+              aria-label="Search job offers"
+              aria-keyshortcuts="/"
+              placeholder="Search roles, companies, or skills..."
+              value={filters.search}
+              onChange={(event) =>
+                onFiltersChange({ ...filters, search: event.target.value })
+              }
+              className="pr-8 pl-8"
+            />
+            <kbd
+              aria-hidden="true"
+              className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 rounded-sm border px-1 font-mono text-[0.625rem] leading-3.5 text-muted-foreground"
+            >
+              /
+            </kbd>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <Select<OfferSortField>
+              items={sortOptions}
+              value={sortBy}
+              onValueChange={(value) => {
+                if (value !== null) onSortChange(value, sortDir);
+              }}
+            >
+              <SelectTrigger
+                aria-label="Sort offers by"
+                className="w-34 text-xs"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent align="end" alignItemWithTrigger={false}>
+                <SelectGroup>
+                  {sortOptions.map(({ value, label }) => (
+                    <SelectItem key={value} value={value}>
+                      {label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              aria-label={
+                sortDir === "asc"
+                  ? "Sort ascending. Switch to descending"
+                  : "Sort descending. Switch to ascending"
+              }
+              onClick={() => onSortChange(sortBy, nextSortDir)}
+            >
+              <SortIcon aria-hidden="true" />
+            </Button>
           </div>
           <Button
             type="button"
-            size="sm"
             variant="outline"
-            onClick={onCancelDecisionScreening}
+            className="text-xs md:hidden"
+            aria-expanded={areFiltersOpen}
+            aria-controls={filtersId}
+            onClick={() => setAreFiltersOpen((open) => !open)}
           >
-            Cancel
+            <SlidersHorizontal aria-hidden="true" className="size-3.5" />
+            Filters
+            <FilterCount count={activeFilterCount} />
           </Button>
         </div>
-      )}
-      {(decisionLastError || decisionFailed > 0) && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800 dark:border-rose-400/25 dark:bg-rose-400/10 dark:text-rose-300">
-          <p role="alert">
-            {decisionLastError ??
-              `Screening failed for ${decisionFailed} offers.`}
-          </p>
-          {mode === "live" && (
+
+        <div
+          id={filtersId}
+          className={cn(
+            "flex-wrap items-center gap-1.5 md:flex",
+            areFiltersOpen ? "flex" : "hidden",
+          )}
+        >
+          <MultiSelectFilter
+            label="Work mode"
+            options={workModeOptions}
+            selected={filters.workModes}
+            onSelectionChange={(workModes) =>
+              onFiltersChange({ ...filters, workModes })
+            }
+          />
+          <MultiSelectFilter
+            label="Contract"
+            options={contractOptions}
+            selected={filters.employmentTypes}
+            onSelectionChange={(employmentTypes) =>
+              onFiltersChange({ ...filters, employmentTypes })
+            }
+          />
+          <MultiSelectFilter
+            label="Experience"
+            options={experienceOptions}
+            selected={filters.experienceLevels}
+            onSelectionChange={(experienceLevels) =>
+              onFiltersChange({ ...filters, experienceLevels })
+            }
+          />
+          <MultiSelectFilter
+            label="Source"
+            options={sourceOptions}
+            selected={filters.sources}
+            onSelectionChange={(sources) =>
+              onFiltersChange({ ...filters, sources })
+            }
+          />
+          <MultiSelectFilter
+            label="Location"
+            options={availableLocations.map((location) => ({
+              value: location,
+              label: location,
+            }))}
+            selected={filters.locations}
+            onSelectionChange={(locations) =>
+              onFiltersChange({ ...filters, locations })
+            }
+            searchLabel={
+              availableLocations.length > 6 ? "Search locations" : undefined
+            }
+          />
+          <MultiSelectFilter
+            label="Skills"
+            options={availableSkills.map((skill) => ({
+              value: skill,
+              label: skill,
+            }))}
+            selected={filters.skills}
+            onSelectionChange={(skills) =>
+              onFiltersChange({ ...filters, skills })
+            }
+            searchLabel="Search skills"
+          />
+          <FilterPopover
+            label="Min. salary"
+            title="Minimum salary"
+            count={salaryCount}
+          >
+            <div className="space-y-1.5">
+              <label
+                htmlFor={salaryId}
+                className="cursor-pointer text-xs text-muted-foreground"
+              >
+                Min. monthly salary (PLN, approx.)
+              </label>
+              <Input
+                id={salaryId}
+                type="number"
+                inputMode="decimal"
+                min={0}
+                step="any"
+                placeholder="e.g. 15000"
+                value={filters.salaryMin ?? ""}
+                onChange={({ currentTarget }) => {
+                  const { value, valueAsNumber, validity } = currentTarget;
+                  if (validity.badInput || validity.rangeUnderflow) return;
+                  onFiltersChange({
+                    ...filters,
+                    salaryMin: value === "" ? null : valueAsNumber,
+                  });
+                }}
+              />
+            </div>
+            <FilterCheckbox
+              label="Only with salary"
+              checked={filters.onlyWithSalary}
+              onCheckedChange={(onlyWithSalary) =>
+                onFiltersChange({ ...filters, onlyWithSalary })
+              }
+            />
+          </FilterPopover>
+          <Button
+            type="button"
+            variant="outline"
+            className={cn("text-xs", filters.onlyAnalyzed && activePillClass)}
+            aria-pressed={filters.onlyAnalyzed}
+            onClick={() =>
+              onFiltersChange({
+                ...filters,
+                onlyAnalyzed: !filters.onlyAnalyzed,
+              })
+            }
+          >
+            Analyzed only
+          </Button>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-xs text-muted-foreground">Analysis list</span>
+            <div
+              role="group"
+              aria-label="Analysis list"
+              className="inline-flex items-center gap-0.5 rounded-full border bg-muted p-0.5"
+            >
+              {queueOptions.map(({ value, label }) => (
+                <Button
+                  key={value}
+                  type="button"
+                  size="xs"
+                  variant="ghost"
+                  className={segmentedButtonClass}
+                  aria-pressed={filters.queueFilter === value}
+                  onClick={() =>
+                    onFiltersChange({ ...filters, queueFilter: value })
+                  }
+                >
+                  {label}
+                </Button>
+              ))}
+            </div>
+          </div>
+          {hasActiveFilters && (
             <Button
               type="button"
-              size="sm"
-              variant="outline"
-              onClick={onConfigureKey}
+              variant="ghost"
+              className="text-xs font-normal text-muted-foreground"
+              onClick={() => {
+                onResetFilters();
+                searchRef.current?.focus();
+              }}
             >
-              Configure key
+              Clear filters
             </Button>
           )}
         </div>
-      )}
+      </div>
 
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
-        <div className="relative col-span-2 md:col-span-1">
-          <Search
-            aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
-          />
-          <Input
-            ref={searchRef}
-            type="search"
-            aria-label="Search job offers"
-            aria-keyshortcuts="/"
-            placeholder="Search roles, companies, or skills..."
-            value={filters.search}
-            onChange={(event) =>
-              onFiltersChange({ ...filters, search: event.target.value })
-            }
-            className="pr-8 pl-8"
-          />
-          <kbd
-            aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 rounded-sm border px-1 font-mono text-[0.625rem] leading-3.5 text-muted-foreground"
+      <section
+        aria-labelledby={screeningHeadingId}
+        className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t bg-muted/35 px-3 py-2.5 sm:px-5"
+      >
+        <div className="flex min-w-0 flex-1 basis-full flex-wrap items-center gap-x-3 gap-y-2 sm:basis-auto">
+          <h3
+            id={screeningHeadingId}
+            className="flex items-center gap-1.5 text-sm font-medium"
           >
-            /
-          </kbd>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <Select<OfferSortField>
-            items={sortOptions}
-            value={sortBy}
-            onValueChange={(value) => {
-              if (value !== null) onSortChange(value, sortDir);
-            }}
-          >
-            <SelectTrigger aria-label="Sort offers by" className="w-34 text-xs">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent align="end" alignItemWithTrigger={false}>
-              <SelectGroup>
-                {sortOptions.map(({ value, label }) => (
-                  <SelectItem key={value} value={value}>
-                    {label}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
+            <Sparkles
+              aria-hidden="true"
+              className="size-4 shrink-0 text-primary"
+            />
+            AI Screening
+          </h3>
           <Button
             type="button"
             variant="outline"
-            size="icon"
-            aria-label={
-              sortDir === "asc"
-                ? "Sort ascending. Switch to descending"
-                : "Sort descending. Switch to ascending"
+            size="sm"
+            onClick={
+              isScreening ? onCancelDecisionScreening : onRunDecisionScreening
             }
-            onClick={() => onSortChange(sortBy, nextSortDir)}
+            disabled={!isScreening && disableFilteredActions}
           >
-            <SortIcon aria-hidden="true" />
+            {isScreening ? "Cancel" : "Screen filtered"}
           </Button>
+          {isScreening ? (
+            <div className="w-full space-y-1.5 text-xs text-muted-foreground tabular-nums lg:w-auto">
+              <p role="status">
+                Screening {decisionProcessed} / {decisionTotal} ·{" "}
+                {decisionPassed} passed · {decisionRejected} rejected
+              </p>
+              <Progress
+                aria-label="Screening progress"
+                max={decisionTotal}
+                value={decisionProcessed}
+              />
+            </div>
+          ) : (
+            (decisionLastError || decisionFailed > 0) && (
+              <div className="flex min-w-0 basis-full flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs text-rose-800 dark:border-rose-400/25 dark:bg-rose-400/10 dark:text-rose-300">
+                <p role="alert" className="min-w-0 wrap-anywhere">
+                  {decisionLastError ??
+                    `Screening failed for ${decisionFailed} offers.`}
+                </p>
+                {mode === "live" && decisionNeedsKeyConfiguration && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={onConfigureKey}
+                  >
+                    Configure key
+                  </Button>
+                )}
+              </div>
+            )
+          )}
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          className="text-xs md:hidden"
-          aria-expanded={areFiltersOpen}
-          aria-controls={filtersId}
-          onClick={() => setAreFiltersOpen((open) => !open)}
+        <div
+          role="group"
+          aria-label="Decision"
+          className="flex w-full items-center gap-0.5 rounded-full border bg-muted p-0.5 sm:w-auto"
         >
-          <SlidersHorizontal aria-hidden="true" className="size-3.5" />
-          Filters
-          <FilterCount count={activeFilterCount} />
-        </Button>
-      </div>
-
-      <div
-        id={filtersId}
-        className={cn(
-          "flex-wrap items-center gap-1.5 md:flex",
-          areFiltersOpen ? "flex" : "hidden",
-        )}
-      >
-        <MultiSelectFilter
-          label="Work mode"
-          options={workModeOptions}
-          selected={filters.workModes}
-          onSelectionChange={(workModes) =>
-            onFiltersChange({ ...filters, workModes })
-          }
-        />
-        <MultiSelectFilter
-          label="Contract"
-          options={contractOptions}
-          selected={filters.employmentTypes}
-          onSelectionChange={(employmentTypes) =>
-            onFiltersChange({ ...filters, employmentTypes })
-          }
-        />
-        <MultiSelectFilter
-          label="Experience"
-          options={experienceOptions}
-          selected={filters.experienceLevels}
-          onSelectionChange={(experienceLevels) =>
-            onFiltersChange({ ...filters, experienceLevels })
-          }
-        />
-        <MultiSelectFilter
-          label="Source"
-          options={sourceOptions}
-          selected={filters.sources}
-          onSelectionChange={(sources) =>
-            onFiltersChange({ ...filters, sources })
-          }
-        />
-        <MultiSelectFilter
-          label="Location"
-          options={availableLocations.map((location) => ({
-            value: location,
-            label: location,
-          }))}
-          selected={filters.locations}
-          onSelectionChange={(locations) =>
-            onFiltersChange({ ...filters, locations })
-          }
-          searchLabel={
-            availableLocations.length > 6 ? "Search locations" : undefined
-          }
-        />
-        <MultiSelectFilter
-          label="Skills"
-          options={availableSkills.map((skill) => ({
-            value: skill,
-            label: skill,
-          }))}
-          selected={filters.skills}
-          onSelectionChange={(skills) =>
-            onFiltersChange({ ...filters, skills })
-          }
-          searchLabel="Search skills"
-        />
-        <FilterPopover
-          label="Min. salary"
-          title="Minimum salary"
-          count={salaryCount}
-        >
-          <div className="space-y-1.5">
-            <label
-              htmlFor={salaryId}
-              className="cursor-pointer text-xs text-muted-foreground"
-            >
-              Min. monthly salary (PLN, approx.)
-            </label>
-            <Input
-              id={salaryId}
-              type="number"
-              inputMode="decimal"
-              min={0}
-              step="any"
-              placeholder="e.g. 15000"
-              value={filters.salaryMin ?? ""}
-              onChange={({ currentTarget }) => {
-                const { value, valueAsNumber, validity } = currentTarget;
-                if (validity.badInput || validity.rangeUnderflow) return;
-                onFiltersChange({
-                  ...filters,
-                  salaryMin: value === "" ? null : valueAsNumber,
-                });
-              }}
-            />
-          </div>
-          <FilterCheckbox
-            label="Only with salary"
-            checked={filters.onlyWithSalary}
-            onCheckedChange={(onlyWithSalary) =>
-              onFiltersChange({ ...filters, onlyWithSalary })
-            }
-          />
-        </FilterPopover>
-        <Button
-          type="button"
-          variant="outline"
-          className={cn("text-xs", filters.onlyAnalyzed && activePillClass)}
-          aria-pressed={filters.onlyAnalyzed}
-          onClick={() =>
-            onFiltersChange({ ...filters, onlyAnalyzed: !filters.onlyAnalyzed })
-          }
-        >
-          Analyzed only
-        </Button>
-        <fieldset className="inline-flex items-center gap-0.5 rounded-full border bg-muted p-0.5">
-          <legend className="sr-only">Analysis queue</legend>
-          {queueOptions.map(({ value, label }) => (
+          {decisionOptions.map(({ value, label }) => (
             <Button
               key={value}
               type="button"
               size="xs"
               variant="ghost"
-              className="rounded-full text-muted-foreground aria-pressed:bg-card aria-pressed:font-semibold aria-pressed:text-foreground aria-pressed:shadow-xs"
-              aria-pressed={filters.queueFilter === value}
+              className={cn(
+                segmentedButtonClass,
+                "flex-1 px-1.5 sm:flex-none sm:px-2",
+              )}
+              aria-pressed={filters.decisionFilter === value}
               onClick={() =>
-                onFiltersChange({ ...filters, queueFilter: value })
+                onFiltersChange({ ...filters, decisionFilter: value })
               }
             >
               {label}
             </Button>
           ))}
-        </fieldset>
-        <div
-          role="group"
-          aria-labelledby={decisionFilterId}
-          className="inline-flex max-w-full flex-wrap items-center gap-1.5"
-        >
-          <span id={decisionFilterId} className="text-xs text-muted-foreground">
-            Decision
-          </span>
-          <div className="inline-flex items-center gap-0.5 rounded-full border bg-muted p-0.5">
-            {decisionOptions.map(({ value, label }) => (
-              <Button
-                key={value}
-                type="button"
-                size="xs"
-                variant="ghost"
-                className="rounded-full text-muted-foreground aria-pressed:bg-card aria-pressed:font-semibold aria-pressed:text-foreground aria-pressed:shadow-xs"
-                aria-pressed={filters.decisionFilter === value}
-                onClick={() =>
-                  onFiltersChange({ ...filters, decisionFilter: value })
-                }
-              >
-                {label}
-              </Button>
-            ))}
-          </div>
         </div>
-        {hasActiveFilters && (
-          <Button
-            type="button"
-            variant="ghost"
-            className="text-xs font-normal text-muted-foreground"
-            onClick={() => {
-              onResetFilters();
-              searchRef.current?.focus();
-            }}
-          >
-            Clear filters
-          </Button>
-        )}
-      </div>
+      </section>
     </div>
   );
 }

@@ -132,19 +132,24 @@ describe("Workspace screening", () => {
       await screen.findByRole("table", { name: "Job offers" }),
     );
     const toolbar = within(screen.getByRole("region", { name: "Job offers" }));
-    const screenOffers = toolbar.getByRole("button", { name: "AI Screen" });
-    await waitFor(() => expect(screenOffers).toBeEnabled());
+    const screening = within(
+      toolbar.getByRole("region", { name: "AI Screening" }),
+    );
+    const screenOffers = () =>
+      screening.getByRole("button", { name: "Screen filtered" });
+    await waitFor(() => expect(screenOffers()).toBeEnabled());
 
-    await user.click(screenOffers);
+    await user.click(screenOffers());
     expect(
-      await toolbar.findByRole("progressbar", { name: "Screening progress" }),
+      await screening.findByRole("progressbar", { name: "Screening progress" }),
     ).toHaveAttribute("aria-valuemax", "3");
-    await waitFor(() => expect(screenOffers).toBeEnabled());
+    expect(screening.getByRole("button", { name: "Cancel" })).toBeEnabled();
+    await waitFor(() => expect(screenOffers()).toBeEnabled());
     expect(useAnalysisStore.getState().decisionCompleted).toBe(3);
     const fetchCount = fetchOffers.mock.calls.length;
 
     const decisionFilter = within(
-      toolbar.getByRole("group", { name: "Decision" }),
+      screening.getByRole("group", { name: "Decision" }),
     );
     await user.click(decisionFilter.getByRole("button", { name: "Passed" }));
     expect(offers.getByText("Pass · 83%")).toBeInTheDocument();
