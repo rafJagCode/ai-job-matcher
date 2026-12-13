@@ -13,6 +13,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { AnalysisRunDetails } from "@/features/analysis/components/analysis-run-details";
 import { MatchScoreBadge } from "@/features/analysis/components/match-score-badge";
 import type { OfferAnalysis } from "@/features/analysis/types";
 import { cn } from "@/lib/utils";
@@ -243,22 +244,14 @@ function MatchAssessment({
       </div>
       {analysis ? (
         <>
-          <div className="flex flex-wrap gap-1.5">
-            <Badge
-              variant="outline"
-              className={cn(badgeClass, "text-muted-foreground")}
-            >
-              {analysis.mode === "demo" ? "Demo" : analysis.modelId}
-            </Badge>
-            {analysis.cached && (
-              <Badge
-                variant="outline"
-                className={cn(badgeClass, "text-muted-foreground")}
-              >
-                Cached
-              </Badge>
-            )}
-          </div>
+          <details key={analysis.offerKey}>
+            <summary className="w-fit cursor-pointer rounded-sm text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
+              Run details
+            </summary>
+            <div className="pt-2">
+              <AnalysisRunDetails analysis={analysis} />
+            </div>
+          </details>
           <div className="space-y-1">
             <h4 className="font-semibold">Reasoning</h4>
             <p className="whitespace-pre-line text-muted-foreground">

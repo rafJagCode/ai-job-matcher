@@ -3,6 +3,7 @@
 import {
   AlertCircle,
   ArrowLeft,
+  Info,
   KeyRound,
   LoaderCircle,
   Play,
@@ -18,6 +19,12 @@ import { TablePagination } from "@/components/shared/table-pagination";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTitle,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { Progress } from "@/components/ui/progress";
 import { CompanyAvatar } from "@/features/offers/components/company-avatar";
 import { OfferDetailDrawer } from "@/features/offers/components/offer-detail-drawer";
@@ -34,7 +41,8 @@ import { MAX_ANALYSIS_CONCURRENCY } from "../constants";
 import { useApiKey } from "../context/api-key-context";
 import { useAnalysisRunner } from "../hooks/use-analysis-runner";
 import { activeAnalyses, useAnalysisStore } from "../store/analysis-store";
-import type { AnalysisQueueItem } from "../types";
+import type { AnalysisQueueItem, OfferAnalysis } from "../types";
+import { AnalysisRunDetails } from "./analysis-run-details";
 import { MatchScoreBadge } from "./match-score-badge";
 
 const warningClass =
@@ -256,14 +264,39 @@ function AnalysisControls() {
 
 function OfferStatus({
   item,
-  score,
+  analysis,
   running,
 }: {
   item: AnalysisQueueItem | undefined;
-  score: number | undefined;
+  analysis: OfferAnalysis | undefined;
   running: boolean;
 }) {
-  if (score !== undefined) return <MatchScoreBadge score={score} />;
+  if (analysis) {
+    return (
+      <div className="flex flex-wrap items-center gap-1">
+        <MatchScoreBadge score={analysis.result.matchScore} />
+        <Popover>
+          <PopoverTrigger
+            render={
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                className="text-muted-foreground"
+              />
+            }
+            aria-label="Show run details"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <Info aria-hidden="true" />
+          </PopoverTrigger>
+          <PopoverContent className="w-72 max-w-[calc(100vw-2rem)]">
+            <PopoverTitle>Run details</PopoverTitle>
+            <AnalysisRunDetails analysis={analysis} />
+          </PopoverContent>
+        </Popover>
+      </div>
+    );
+  }
   if (item?.status === "running") {
     return (
       <Badge variant="outline">
@@ -444,7 +477,7 @@ export function AnalysisWorkspace() {
                     <td>
                       <OfferStatus
                         item={queueItems[key]}
-                        score={activeAnalysesByKey[key]?.result.matchScore}
+                        analysis={activeAnalysesByKey[key]}
                         running={status === "running"}
                       />
                     </td>

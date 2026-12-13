@@ -199,7 +199,7 @@ describe("Analysis workspace", () => {
     expect(simulate).toHaveBeenCalledTimes(3);
     expect(
       within(row).getByRole("cell", {
-        name: `${result.result.matchScore} / 100`,
+        name: new RegExp(`${result.result.matchScore} / 100`),
       }),
     ).toBeVisible();
     expect(screen.getByRole("progressbar")).toHaveAttribute(
@@ -278,8 +278,78 @@ describe("Analysis workspace", () => {
     expect(screen.getByRole("button", { name: "Run analysis" })).toBeDisabled();
   });
 
+  it("keeps each offer's run details hidden until opened", async () => {
+    const store = useAnalysisStore.getState();
+    const historical = {
+      ...result,
+      modelId: "demo/historical-model",
+      userPrompt: "Prioritize accessible frontend applications.",
+    };
+    const otherPrompt = "Prefer data engineering.";
+    store.setDemoAnalysis(firstKey, historical);
+    store.setDemoAnalysis(secondKey, {
+      ...secondResult,
+      userPrompt: otherPrompt,
+    });
+    store.setModelId("openai/current-model");
+    store.setDecisionModelId("google/current-decision-model");
+    store.setUserPrompt("Focus on product engineering.");
+    store.addToQueue([firstKey, secondKey]);
+
+    const user = renderWorkspace();
+    const config = within(
+      screen.getByRole("region", { name: "Active AI Configuration" }),
+    );
+    expect(config.getByText("openai/current-model")).toBeVisible();
+    expect(config.getByText("google/current-decision-model")).toBeVisible();
+    expect(config.getByText("Focus on product engineering.")).toHaveClass(
+      "truncate",
+    );
+    await user.click(config.getByRole("button", { name: "Edit" }));
+    expect(
+      await screen.findByRole("dialog", { name: "Configure AI & Key" }),
+    ).toBeVisible();
+    await user.keyboard("{Escape}");
+
+    const table = within(
+      await screen.findByRole("table", { name: "Queued offers" }),
+    );
+    const row = within(
+      table.getByRole("row", { name: new RegExp(first.company) }),
+    );
+    expect(screen.queryByText(historical.modelId)).not.toBeInTheDocument();
+    expect(screen.queryByText(historical.userPrompt)).not.toBeInTheDocument();
+    await user.click(row.getByRole("button", { name: "Show run details" }));
+    const popover = within(
+      await screen.findByRole("dialog", { name: "Run details" }),
+    );
+    expect(popover.getByText(historical.modelId)).toBeVisible();
+    expect(popover.getByText(historical.userPrompt)).toBeVisible();
+    expect(popover.getByText(historical.analyzedAt)).toHaveAttribute(
+      "datetime",
+      historical.analyzedAt,
+    );
+    expect(popover.queryByText(otherPrompt)).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("dialog", { name: first.title }),
+    ).not.toBeInTheDocument();
+    await user.keyboard("{Escape}");
+
+    await user.click(row.getByRole("button", { name: "Details" }));
+    const drawer = within(
+      await screen.findByRole("dialog", { name: first.title }),
+    );
+    expect(drawer.getByText(historical.userPrompt)).not.toBeVisible();
+    await user.click(drawer.getByText("Run details"));
+    expect(drawer.getByText(historical.modelId)).toBeVisible();
+    expect(drawer.getByText(historical.userPrompt)).toBeVisible();
+  });
+
   it("opens details locally, analyzes and toggles the offer, then removes it from the table", async () => {
-    useAnalysisStore.getState().addToQueue([firstKey]);
+    const store = useAnalysisStore.getState();
+    const userPrompt = "Prefer remote TypeScript roles.";
+    store.addToQueue([firstKey]);
+    store.setUserPrompt(userPrompt);
     const simulate = vi
       .spyOn(demo, "runDemoOfferSimulation")
       .mockResolvedValue(result);
@@ -302,6 +372,9 @@ describe("Analysis workspace", () => {
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
     expect(drawer.getByText(result.result.reasoning)).toBeVisible();
+    expect(
+      useAnalysisStore.getState().demoAnalysesByKey[firstKey]?.userPrompt,
+    ).toBe(userPrompt);
     await user.click(drawer.getByRole("button", { name: "Close" }));
     await user.click(
       screen.getByRole("button", { name: `Remove ${first.title}` }),
