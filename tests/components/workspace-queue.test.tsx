@@ -133,10 +133,11 @@ describe("Workspace screening", () => {
     );
     const toolbar = within(screen.getByRole("region", { name: "Job offers" }));
     const screening = within(
-      toolbar.getByRole("region", { name: "AI Screening" }),
+      toolbar.getByRole("region", { name: "AI Decision Filter" }),
     );
+    expect(screening.getByText("Demo", { exact: true })).toBeVisible();
     const screenOffers = () =>
-      screening.getByRole("button", { name: "Screen filtered" });
+      screening.getByRole("button", { name: "Run decision filter" });
     await waitFor(() => expect(screenOffers()).toBeEnabled());
 
     await user.click(screenOffers());

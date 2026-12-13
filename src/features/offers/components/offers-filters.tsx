@@ -32,7 +32,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { DecisionScreeningResult } from "@/features/analysis/hooks/use-decision-screening";
-import type { AiMode } from "@/features/analysis/types";
+import type { AiMode, OpenRouterModelId } from "@/features/analysis/types";
 import { cn } from "@/lib/utils";
 import type {
   DecisionFilter,
@@ -61,6 +61,7 @@ type OffersFiltersProps = {
   onClearPending: () => void;
   areFilteredActionsDisabled: boolean;
   mode: AiMode;
+  decisionModelId: OpenRouterModelId;
   onRunDecisionScreening: () => void;
   onCancelDecisionScreening: () => void;
   onConfigureKey: () => void;
@@ -287,6 +288,7 @@ export function OffersFilters({
   onClearPending,
   areFilteredActionsDisabled,
   mode,
+  decisionModelId,
   onRunDecisionScreening,
   onCancelDecisionScreening,
   onConfigureKey,
@@ -654,32 +656,46 @@ export function OffersFilters({
 
       <section
         aria-labelledby={screeningHeadingId}
-        className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t bg-muted/35 px-3 py-2.5 sm:px-5"
+        className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t bg-muted/20 px-3 py-2.5 sm:px-5"
       >
+        <div className="min-w-0 basis-full space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3
+              id={screeningHeadingId}
+              className="flex items-center gap-1.5 text-sm font-semibold"
+            >
+              <Sparkles
+                aria-hidden="true"
+                className="size-4 shrink-0 text-primary"
+              />
+              AI Decision Filter
+            </h3>
+            <Badge
+              variant="secondary"
+              className="h-auto max-w-full border-border font-mono text-[0.6875rem] wrap-anywhere whitespace-normal"
+            >
+              {mode === "demo" ? "Demo" : decisionModelId}
+            </Badge>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Uses the decision model and screening prompt to mark filtered offers
+            Pass or Reject before deep analysis.
+          </p>
+        </div>
         <div className="flex min-w-0 flex-1 basis-full flex-wrap items-center gap-x-3 gap-y-2 sm:basis-auto">
-          <h3
-            id={screeningHeadingId}
-            className="flex items-center gap-1.5 text-sm font-medium"
-          >
-            <Sparkles
-              aria-hidden="true"
-              className="size-4 shrink-0 text-primary"
-            />
-            AI Screening
-          </h3>
           <Button
             type="button"
-            variant="outline"
+            variant={isScreening ? "outline" : "default"}
             size="sm"
             onClick={
               isScreening ? onCancelDecisionScreening : onRunDecisionScreening
             }
             disabled={!isScreening && disableFilteredActions}
           >
-            {isScreening ? "Cancel" : "Screen filtered"}
+            {isScreening ? "Cancel" : "Run decision filter"}
           </Button>
           {isScreening ? (
-            <div className="w-full space-y-1.5 text-xs text-muted-foreground tabular-nums lg:w-auto">
+            <div className="w-full space-y-1.5 text-xs text-muted-foreground tabular-nums sm:w-auto">
               <p role="status">
                 Screening {decisionProcessed} / {decisionTotal} ·{" "}
                 {decisionPassed} passed · {decisionRejected} rejected
@@ -714,7 +730,7 @@ export function OffersFilters({
         <div
           role="group"
           aria-label="Decision"
-          className="flex w-full items-center gap-0.5 rounded-full border bg-muted p-0.5 sm:w-auto"
+          className="ml-auto flex w-full items-center gap-0.5 rounded-full border bg-muted p-0.5 sm:w-auto"
         >
           {decisionOptions.map(({ value, label }) => (
             <Button

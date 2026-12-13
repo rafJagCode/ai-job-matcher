@@ -26,6 +26,7 @@ function Workspace() {
   const state = useAnalysisStore();
   const {
     mode,
+    decisionModelId,
     setLastOffersQuery,
     queuedKeys,
     queueItems,
@@ -197,6 +198,7 @@ function Workspace() {
               }}
               areFilteredActionsDisabled={isFetching || error !== null}
               mode={mode}
+              decisionModelId={decisionModelId}
               onRunDecisionScreening={() =>
                 void runDecisionScreening(allFilteredKeys)
               }
