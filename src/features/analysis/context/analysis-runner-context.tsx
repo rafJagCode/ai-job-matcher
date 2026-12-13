@@ -387,10 +387,16 @@ function useRunnerController(activeOfferKeys: OfferKey[]) {
   ) {
     signal.throwIfAborted();
     if (state.mode === "demo") {
-      return (
-        state.demoAnalysesByKey[offerKey] ??
-        runDemoOfferSimulation(offerKey, { signal })
-      );
+      const existing = state.demoAnalysesByKey[offerKey];
+      if (existing) return existing;
+
+      const analysis = await runDemoOfferSimulation(offerKey, { signal });
+      return {
+        ...analysis,
+        userPrompt:
+          analysis.userPrompt ??
+          (state.userPrompt.trim() ? state.userPrompt : undefined),
+      };
     }
 
     const { modelId, userPrompt } = state;

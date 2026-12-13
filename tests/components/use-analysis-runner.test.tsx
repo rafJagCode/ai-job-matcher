@@ -353,7 +353,7 @@ describe("useAnalysisRunner", () => {
       batchTotal: 1,
       demoAnalysesByKey: {
         [cachedKey]: { mode: "demo" },
-        [newKey]: { mode: "demo" },
+        [newKey]: { mode: "demo", userPrompt: DEFAULT_USER_PROMPT },
       },
       liveAnalysesByKey: {},
     });
