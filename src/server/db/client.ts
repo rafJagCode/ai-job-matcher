@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import * as fs from "node:fs/promises";
 import path from "node:path";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
@@ -24,6 +24,18 @@ export function getSupabaseServerClient(): SupabaseClient | null {
     auth: { persistSession: false, autoRefreshToken: false },
   });
   return supabaseServerClient;
+}
+
+export function isOwnerApiKey(apiKey?: string): boolean {
+  const key = apiKey?.trim();
+  const ownerKeyHash = process.env.OWNER_KEY_HASH;
+
+  if (!key || !ownerKeyHash || !/^[0-9a-f]{64}$/i.test(ownerKeyHash)) {
+    return false;
+  }
+
+  const keyHash = createHash("sha256").update(key).digest();
+  return timingSafeEqual(keyHash, Buffer.from(ownerKeyHash, "hex"));
 }
 
 /** The development cache file stores Live results indexed by cache key. */
