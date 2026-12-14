@@ -63,6 +63,10 @@ function createHarness() {
   return { client, wrapper: Wrapper };
 }
 
+function useRunnerAndApiKey() {
+  return { runner: useAnalysisRunner(), key: useApiKey() };
+}
+
 async function renderLiveRunner(concurrency: number) {
   const store = useAnalysisStore.getState();
   store.setMode("live");
@@ -278,7 +282,7 @@ describe("useAnalysisRunner", () => {
     });
 
     useAnalysisStore.getState().setMode("live");
-    const { result } = renderHook(useAnalysisRunner, createHarness());
+    const { result } = renderHook(useRunnerAndApiKey, createHarness());
     await waitFor(() => expect(status).toHaveBeenCalledTimes(2));
     expect(
       status.mock.calls.map(
@@ -286,14 +290,33 @@ describe("useAnalysisRunner", () => {
       ),
     ).toEqual([keys.slice(0, 200), [secondKey]]);
 
-    await act(() => result.current.runDecisionScreening([secondKey]));
+    act(() => result.current.key.setApiKey("test-api-key"));
+    await act(() => result.current.runner.runDecisionScreening([secondKey]));
     await act(async () => {
       pending.resolve(Response.json({ cached: { [secondKey]: second } }));
       await pending.promise;
     });
-    expect(result.current.activeDecisionsByKey).toEqual({
+    expect(result.current.runner.activeDecisionsByKey).toEqual({
       [firstKey]: first,
       [secondKey]: fresh,
+    });
+  });
+
+  it("skips Live screening without a key", async () => {
+    const decide = vi.fn((key: OfferKey) => Response.json(liveDecision(key)));
+    mockLiveRequests((key) => successfulAnalysis(key), decide);
+    const store = useAnalysisStore.getState();
+    store.setMode("live");
+    const { result } = renderHook(useRunnerAndApiKey, createHarness());
+    await waitFor(() =>
+      expect(result.current.runner.isLoadingOffers).toBe(false),
+    );
+
+    await act(() => result.current.runner.runDecisionScreening([firstKey]));
+    expect(decide).not.toHaveBeenCalled();
+    expect(result.current.runner).toMatchObject({
+      decisionStatus: "idle",
+      decisionLastError: null,
     });
   });
 
@@ -311,10 +334,7 @@ describe("useAnalysisRunner", () => {
     const info = vi.spyOn(toast, "info");
     const store = useAnalysisStore.getState();
     store.setMode("live");
-    const { result } = renderHook(
-      () => ({ runner: useAnalysisRunner(), key: useApiKey() }),
-      createHarness(),
-    );
+    const { result } = renderHook(useRunnerAndApiKey, createHarness());
     await waitFor(() =>
       expect(result.current.runner.activeDecisionsByKey).toEqual({
         [firstKey]: cached,
@@ -392,18 +412,27 @@ describe("useAnalysisRunner", () => {
       );
       const fetch = mockLiveRequests(analyze, decide);
       const errorToast = vi.spyOn(toast, "error");
-      const { result } = await renderLiveRunner(2);
+      const store = useAnalysisStore.getState();
+      store.setMode("live");
+      store.setConcurrency(2);
+      store.addToQueue(offerKeys);
+      const { result } = renderHook(useRunnerAndApiKey, createHarness());
+      await waitFor(() => {
+        expect(result.current.runner.isLoadingOffers).toBe(false);
+        expect(result.current.runner.isCheckingCache).toBe(false);
+      });
+      act(() => result.current.key.setApiKey("test-api-key"));
 
       await act(async () => {
-        const analysis = result.current.analyzeSingle(firstKey);
+        const analysis = result.current.runner.analyzeSingle(firstKey);
         const analysisSignal = await analysisStarted.promise;
-        await result.current.runDecisionScreening(offerKeys);
+        await result.current.runner.runDecisionScreening(offerKeys);
         expect(analysisSignal.aborted).toBe(false);
         pendingAnalysis.resolve(successfulAnalysis(firstKey));
         await analysis;
       });
 
-      expect(result.current).toMatchObject({
+      expect(result.current.runner).toMatchObject({
         decisionStatus: "completed",
         decisionTotal: 3,
         decisionCompleted: 0,
@@ -422,11 +451,14 @@ describe("useAnalysisRunner", () => {
       expect(fetch).toHaveBeenCalledWith(
         "/api/decide",
         expect.objectContaining({
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            "x-openrouter-api-key": "test-api-key",
+          },
         }),
       );
-      act(() => useAnalysisStore.getState().setMode("demo"));
-      expect(result.current).toMatchObject({
+      act(() => store.setMode("demo"));
+      expect(result.current.runner).toMatchObject({
         decisionStatus: "idle",
         decisionLastError: null,
       });

@@ -49,14 +49,14 @@ class DecisionRequestError extends Error {
 
 async function requestLiveDecision(
   input: DecideOfferRequest,
-  apiKey: string | undefined,
+  apiKey: string,
   signal: AbortSignal,
 ) {
   const response = await fetchWithRateLimitRetry("/api/decide", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      ...(apiKey === undefined ? {} : { "x-openrouter-api-key": apiKey }),
+      "x-openrouter-api-key": apiKey,
     },
     body: JSON.stringify(input),
     signal,
@@ -74,9 +74,7 @@ async function requestLiveDecision(
     const fallback =
       response.status === 402
         ? "The OpenRouter account has insufficient credits."
-        : apiKey === undefined
-          ? "Add an OpenRouter API key to screen offers."
-          : "OpenRouter rejected the API key. Check your AI configuration.";
+        : "OpenRouter rejected the API key. Check your AI configuration.";
     throw new DecisionRequestError(message || fallback, true);
   }
   if (response.status === 404)
@@ -205,6 +203,7 @@ export function useDecisionScreening(
 
   async function runDecisionScreening(keys: OfferKey[]) {
     const state = useAnalysisStore.getState();
+    if (state.mode === "live" && !hasApiKey) return;
     if (screeningController.current || state.decisionStatus === "running")
       return;
 
@@ -248,7 +247,7 @@ export function useDecisionScreening(
                       modelId: state.decisionModelId,
                       decisionPrompt: state.decisionPrompt,
                     },
-                    hasApiKey ? apiKey : undefined,
+                    apiKey,
                     signal,
                   );
             signal.throwIfAborted();

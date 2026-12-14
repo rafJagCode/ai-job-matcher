@@ -6,6 +6,7 @@ import { Suspense, useEffect, useMemo, useRef } from "react";
 import { toast } from "sonner";
 import { OffersTableSkeleton } from "@/components/shared/loading-skeleton";
 import { Separator } from "@/components/ui/separator";
+import { useApiKey } from "@/features/analysis/context/api-key-context";
 import { useAnalysisRunner } from "@/features/analysis/hooks/use-analysis-runner";
 import {
   activeAnalyses,
@@ -23,6 +24,7 @@ import { useOffers } from "@/features/offers/hooks/use-offers";
 
 function Workspace() {
   const searchParams = useSearchParams();
+  const { hasApiKey } = useApiKey();
   const state = useAnalysisStore();
   const {
     mode,
@@ -198,12 +200,13 @@ function Workspace() {
               }}
               areFilteredActionsDisabled={isFetching || error !== null}
               mode={mode}
+              hasApiKey={hasApiKey}
               decisionModelId={decisionModelId}
               onRunDecisionScreening={() =>
                 void runDecisionScreening(allFilteredKeys)
               }
               onCancelDecisionScreening={cancelDecisionScreening}
-              onConfigureKey={() => setConfigOpen(true)}
+              onOpenConfig={() => setConfigOpen(true)}
               decisionStatus={decisionStatus}
               decisionTotal={decisionTotal}
               decisionCompleted={decisionCompleted}

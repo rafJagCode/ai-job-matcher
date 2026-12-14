@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  AlertTriangle,
   ArrowDownWideNarrow,
   ArrowUpNarrowWide,
   BriefcaseBusiness,
@@ -62,10 +63,11 @@ type OffersFiltersProps = {
   onClearPending: () => void;
   areFilteredActionsDisabled: boolean;
   mode: AiMode;
+  hasApiKey?: boolean;
   decisionModelId: OpenRouterModelId;
   onRunDecisionScreening: () => void;
   onCancelDecisionScreening: () => void;
-  onConfigureKey: () => void;
+  onOpenConfig: () => void;
 } & Pick<
   DecisionScreeningResult,
   | "decisionStatus"
@@ -290,10 +292,11 @@ export function OffersFilters({
   onClearPending,
   areFilteredActionsDisabled,
   mode,
+  hasApiKey,
   decisionModelId,
   onRunDecisionScreening,
   onCancelDecisionScreening,
-  onConfigureKey,
+  onOpenConfig,
   decisionStatus,
   decisionTotal,
   decisionCompleted,
@@ -329,6 +332,7 @@ export function OffersFilters({
   const nextSortDir = sortDir === "asc" ? "desc" : "asc";
   const SortIcon = sortDir === "asc" ? ArrowUpNarrowWide : ArrowDownWideNarrow;
   const isScreening = decisionStatus === "running";
+  const needsKey = mode === "live" && !hasApiKey;
   const decisionProcessed = decisionCompleted + decisionFailed;
   const decisionRejected = decisionCompleted - decisionPassed;
   const disableFilteredActions =
@@ -687,6 +691,22 @@ export function OffersFilters({
           </p>
         </div>
         <div className="flex min-w-0 flex-1 basis-full flex-wrap items-center gap-x-3 gap-y-2 sm:basis-auto">
+          {needsKey && (
+            <div className="flex basis-full flex-wrap items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-900 dark:text-amber-300">
+              <AlertTriangle aria-hidden="true" className="size-4 shrink-0" />
+              <p role="status" className="min-w-36 flex-1">
+                Live decision screening requires an OpenRouter API key.
+              </p>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={onOpenConfig}
+              >
+                Configure key
+              </Button>
+            </div>
+          )}
           <Button
             type="button"
             variant={isScreening ? "outline" : "default"}
@@ -694,7 +714,7 @@ export function OffersFilters({
             onClick={
               isScreening ? onCancelDecisionScreening : onRunDecisionScreening
             }
-            disabled={!isScreening && disableFilteredActions}
+            disabled={!isScreening && (disableFilteredActions || needsKey)}
           >
             {isScreening ? "Cancel" : "Run decision filter"}
           </Button>
@@ -711,18 +731,18 @@ export function OffersFilters({
               />
             </div>
           ) : (
-            (decisionLastError || decisionFailed > 0) && (
+            !needsKey &&
+            decisionLastError && (
               <div className="flex min-w-0 basis-full flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs text-rose-800 dark:border-rose-400/25 dark:bg-rose-400/10 dark:text-rose-300">
                 <p role="alert" className="min-w-0 wrap-anywhere">
-                  {decisionLastError ??
-                    `Screening failed for ${decisionFailed} offers.`}
+                  {decisionLastError}
                 </p>
                 {mode === "live" && decisionNeedsKeyConfiguration && (
                   <Button
                     type="button"
                     size="sm"
                     variant="outline"
-                    onClick={onConfigureKey}
+                    onClick={onOpenConfig}
                   >
                     Configure key
                   </Button>
