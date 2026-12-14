@@ -627,3 +627,49 @@ test("switches to Live by keyboard, loads both caches without a key, and keeps B
   await page.reload();
   await expect(configure).toBeVisible();
 });
+
+test("keeps the mode switch and navigation aligned with no page overflow on mobile", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/");
+
+  const modes = page.getByRole("group", { name: "Analysis mode" });
+  const navigation = page.getByRole("navigation", { name: "Main" });
+  const offers = navigation.getByRole("link", { name: "Offers", exact: true });
+  const analysis = navigation.getByRole("link", { name: "Analysis 0" });
+
+  for (const [left, right] of [
+    [
+      modes.getByRole("button", { name: "Demo Mode" }),
+      modes.getByRole("button", { name: "Live (BYOK)" }),
+    ],
+    [offers, analysis],
+  ] as const) {
+    await expect(left).toBeVisible();
+    await expect(right).toBeVisible();
+    const [leftBox, rightBox] = await Promise.all([
+      left.boundingBox(),
+      right.boundingBox(),
+    ]);
+    if (!leftBox || !rightBox)
+      throw new Error("Missing mobile header controls.");
+    expect(leftBox.width).toBeCloseTo(rightBox.width, 0);
+    expect(leftBox.y).toBeCloseTo(rightBox.y, 0);
+    expect(leftBox.x + leftBox.width).toBeLessThanOrEqual(rightBox.x);
+    expect(rightBox.x + rightBox.width).toBeLessThanOrEqual(375);
+  }
+
+  const pageOverflow = () =>
+    page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+  await expect(page.getByRole("list", { name: "Job offers" })).toBeVisible();
+  expect(await pageOverflow()).toBeLessThanOrEqual(0);
+
+  await analysis.click();
+  await expect(page).toHaveURL("/analysis");
+  await expect(analysis).toHaveAttribute("aria-current", "page");
+  await expect(page.getByText("No offers added for analysis")).toBeVisible();
+  expect(await pageOverflow()).toBeLessThanOrEqual(0);
+});
