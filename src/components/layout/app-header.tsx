@@ -22,8 +22,10 @@ import {
 import { GlobalByokKeyDialog } from "@/features/analysis/components/byok-key-dialog";
 import { ModeSwitcher } from "@/features/analysis/components/mode-switcher";
 import { useApiKey } from "@/features/analysis/context/api-key-context";
-import { useAnalysisRunner } from "@/features/analysis/hooks/use-analysis-runner";
-import { useAnalysisStore } from "@/features/analysis/store/analysis-store";
+import {
+  selectActiveQueue,
+  useAnalysisStore,
+} from "@/features/analysis/store/analysis-store";
 import { cn } from "@/lib/utils";
 
 const tabClass =
@@ -35,9 +37,9 @@ const tabIconClass =
 export function AppHeader() {
   const pathname = usePathname();
   const { hasApiKey } = useApiKey();
-  const { mode, setMode, setConfigOpen, queuedKeys, lastOffersQuery } =
-    useAnalysisStore();
-  const { status, batchSucceeded, batchTotal } = useAnalysisRunner();
+  const { mode, setMode, setConfigOpen, lastOffersQuery } = useAnalysisStore();
+  const { queuedKeys, runnerStatus, batchSucceeded, batchTotal } =
+    useAnalysisStore(selectActiveQueue);
   const { resolvedTheme, setTheme } = useTheme();
   const keyStatus = hasApiKey ? "Key set" : "No key";
 
@@ -79,7 +81,7 @@ export function AppHeader() {
             <Badge variant="outline" className="bg-card tabular-nums">
               {queuedKeys.length}
             </Badge>
-            {status === "running" && (
+            {runnerStatus === "running" && (
               <span className="inline-flex items-center gap-1 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
                 <LoaderCircle
                   aria-hidden="true"

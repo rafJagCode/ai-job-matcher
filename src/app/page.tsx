@@ -11,6 +11,7 @@ import { useAnalysisRunner } from "@/features/analysis/hooks/use-analysis-runner
 import {
   activeAnalyses,
   getPendingQueuedKeys,
+  selectActiveQueue,
   useAnalysisStore,
 } from "@/features/analysis/store/analysis-store";
 import { AnalyticsSummary } from "@/features/analytics/components/analytics-summary";
@@ -30,13 +31,12 @@ function Workspace() {
     mode,
     decisionModelId,
     setLastOffersQuery,
-    queuedKeys,
-    queueItems,
     addToQueue,
     clearPending,
     toggleQueueKey,
     setConfigOpen,
   } = state;
+  const { queuedKeys, queueItems } = selectActiveQueue(state);
   const {
     analyzeSingle,
     offersByKey,

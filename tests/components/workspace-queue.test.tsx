@@ -118,10 +118,12 @@ describe("Workspace queue", () => {
       drawer.queryByRole("link", { name: "Go to analysis →" });
     expect(analysisLink()).not.toBeInTheDocument();
     await user.click(drawer.getByRole("button", { name: "Add to analysis" }));
-    expect(useAnalysisStore.getState().queuedKeys).toEqual([firstKey]);
+    expect(useAnalysisStore.getState().queues.demo.queuedKeys).toEqual([
+      firstKey,
+    ]);
     expect(analysisLink()).toHaveAttribute("href", "/analysis");
     await user.click(drawer.getByRole("button", { name: "In analysis" }));
-    expect(useAnalysisStore.getState().queuedKeys).toEqual([]);
+    expect(useAnalysisStore.getState().queues.demo.queuedKeys).toEqual([]);
     expect(analysisLink()).not.toBeInTheDocument();
 
     await user.keyboard("{Escape}");
@@ -143,7 +145,8 @@ describe("Workspace queue", () => {
 
     await user.click(addFiltered);
 
-    const { queuedKeys, demoAnalysesByKey } = useAnalysisStore.getState();
+    const { queues, demoAnalysesByKey } = useAnalysisStore.getState();
+    const { queuedKeys } = queues.demo;
     expect(queuedKeys).toHaveLength(2);
     expect(queuedKeys).toContain(firstKey);
     expect(queuedKeys.every((key) => !demoAnalysesByKey[key])).toBe(true);

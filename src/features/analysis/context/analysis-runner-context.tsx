@@ -28,6 +28,7 @@ import { OfferAnalysisSchema } from "../schemas";
 import {
   activeAnalyses,
   isCompleted,
+  selectActiveQueue,
   useAnalysisStore,
   type AnalysisRunnerStatus,
   type AnalysisStoreState,
@@ -79,13 +80,12 @@ export function AnalysisRunnerProvider({ children }: { children: ReactNode }) {
     keyWasConfigured.current = Boolean(apiKey);
 
     const state = useAnalysisStore.getState();
-    const { lastError, queueItems } = state;
+    const live = state.queues.live;
+    const { lastError, queueItems } = live;
     const { decisionStatus } = state.decisionRunners.live;
-
-    let updatedItems = queueItems;
     if (lastError !== null) {
       // Return offers blocked by the previous key to the pending queue.
-      updatedItems = { ...queueItems };
+      const updatedItems = { ...queueItems };
       for (const item of Object.values(queueItems)) {
         if (item.status === "error" && item.error === lastError) {
           updatedItems[item.offerKey] = {
@@ -95,12 +95,13 @@ export function AnalysisRunnerProvider({ children }: { children: ReactNode }) {
           };
         }
       }
+      useAnalysisStore.setState({
+        queues: {
+          ...state.queues,
+          live: { ...live, queueItems: updatedItems, lastError: null },
+        },
+      });
     }
-
-    useAnalysisStore.setState({
-      queueItems: updatedItems,
-      lastError: null,
-    });
 
     state.setDecisionRunnerState(
       {
@@ -217,15 +218,16 @@ function analysisErrorMessage(error: unknown, mode: AiMode): string {
 }
 
 function updateQueueItem(
+  mode: AiMode,
   item: AnalysisQueueItem,
   status: AnalysisQueueItem["status"],
   error: string | null = null,
 ) {
   const state = useAnalysisStore.getState();
-  if (state.queueItems[item.offerKey] !== item) return;
+  if (state.queues[mode].queueItems[item.offerKey] !== item) return;
 
   const updated = { ...item, status, error };
-  state.setQueueItemState(item.offerKey, updated);
+  state.setQueueItemState(item.offerKey, updated, mode);
   return updated;
 }
 
@@ -281,34 +283,27 @@ async function requestCacheStatus(
  */
 function useRunnerController(activeOfferKeys: OfferKey[]) {
   const { apiKey, hasApiKey } = useApiKey();
+  const { mode, queue, modelId, userPrompt, analysesByKey, completedCount } =
+    useAnalysisStore(
+      useShallow((state) => ({
+        mode: state.mode,
+        queue: selectActiveQueue(state),
+        modelId: state.modelId,
+        userPrompt: state.userPrompt,
+        analysesByKey: activeAnalyses(state),
+        completedCount: selectActiveQueue(state).queuedKeys.filter((key) =>
+          isCompleted(state, key),
+        ).length,
+      })),
+    );
   const {
-    mode,
     queuedKeys,
     queueItems,
-    modelId,
-    userPrompt,
-    analysesByKey,
-    completedCount,
-    status,
+    runnerStatus,
     lastError,
     batchTotal,
     batchSucceeded,
-  } = useAnalysisStore(
-    useShallow((state) => ({
-      mode: state.mode,
-      queuedKeys: state.queuedKeys,
-      queueItems: state.queueItems,
-      modelId: state.modelId,
-      userPrompt: state.userPrompt,
-      analysesByKey: activeAnalyses(state),
-      completedCount: state.queuedKeys.filter((key) => isCompleted(state, key))
-        .length,
-      status: state.runnerStatus,
-      lastError: state.lastError,
-      batchTotal: state.batchTotal,
-      batchSucceeded: state.batchSucceeded,
-    })),
-  );
+  } = queue;
   const abortController = useRef<AbortController | null>(null);
   const userCancelledRef = useRef(false);
   const cacheController = useRef<AbortController | null>(null);
@@ -387,7 +382,8 @@ function useRunnerController(activeOfferKeys: OfferKey[]) {
       if (
         state.mode !== previous.mode ||
         (state.mode === "live" && !isSameCacheConfiguration(state, previous)) ||
-        (state.runnerStatus === "idle" && previous.runnerStatus === "running")
+        (selectActiveQueue(state).runnerStatus === "idle" &&
+          selectActiveQueue(previous).runnerStatus === "running")
       ) {
         abortController.current?.abort();
       }
@@ -427,14 +423,16 @@ function useRunnerController(activeOfferKeys: OfferKey[]) {
 
   async function runBatch(onlyFailed: boolean) {
     const state = useAnalysisStore.getState();
-    if (abortController.current || state.runnerStatus === "running") return;
+    const runMode = state.mode;
+    const queue = state.queues[runMode];
+    if (abortController.current || queue.runnerStatus === "running") return;
 
-    const wasCancelled = state.runnerStatus === "cancelled";
-    const results = activeAnalyses(state);
-    const keys = state.queuedKeys.filter(
+    const wasCancelled = queue.runnerStatus === "cancelled";
+    const results = activeAnalyses(state, runMode);
+    const keys = queue.queuedKeys.filter(
       (key) =>
         !results[key] &&
-        (!onlyFailed || state.queueItems[key]?.status === "error"),
+        (!onlyFailed || queue.queueItems[key]?.status === "error"),
     );
     if (keys.length === 0) return;
 
@@ -444,29 +442,26 @@ function useRunnerController(activeOfferKeys: OfferKey[]) {
     userCancelledRef.current = false;
     const succeededKeys =
       wasCancelled && !onlyFailed
-        ? state.batchSucceededKeys.filter((key) => Boolean(results[key]))
+        ? queue.batchSucceededKeys.filter((key) => Boolean(results[key]))
         : [];
-    const items = state.startBatch(keys, succeededKeys);
+    const items = state.startBatch(keys, succeededKeys, runMode);
     try {
       await runWorkerPool(items, state.concurrency, signal, async (item) => {
-        if (!useAnalysisStore.getState().queuedKeys.includes(item.offerKey))
-          return;
-
-        const runningItem = updateQueueItem(item, "running");
+        const runningItem = updateQueueItem(runMode, item, "running");
         if (!runningItem) return;
 
         try {
           const analysis = await analyzeOffer(item.offerKey, state, signal);
           signal.throwIfAborted();
-          state.completeAnalysis(analysis, runningItem, true);
+          state.completeAnalysis(analysis, runningItem, true, runMode);
         } catch (error) {
           if (signal.aborted) return;
 
-          const message = analysisErrorMessage(error, state.mode);
-          updateQueueItem(runningItem, "error", message);
+          const message = analysisErrorMessage(error, runMode);
+          updateQueueItem(runMode, runningItem, "error", message);
           if (error instanceof AnalysisRequestError && error.stopsBatch) {
             controller.abort(error);
-            state.setLastError(message);
+            state.setLastError(message, runMode);
             toast.error(message);
           }
         }
@@ -474,42 +469,49 @@ function useRunnerController(activeOfferKeys: OfferKey[]) {
     } finally {
       abortController.current = null;
       const current = useAnalysisStore.getState();
-      if (current.runnerStatus === "running") {
+      const queue = current.queues[runMode];
+      if (queue.runnerStatus === "running") {
         if (signal.aborted) {
           const userCancelled = userCancelledRef.current;
           const pendingStatus = userCancelled ? "cancelled" : "idle";
-          const queueItems = { ...current.queueItems };
-          for (const key of current.queuedKeys) {
+          const queueItems = { ...queue.queueItems };
+          for (const key of queue.queuedKeys) {
             const item = queueItems[key];
             if (
-              !isCompleted(current, key) &&
+              !isCompleted(current, key, runMode) &&
               (item?.status === "queued" || item?.status === "running")
             ) {
               queueItems[key] = { ...item, status: pendingStatus, error: null };
             }
           }
           useAnalysisStore.setState({
-            queueItems,
-            runnerStatus: userCancelled
-              ? "cancelled"
-              : signal.reason instanceof AnalysisRequestError
-                ? "completed"
-                : "idle",
+            queues: {
+              ...current.queues,
+              [runMode]: {
+                ...queue,
+                queueItems,
+                runnerStatus: userCancelled
+                  ? "cancelled"
+                  : signal.reason instanceof AnalysisRequestError
+                    ? "completed"
+                    : "idle",
+              },
+            },
           });
         } else if (
-          current.queuedKeys.every((key) => isCompleted(current, key))
+          queue.queuedKeys.every((key) => isCompleted(current, key, runMode))
         ) {
-          current.setRunnerStatus("completed");
-          if (current.batchSucceeded > 0) {
-            const count = current.batchSucceeded;
+          current.setRunnerStatus("completed", runMode);
+          if (queue.batchSucceeded > 0) {
+            const count = queue.batchSucceeded;
             toast.success(
               `Analyzed ${count} ${count === 1 ? "offer" : "offers"}. Queue complete!`,
             );
           }
         } else {
-          const hasPendingItems = current.queuedKeys.some((key) => {
-            if (isCompleted(current, key)) return false;
-            const status = current.queueItems[key]?.status;
+          const hasPendingItems = queue.queuedKeys.some((key) => {
+            if (isCompleted(current, key, runMode)) return false;
+            const status = queue.queueItems[key]?.status;
             return (
               status === "queued" || status === "idle" || status === "cancelled"
             );
@@ -520,6 +522,7 @@ function useRunnerController(activeOfferKeys: OfferKey[]) {
                 ? "cancelled"
                 : "idle"
               : "completed",
+            runMode,
           );
         }
       }
@@ -528,7 +531,9 @@ function useRunnerController(activeOfferKeys: OfferKey[]) {
 
   async function analyzeSingle(offerKey: OfferKey) {
     const state = useAnalysisStore.getState();
-    if (abortController.current || state.runnerStatus === "running") {
+    const runMode = state.mode;
+    const queue = state.queues[runMode];
+    if (abortController.current || queue.runnerStatus === "running") {
       toast.error(
         "Wait for the current analysis to finish or cancel it first.",
       );
@@ -537,26 +542,33 @@ function useRunnerController(activeOfferKeys: OfferKey[]) {
 
     const controller = new AbortController();
     abortController.current = controller;
-    const queuedItem = state.queueItems[offerKey];
-    const runningItem = queuedItem && updateQueueItem(queuedItem, "running");
+    const queuedItem = queue.queueItems[offerKey];
+    const runningItem =
+      queuedItem && updateQueueItem(runMode, queuedItem, "running");
     try {
       const analysis = await analyzeOffer(offerKey, state, controller.signal);
       controller.signal.throwIfAborted();
-      state.completeAnalysis(analysis, runningItem, false);
-      const current = useAnalysisStore.getState();
+      state.completeAnalysis(analysis, runningItem, false, runMode);
+      const currentQueue = useAnalysisStore.getState().queues[runMode];
       if (
         runningItem &&
-        current.queueItems[offerKey]?.status === "success" &&
-        current.runnerStatus === "completed"
+        currentQueue.queueItems[offerKey]?.status === "success" &&
+        currentQueue.runnerStatus === "completed"
       )
         toast.success("Analyzed 1 offer. Queue complete!");
     } catch (error) {
       if (controller.signal.aborted) {
         if (runningItem && queuedItem)
-          updateQueueItem(runningItem, queuedItem.status, queuedItem.error);
+          updateQueueItem(
+            runMode,
+            runningItem,
+            queuedItem.status,
+            queuedItem.error,
+          );
       } else {
-        const message = analysisErrorMessage(error, state.mode);
-        if (runningItem) updateQueueItem(runningItem, "error", message);
+        const message = analysisErrorMessage(error, runMode);
+        if (runningItem)
+          updateQueueItem(runMode, runningItem, "error", message);
         toast.error(message);
       }
     } finally {
@@ -592,7 +604,7 @@ function useRunnerController(activeOfferKeys: OfferKey[]) {
     batchSucceeded,
     batchTotal,
     failedCount,
-    status,
+    status: runnerStatus,
     lastError,
   };
 }

@@ -518,6 +518,13 @@ test("switches to Live by keyboard, loads both caches without a key, and keeps B
   await expect(demo).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(live).toBeFocused();
+  await hybridRow.getByRole("button", { name: /^Add / }).click();
+  await expect(
+    hybridRow.getByRole("button", { name: /^Added / }),
+  ).toBeVisible();
+  const analysisTab = page.getByRole("link", { name: /^Analysis/ });
+  await expect(analysisTab).toHaveText(/1$/);
+  await live.focus();
 
   const [analysisRequest, decisionRequest] = await Promise.all([
     page.waitForRequest("**/api/analyze/status"),
@@ -526,6 +533,8 @@ test("switches to Live by keyboard, loads both caches without a key, and keeps B
   ]);
   await expect(live).toHaveAttribute("aria-pressed", "true");
   await expect(demo).toHaveAttribute("aria-pressed", "false");
+  await expect(analysisTab).toHaveText(/0$/);
+  await expect(hybridRow.getByRole("button", { name: /^Add / })).toBeVisible();
 
   for (const request of [analysisRequest, decisionRequest]) {
     expect(request.method()).toBe("POST");
@@ -632,6 +641,9 @@ test("switches to Live by keyboard, loads both caches without a key, and keeps B
     netguruRow.getByRole("cell", { name: "58 / 100" }),
   ).toBeVisible();
   await expect(hybridRow.getByRole("cell", { name: "77 / 100" })).toBeVisible();
+  await expect(
+    hybridRow.getByRole("button", { name: /^Added / }),
+  ).toBeVisible();
   await expect(table.getByRole("cell", { name: "Pass · 96%" })).toHaveCount(0);
   await page.reload();
   await expect(configure).toBeVisible();

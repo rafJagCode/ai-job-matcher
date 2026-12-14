@@ -16,7 +16,10 @@ import { DEFAULT_USER_PROMPT } from "@/features/analysis/constants";
 import { AnalysisRunnerProvider } from "@/features/analysis/context/analysis-runner-context";
 import { ApiKeyProvider } from "@/features/analysis/context/api-key-context";
 import * as demo from "@/features/analysis/demo-runner";
-import { useAnalysisStore } from "@/features/analysis/store/analysis-store";
+import {
+  selectActiveQueue,
+  useAnalysisStore,
+} from "@/features/analysis/store/analysis-store";
 import { getOfferKey } from "@/features/offers/filtering";
 import { formatOfferSalary } from "@/features/offers/salary";
 import {
@@ -86,6 +89,30 @@ describe("Analysis workspace", () => {
         `/${query}`,
       );
     }
+  });
+
+  it("shows only the active mode's shortlist", async () => {
+    const store = useAnalysisStore.getState();
+    store.addToQueue([firstKey]);
+    renderWorkspace();
+    const table = () => screen.findByRole("table", { name: "Queued offers" });
+    expect(within(await table()).getByText(first.title)).toBeVisible();
+
+    act(() => store.setMode("live"));
+    expect(
+      await screen.findByText("No offers added for analysis"),
+    ).toBeVisible();
+    expect(screen.queryByText(first.title)).not.toBeInTheDocument();
+
+    act(() => store.addToQueue([secondKey]));
+    const liveTable = within(await table());
+    expect(liveTable.getByText(second.title)).toBeVisible();
+    expect(liveTable.queryByText(first.title)).not.toBeInTheDocument();
+
+    act(() => store.setMode("demo"));
+    const demoTable = within(await table());
+    expect(demoTable.getByText(first.title)).toBeVisible();
+    expect(demoTable.queryByText(second.title)).not.toBeInTheDocument();
   });
 
   it.each(["Remove", "Clear completed", "Clear all"])(
@@ -215,7 +242,7 @@ describe("Analysis workspace", () => {
       "aria-valuenow",
       "100",
     );
-    expect(useAnalysisStore.getState().queuedKeys).toEqual([
+    expect(selectActiveQueue(useAnalysisStore.getState()).queuedKeys).toEqual([
       firstKey,
       secondKey,
     ]);
@@ -255,7 +282,7 @@ describe("Analysis workspace", () => {
     expect(completedDialog).toHaveAccessibleDescription(
       "Remove 1 completed offer from the analysis workspace list? Cached scores will remain saved.",
     );
-    expect(useAnalysisStore.getState().queuedKeys).toEqual([
+    expect(selectActiveQueue(useAnalysisStore.getState()).queuedKeys).toEqual([
       firstKey,
       secondKey,
     ]);
@@ -266,7 +293,7 @@ describe("Analysis workspace", () => {
     await user.click(cancel);
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(clearCompleted).toHaveFocus();
-    expect(useAnalysisStore.getState().queuedKeys).toEqual([
+    expect(selectActiveQueue(useAnalysisStore.getState()).queuedKeys).toEqual([
       firstKey,
       secondKey,
     ]);
@@ -277,7 +304,9 @@ describe("Analysis workspace", () => {
         name: "Clear completed",
       }),
     );
-    expect(useAnalysisStore.getState().queuedKeys).toEqual([secondKey]);
+    expect(selectActiveQueue(useAnalysisStore.getState()).queuedKeys).toEqual([
+      secondKey,
+    ]);
     expect(
       useAnalysisStore.getState().demoAnalysesByKey[firstKey],
     ).toBeDefined();
@@ -292,11 +321,15 @@ describe("Analysis workspace", () => {
     expect(allDialog).toHaveAccessibleDescription(
       "Remove 1 offer from the analysis workspace list?",
     );
-    expect(useAnalysisStore.getState().queuedKeys).toEqual([secondKey]);
+    expect(selectActiveQueue(useAnalysisStore.getState()).queuedKeys).toEqual([
+      secondKey,
+    ]);
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(clearAll).toHaveFocus();
-    expect(useAnalysisStore.getState().queuedKeys).toEqual([secondKey]);
+    expect(selectActiveQueue(useAnalysisStore.getState()).queuedKeys).toEqual([
+      secondKey,
+    ]);
 
     await user.click(clearAll);
     await user.click(
@@ -304,7 +337,9 @@ describe("Analysis workspace", () => {
         name: "Clear all",
       }),
     );
-    expect(useAnalysisStore.getState().queuedKeys).toEqual([]);
+    expect(selectActiveQueue(useAnalysisStore.getState()).queuedKeys).toEqual(
+      [],
+    );
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Browse offers" })).toHaveAttribute(
       "href",
@@ -488,9 +523,13 @@ describe("Analysis workspace", () => {
     );
     expect(location.href).toBe(url);
     await user.click(drawer.getByRole("button", { name: "In analysis" }));
-    expect(useAnalysisStore.getState().queuedKeys).toEqual([]);
+    expect(selectActiveQueue(useAnalysisStore.getState()).queuedKeys).toEqual(
+      [],
+    );
     await user.click(drawer.getByRole("button", { name: "Add to analysis" }));
-    expect(useAnalysisStore.getState().queuedKeys).toEqual([firstKey]);
+    expect(selectActiveQueue(useAnalysisStore.getState()).queuedKeys).toEqual([
+      firstKey,
+    ]);
     const [analyze] = drawer.getAllByRole("button", { name: "Analyze offer" });
     if (!analyze) throw new Error("Expected an Analyze offer button.");
     await user.click(analyze);
@@ -509,7 +548,9 @@ describe("Analysis workspace", () => {
         { name: `Remove ${first.title}` },
       ),
     );
-    expect(useAnalysisStore.getState().queuedKeys).toEqual([]);
+    expect(selectActiveQueue(useAnalysisStore.getState()).queuedKeys).toEqual(
+      [],
+    );
   });
 
   it("opens and removes a queued offer from its mobile card", async () => {
@@ -551,6 +592,8 @@ describe("Analysis workspace", () => {
     await user.click(
       card.getByRole("button", { name: `Remove ${first.title}` }),
     );
-    expect(useAnalysisStore.getState().queuedKeys).toEqual([]);
+    expect(selectActiveQueue(useAnalysisStore.getState()).queuedKeys).toEqual(
+      [],
+    );
   });
 });

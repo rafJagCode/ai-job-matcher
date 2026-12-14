@@ -11,6 +11,7 @@ import {
   useApiKey,
 } from "@/features/analysis/context/api-key-context";
 import { DEMO_ANALYSES } from "@/mocks/demo-analyses";
+import { DEMO_DECISIONS } from "@/mocks/demo-decisions";
 import type { OfferKey } from "@/features/offers/types";
 
 const storageKey = "ai-job-matcher-queue";
@@ -26,12 +27,13 @@ afterEach(() => {
 });
 
 describe("analysis store persistence", () => {
-  it("restores only the shortlist in a fresh store", async () => {
+  it("restores only the per-mode shortlists in a fresh store", async () => {
     const { useAnalysisStore } =
       await import("@/features/analysis/store/analysis-store");
     const demoAnalysis = DEMO_ANALYSES[offerKey];
-    if (!demoAnalysis)
-      throw new Error("Expected a Demo fixture for the offer.");
+    const demoDecision = DEMO_DECISIONS[offerKey];
+    if (!demoAnalysis || !demoDecision)
+      throw new Error("Expected Demo fixtures for the offer.");
 
     const apiKey = "sk-or-v1-test-key";
     const { result } = renderHook(useApiKey, { wrapper: ApiKeyProvider });
@@ -47,7 +49,11 @@ describe("analysis store persistence", () => {
     expect(useAnalysisStore.getState().lastOffersQuery).toBe(
       "?search=engineer&page=2",
     );
-    state.addToQueue([offerKey, secondKey]);
+    state.addToQueue([offerKey]);
+    state.addToQueue([secondKey], "live");
+    state.startBatch([offerKey], []);
+    state.setRunnerStatus("completed");
+    state.setLastError("Analysis failed");
     state.setQueueItemState(offerKey, {
       offerKey,
       status: "error",
@@ -73,6 +79,8 @@ describe("analysis store persistence", () => {
       mode: "live",
       modelId: DEFAULT_OPENROUTER_MODEL_ID,
     });
+    state.setDemoDecision(offerKey, demoDecision);
+    state.setLiveDecision(offerKey, { ...demoDecision, mode: "live" });
     expect(
       useAnalysisStore.getState().demoAnalysesByKey[offerKey],
     ).toBeDefined();
@@ -84,8 +92,8 @@ describe("analysis store persistence", () => {
     expect(
       JSON.parse(window.localStorage.getItem(storageKey) ?? "null"),
     ).toEqual({
-      state: { queuedKeys: [offerKey, secondKey] },
-      version: 0,
+      state: { demoQueuedKeys: [offerKey], liveQueuedKeys: [secondKey] },
+      version: 1,
     });
 
     vi.resetModules();
@@ -94,10 +102,23 @@ describe("analysis store persistence", () => {
 
     expect(reloadedStore.persist.hasHydrated()).toBe(true);
     expect(reloadedStore.getState()).toMatchObject({
-      queuedKeys: [offerKey, secondKey],
-      queueItems: {
-        [offerKey]: { offerKey, status: "queued", error: null },
-        [secondKey]: { offerKey: secondKey, status: "queued", error: null },
+      queues: {
+        demo: {
+          queuedKeys: [offerKey],
+          queueItems: {
+            [offerKey]: { offerKey, status: "queued", error: null },
+          },
+          runnerStatus: "idle",
+          batchTotal: 0,
+          batchSucceeded: 0,
+          lastError: null,
+        },
+        live: {
+          queuedKeys: [secondKey],
+          queueItems: {
+            [secondKey]: { offerKey: secondKey, status: "queued", error: null },
+          },
+        },
       },
       userPrompt: DEFAULT_USER_PROMPT,
       decisionModelId: DEFAULT_DECISION_MODEL_ID,
@@ -109,7 +130,77 @@ describe("analysis store persistence", () => {
       reloadedStore.getInitialState().demoAnalysesByKey,
     );
     expect(reloadedStore.getState().liveAnalysesByKey).toEqual({});
+    expect(reloadedStore.getState().demoDecisionsByKey).toEqual({});
+    expect(reloadedStore.getState().liveDecisionsByKey).toEqual({});
   });
+
+  it("discards legacy keys that have no mode", async () => {
+    window.localStorage.setItem(
+      storageKey,
+      JSON.stringify({ state: { queuedKeys: [offerKey] }, version: 0 }),
+    );
+    const { useAnalysisStore } =
+      await import("@/features/analysis/store/analysis-store");
+
+    expect(useAnalysisStore.getState().queues).toEqual(
+      useAnalysisStore.getInitialState().queues,
+    );
+    expect(
+      JSON.parse(window.localStorage.getItem(storageKey) ?? "null"),
+    ).toEqual({
+      state: { demoQueuedKeys: [], liveQueuedKeys: [] },
+      version: 1,
+    });
+  });
+});
+
+describe("mode-scoped queues", () => {
+  it.each(["demo", "live"] as const)(
+    "isolates %s queue actions",
+    async (mode) => {
+      const { selectActiveQueue, useAnalysisStore } =
+        await import("@/features/analysis/store/analysis-store");
+      const otherMode = mode === "demo" ? "live" : "demo";
+      const store = useAnalysisStore.getState();
+      const emptyQueue = store.queues[otherMode];
+      store.setMode(mode);
+      store.addToQueue([offerKey]);
+      expect(useAnalysisStore.getState().queues[otherMode]).toBe(emptyQueue);
+      store.clearQueue();
+      expect(useAnalysisStore.getState().queues[otherMode]).toBe(emptyQueue);
+
+      store.addToQueue([offerKey]);
+      store.startBatch([offerKey], []);
+      store.setQueueItemState(offerKey, {
+        offerKey,
+        status: "error",
+        error: "Failed",
+      });
+      store.setRunnerStatus("completed");
+      store.setLastError("Failed");
+      const originalQueue = selectActiveQueue(useAnalysisStore.getState());
+      store.setMode(otherMode);
+      expect(selectActiveQueue(useAnalysisStore.getState())).toBe(emptyQueue);
+      store.toggleQueueKey(offerKey);
+      store.addToQueue([secondKey], mode);
+      store.removeFromQueue(secondKey, mode);
+      expect(useAnalysisStore.getState().queues[otherMode].queuedKeys).toEqual([
+        offerKey,
+      ]);
+      store.setMode(mode);
+      expect(selectActiveQueue(useAnalysisStore.getState())).toMatchObject({
+        queuedKeys: [offerKey],
+        queueItems: originalQueue.queueItems,
+        runnerStatus: "idle",
+        batchSucceeded: 0,
+        lastError: "Failed",
+      });
+      store.clearQueue(mode);
+      expect(useAnalysisStore.getState().queues[otherMode].queuedKeys).toEqual([
+        offerKey,
+      ]);
+    },
+  );
 });
 
 describe("clearCompleted", () => {
@@ -160,17 +251,18 @@ describe("clearCompleted", () => {
         mode: "live",
         modelId: DEFAULT_OPENROUTER_MODEL_ID,
       });
-      const before = useAnalysisStore.getState().queueItems;
-      store.clearCompleted();
+      const before = useAnalysisStore.getState().queues[mode].queueItems;
+      store.setMode(mode === "demo" ? "live" : "demo");
+      store.clearCompleted(mode);
 
       const kept = [...remaining, inactive];
-      expect(useAnalysisStore.getState()).toMatchObject({
+      expect(useAnalysisStore.getState().queues[mode]).toMatchObject({
         queuedKeys: kept,
         batchTotal: 0,
         batchSucceeded: 0,
         runnerStatus: "idle",
       });
-      expect(useAnalysisStore.getState().queueItems).toEqual(
+      expect(useAnalysisStore.getState().queues[mode].queueItems).toEqual(
         Object.fromEntries(kept.map((key) => [key, before[key]])),
       );
     },
@@ -198,14 +290,14 @@ describe("clearPending", () => {
       );
     }
     store.setRunnerStatus("completed");
-    expect(useAnalysisStore.getState()).toMatchObject({
+    expect(useAnalysisStore.getState().queues.demo).toMatchObject({
       batchTotal: 12,
       batchSucceeded: 7,
     });
 
     store.clearPending();
 
-    expect(useAnalysisStore.getState()).toMatchObject({
+    expect(useAnalysisStore.getState().queues.demo).toMatchObject({
       queuedKeys: keys.slice(0, 7),
       batchTotal: 7,
       batchSucceeded: 7,
@@ -220,7 +312,7 @@ describe("clearPending", () => {
     store.startBatch([secondKey], []);
     store.clearPending();
 
-    expect(useAnalysisStore.getState()).toMatchObject({
+    expect(useAnalysisStore.getState().queues.demo).toMatchObject({
       queuedKeys: [],
       queueItems: {},
       batchTotal: 0,
@@ -282,17 +374,18 @@ describe("clearPending", () => {
 
       const before = useAnalysisStore.getState();
       expect(getPendingQueuedKeys(before)).toEqual([...pending, inactive]);
-      store.clearPending();
+      store.setMode(mode === "demo" ? "live" : "demo");
+      store.clearPending(mode);
 
       const after = useAnalysisStore.getState();
-      expect(after.queuedKeys).toEqual([running, active]);
-      expect(after.queueItems).toEqual({
-        [running]: before.queueItems[running],
-        [active]: before.queueItems[active],
+      expect(after.queues[mode].queuedKeys).toEqual([running, active]);
+      expect(after.queues[mode].queueItems).toEqual({
+        [running]: before.queues[mode].queueItems[running],
+        [active]: before.queues[mode].queueItems[active],
       });
       expect(after.demoAnalysesByKey).toBe(before.demoAnalysesByKey);
       expect(after.liveAnalysesByKey).toBe(before.liveAnalysesByKey);
-      expect(getPendingQueuedKeys(after)).toEqual([]);
+      expect(getPendingQueuedKeys(after, mode)).toEqual([]);
     },
   );
 });
@@ -311,21 +404,21 @@ describe("removeFromQueue", () => {
     store.completeAnalysis(fixture, item, true);
 
     store.removeFromQueue(secondKey);
-    expect(useAnalysisStore.getState()).toMatchObject({
+    expect(useAnalysisStore.getState().queues.demo).toMatchObject({
       queuedKeys: [offerKey, cachedKey],
       batchTotal: 1,
       batchSucceeded: 1,
     });
 
     store.removeFromQueue(offerKey);
-    expect(useAnalysisStore.getState()).toMatchObject({
+    expect(useAnalysisStore.getState().queues.demo).toMatchObject({
       queuedKeys: [cachedKey],
       batchTotal: 0,
       batchSucceeded: 0,
     });
 
     store.removeFromQueue(cachedKey);
-    expect(useAnalysisStore.getState()).toMatchObject({
+    expect(useAnalysisStore.getState().queues.demo).toMatchObject({
       queuedKeys: [],
       queueItems: {},
       batchTotal: 0,

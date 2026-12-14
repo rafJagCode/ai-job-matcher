@@ -46,7 +46,11 @@ import { cn } from "@/lib/utils";
 import { DEFAULT_USER_PROMPT, MAX_ANALYSIS_CONCURRENCY } from "../constants";
 import { useApiKey } from "../context/api-key-context";
 import { useAnalysisRunner } from "../hooks/use-analysis-runner";
-import { activeAnalyses, useAnalysisStore } from "../store/analysis-store";
+import {
+  activeAnalyses,
+  selectActiveQueue,
+  useAnalysisStore,
+} from "../store/analysis-store";
 import type { AnalysisQueueItem, OfferAnalysis } from "../types";
 import { AnalysisRunDetails } from "./analysis-run-details";
 import { MatchScoreBadge } from "./match-score-badge";
@@ -64,14 +68,13 @@ function AnalysisControls() {
     modelId,
     decisionModelId,
     userPrompt,
-    queuedKeys,
-    queueItems,
     concurrency,
     setConcurrency,
     setConfigOpen,
     clearCompleted,
     clearQueue,
   } = useAnalysisStore();
+  const { queuedKeys, queueItems } = useAnalysisStore(selectActiveQueue);
   const { hasApiKey } = useApiKey();
   const {
     status,
@@ -415,13 +418,12 @@ export function AnalysisWorkspace() {
   const state = useAnalysisStore();
   const {
     mode,
-    queuedKeys,
-    queueItems,
     lastOffersQuery,
     setConfigOpen,
     toggleQueueKey,
     removeFromQueue,
   } = state;
+  const { queuedKeys, queueItems } = selectActiveQueue(state);
   const activeAnalysesByKey = activeAnalyses(state);
   const { offersByKey, isLoadingOffers, analyzeSingle, status } =
     useAnalysisRunner();
