@@ -1,7 +1,30 @@
 import { randomUUID } from "node:crypto";
 import * as fs from "node:fs/promises";
 import path from "node:path";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { AnalysisCacheEntry } from "../repositories/analysis-cache-repository";
+
+let supabaseServerClient: SupabaseClient | undefined;
+
+export function isSupabaseConfigured(): boolean {
+  return Boolean(
+    process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY,
+  );
+}
+
+export function getSupabaseServerClient(): SupabaseClient | null {
+  const { SUPABASE_URL: url, SUPABASE_SERVICE_ROLE_KEY: serviceRoleKey } =
+    process.env;
+
+  if (!url || !serviceRoleKey) {
+    return null;
+  }
+
+  supabaseServerClient ??= createClient(url, serviceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  return supabaseServerClient;
+}
 
 /** The development cache file stores Live results indexed by cache key. */
 export type LocalAnalysisCacheFile = Record<string, AnalysisCacheEntry>;
