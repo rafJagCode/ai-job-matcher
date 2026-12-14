@@ -266,6 +266,15 @@ describe("LocalJsonDecisionCacheRepository", () => {
         [first.cacheKey]: first,
         [second.cacheKey]: second,
       });
+
+      await Promise.all([
+        firstRepository.pin(first.cacheKey),
+        secondRepository.set({ ...first, isPinned: false }),
+      ]);
+      expect(await secondRepository.get(first.cacheKey)).toEqual({
+        ...first,
+        isPinned: true,
+      });
     } finally {
       await rm(filePath, { force: true });
       await rmdir(directory);

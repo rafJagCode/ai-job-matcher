@@ -74,6 +74,32 @@ REVOKE ALL ON TABLE public.offers, public.analysis_cache, public.decision_cache
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
   public.offers, public.analysis_cache, public.decision_cache TO service_role;
 
+-- A concurrent non-owner upsert must preserve an existing owner pin.
+CREATE OR REPLACE FUNCTION public.preserve_cache_pin()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY INVOKER
+AS $$
+BEGIN
+  NEW.is_pinned := OLD.is_pinned OR NEW.is_pinned;
+  RETURN NEW;
+END;
+$$;
+
+REVOKE EXECUTE ON FUNCTION public.preserve_cache_pin()
+  FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.preserve_cache_pin() TO service_role;
+
+DROP TRIGGER IF EXISTS preserve_cache_pin ON public.analysis_cache;
+CREATE TRIGGER preserve_cache_pin
+  BEFORE UPDATE OF is_pinned ON public.analysis_cache
+  FOR EACH ROW EXECUTE FUNCTION public.preserve_cache_pin();
+
+DROP TRIGGER IF EXISTS preserve_cache_pin ON public.decision_cache;
+CREATE TRIGGER preserve_cache_pin
+  BEFORE UPDATE OF is_pinned ON public.decision_cache
+  FOR EACH ROW EXECUTE FUNCTION public.preserve_cache_pin();
+
 CREATE OR REPLACE FUNCTION public.prune_unpinned_cache(max_unpinned INTEGER DEFAULT 10000)
 RETURNS VOID
 LANGUAGE plpgsql
