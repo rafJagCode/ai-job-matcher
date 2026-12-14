@@ -9,6 +9,24 @@ AI Job Matcher combines deterministic job filtering with AI screening and match 
 - **AI configuration** includes separate editable analysis and screening prompts. The searchable model selectors use the dynamic OpenRouter catalog at `/api/models` for `structured_outputs` analysis models and `output_modalities=decisions` screening models.
 - **Demo Mode** uses built-in fixtures. **Live (BYOK)** uses your OpenRouter API key, held only in memory and sent via request headers for Live runs.
 
+## Screenshots
+
+### Offers dashboard
+
+![Dark-mode Offers dashboard with global analytics, decision screening, and match scores](docs/screenshots/offers-dashboard.png)
+
+### Analysis workspace
+
+![Analysis workspace with active AI configuration, completed match scores, and batch progress](docs/screenshots/analysis-workspace.png)
+
+### Offer drawer
+
+![Open offer drawer with Copy details, a match assessment, and Run details](docs/screenshots/offer-drawer.png)
+
+### Mobile offers
+
+![Mobile offers view with aligned mode and navigation tabs and stacked offer cards](docs/screenshots/mobile-offers.png)
+
 ## Getting Started
 
 ```bash
