@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  AlertCircle,
   AlertTriangle,
   ArrowDownWideNarrow,
   ArrowUpNarrowWide,
@@ -303,7 +304,6 @@ export function OffersFilters({
   decisionPassed,
   decisionFailed,
   decisionLastError,
-  decisionNeedsKeyConfiguration,
 }: OffersFiltersProps) {
   const searchRef = useRef<HTMLInputElement>(null);
   const [areFiltersOpen, setAreFiltersOpen] = useState(false);
@@ -333,6 +333,11 @@ export function OffersFilters({
   const SortIcon = sortDir === "asc" ? ArrowUpNarrowWide : ArrowDownWideNarrow;
   const isScreening = decisionStatus === "running";
   const needsKey = mode === "live" && !hasApiKey;
+  const decisionNotice = needsKey
+    ? "API key required."
+    : (decisionLastError ??
+      (decisionFailed > 0 ? "Decision screening failed." : null));
+  const DecisionNoticeIcon = needsKey ? AlertTriangle : AlertCircle;
   const decisionProcessed = decisionCompleted + decisionFailed;
   const decisionRejected = decisionCompleted - decisionPassed;
   const disableFilteredActions =
@@ -664,9 +669,9 @@ export function OffersFilters({
 
       <section
         aria-labelledby={screeningHeadingId}
-        className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t bg-muted/20 px-3 py-2.5 sm:px-5"
+        className="flex flex-col gap-x-4 gap-y-2 border-t bg-muted/20 px-3 py-2.5 sm:px-5 md:flex-row"
       >
-        <div className="min-w-0 basis-full space-y-1">
+        <div className="min-w-0 md:flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h3
               id={screeningHeadingId}
@@ -685,62 +690,45 @@ export function OffersFilters({
               {mode === "demo" ? "Demo" : decisionModelId}
             </Badge>
           </div>
-          <p className="text-xs text-muted-foreground">
+          <p className="mt-1 text-xs text-muted-foreground">
             Uses the decision model and screening prompt to mark filtered offers
             Pass or Reject before deep analysis.
           </p>
-        </div>
-        <div className="flex min-w-0 flex-1 basis-full flex-wrap items-center gap-x-3 gap-y-2 sm:basis-auto">
-          {needsKey && (
-            <div className="flex basis-full flex-wrap items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-900 dark:text-amber-300">
-              <AlertTriangle aria-hidden="true" className="size-4 shrink-0" />
-              <p role="status" className="min-w-36 flex-1">
-                Live decision screening requires an OpenRouter API key.
-              </p>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={onOpenConfig}
+          <div className="mt-2 flex flex-wrap items-center gap-2.5">
+            <Button
+              type="button"
+              variant={isScreening ? "outline" : "default"}
+              size="sm"
+              onClick={
+                isScreening ? onCancelDecisionScreening : onRunDecisionScreening
+              }
+              disabled={!isScreening && (disableFilteredActions || needsKey)}
+            >
+              {isScreening ? "Cancel" : "Run decision filter"}
+            </Button>
+            {decisionNotice && (
+              <div
+                className={cn(
+                  "inline-flex max-w-full min-w-0 flex-wrap items-center gap-2 rounded-md border px-2.5 py-1.5 text-xs",
+                  needsKey
+                    ? "border-amber-500/40 bg-amber-500/10 text-amber-900 dark:text-amber-300"
+                    : "border-destructive/50 bg-destructive/10 text-destructive",
+                )}
               >
-                Configure key
-              </Button>
-            </div>
-          )}
-          <Button
-            type="button"
-            variant={isScreening ? "outline" : "default"}
-            size="sm"
-            onClick={
-              isScreening ? onCancelDecisionScreening : onRunDecisionScreening
-            }
-            disabled={!isScreening && (disableFilteredActions || needsKey)}
-          >
-            {isScreening ? "Cancel" : "Run decision filter"}
-          </Button>
-          {isScreening ? (
-            <div className="w-full space-y-1.5 text-xs text-muted-foreground tabular-nums sm:w-auto">
-              <p role="status">
-                Screening {decisionProcessed} / {decisionTotal} ·{" "}
-                {decisionPassed} passed · {decisionRejected} rejected
-              </p>
-              <Progress
-                aria-label="Screening progress"
-                max={decisionTotal}
-                value={decisionProcessed}
-              />
-            </div>
-          ) : (
-            !needsKey &&
-            decisionLastError && (
-              <div className="flex min-w-0 basis-full flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs text-rose-800 dark:border-rose-400/25 dark:bg-rose-400/10 dark:text-rose-300">
-                <p role="alert" className="min-w-0 wrap-anywhere">
-                  {decisionLastError}
+                <p
+                  role={needsKey ? "status" : "alert"}
+                  className="flex min-w-0 items-center gap-2"
+                >
+                  <DecisionNoticeIcon
+                    aria-hidden="true"
+                    className="size-3.5 shrink-0"
+                  />
+                  <span className="wrap-anywhere">{decisionNotice}</span>
                 </p>
-                {mode === "live" && decisionNeedsKeyConfiguration && (
+                {mode === "live" && (
                   <Button
                     type="button"
-                    size="sm"
+                    size="xs"
                     variant="outline"
                     onClick={onOpenConfig}
                   >
@@ -748,13 +736,26 @@ export function OffersFilters({
                   </Button>
                 )}
               </div>
-            )
-          )}
+            )}
+            {isScreening && (
+              <div className="w-full space-y-1.5 text-xs text-muted-foreground tabular-nums sm:w-auto">
+                <p role="status">
+                  Screening {decisionProcessed} / {decisionTotal} ·{" "}
+                  {decisionPassed} passed · {decisionRejected} rejected
+                </p>
+                <Progress
+                  aria-label="Screening progress"
+                  max={decisionTotal}
+                  value={decisionProcessed}
+                />
+              </div>
+            )}
+          </div>
         </div>
         <div
           role="group"
           aria-label="Decision"
-          className="ml-auto flex w-full items-center gap-0.5 rounded-full border bg-muted p-0.5 sm:w-auto"
+          className="flex max-w-full flex-wrap items-center gap-0.5 rounded-full border bg-muted p-0.5 md:shrink-0 md:self-start"
         >
           {decisionOptions.map(({ value, label }) => (
             <Button
@@ -764,7 +765,7 @@ export function OffersFilters({
               variant="ghost"
               className={cn(
                 segmentedButtonClass,
-                "flex-1 px-1.5 sm:flex-none sm:px-2",
+                "flex-1 px-1.5 md:flex-none md:px-2",
               )}
               aria-pressed={filters.decisionFilter === value}
               onClick={() =>

@@ -76,19 +76,18 @@ it("warns and disables Live decision screening when an API key is missing", asyn
   const user = userEvent.setup();
   renderFilters({ mode: "live", hasApiKey: false, onOpenConfig });
 
+  const runButton = screen.getByRole("button", { name: "Run decision filter" });
   const warning = screen.getByRole("status");
-  expect(warning).toHaveTextContent(
-    "Live decision screening requires an OpenRouter API key.",
-  );
+  expect(warning).toHaveTextContent("API key required.");
+  expect(runButton.nextElementSibling).toBe(warning.parentElement);
   expect(warning.parentElement).toHaveClass(
+    "inline-flex",
     "border-amber-500/40",
     "bg-amber-500/10",
     "dark:text-amber-300",
   );
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-  expect(
-    screen.getByRole("button", { name: "Run decision filter" }),
-  ).toBeDisabled();
+  expect(runButton).toBeDisabled();
   await user.click(screen.getByRole("button", { name: "Configure key" }));
   expect(onOpenConfig).toHaveBeenCalledTimes(1);
 });
@@ -111,12 +110,36 @@ it("shows a runtime alert if OpenRouter rejects a configured key", () => {
     hasApiKey: true,
     decisionFailed: 1,
     decisionLastError: "OpenRouter rejected the API key.",
-    decisionNeedsKeyConfiguration: true,
   });
 
+  const runButton = screen.getByRole("button", { name: "Run decision filter" });
+  const alert = screen.getByRole("alert");
   expect(screen.queryByRole("status")).not.toBeInTheDocument();
-  expect(screen.getByRole("alert")).toHaveTextContent(
-    "OpenRouter rejected the API key.",
+  expect(alert).toHaveTextContent("OpenRouter rejected the API key.");
+  expect(runButton.nextElementSibling).toBe(alert.parentElement);
+  expect(alert.parentElement).toHaveClass(
+    "inline-flex",
+    "border-destructive/50",
+    "bg-destructive/10",
   );
   expect(screen.getByRole("button", { name: "Configure key" })).toBeVisible();
+});
+
+it("keeps a failure with no error message beside Cancel during screening", () => {
+  renderFilters({
+    decisionStatus: "running",
+    decisionTotal: 2,
+    decisionFailed: 1,
+  });
+
+  const cancelButton = screen.getByRole("button", { name: "Cancel" });
+  const alert = screen.getByRole("alert");
+  expect(alert).toHaveTextContent("Decision screening failed.");
+  expect(cancelButton.nextElementSibling).toBe(alert.parentElement);
+  expect(
+    screen.getByRole("progressbar", { name: "Screening progress" }),
+  ).toBeVisible();
+  expect(
+    screen.queryByRole("button", { name: "Configure key" }),
+  ).not.toBeInTheDocument();
 });
