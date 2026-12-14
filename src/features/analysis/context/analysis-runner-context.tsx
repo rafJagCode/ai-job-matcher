@@ -63,7 +63,8 @@ export const AnalysisRunnerContext =
   createContext<UseAnalysisRunnerResult | null>(null);
 
 export function AnalysisRunnerProvider({ children }: { children: ReactNode }) {
-  const { apiKey, hasApiKey } = useApiKey();
+  const { apiKey } = useApiKey();
+  const keyWasConfigured = useRef(false);
   const { offersByKey, isLoadingOffers } = useOffersLookup();
   const activeOfferKeys = useMemo(
     () => Object.keys(offersByKey) as OfferKey[],
@@ -73,15 +74,16 @@ export function AnalysisRunnerProvider({ children }: { children: ReactNode }) {
   const decisionScreening = useDecisionScreening(activeOfferKeys);
 
   useEffect(() => {
-    if (!hasApiKey) return;
+    if (!apiKey && !keyWasConfigured.current) return;
+    keyWasConfigured.current = Boolean(apiKey);
 
-    const { lastError, decisionLastError, queueItems } =
+    const { lastError, decisionStatus, queueItems } =
       useAnalysisStore.getState();
-    if (lastError === null && decisionLastError === null) return;
 
-    const updatedItems = { ...queueItems };
+    let updatedItems = queueItems;
     if (lastError !== null) {
       // Return offers blocked by the previous key to the pending queue.
+      updatedItems = { ...queueItems };
       for (const item of Object.values(queueItems)) {
         if (item.status === "error" && item.error === lastError) {
           updatedItems[item.offerKey] = {
@@ -97,9 +99,16 @@ export function AnalysisRunnerProvider({ children }: { children: ReactNode }) {
       queueItems: updatedItems,
       lastError: null,
       decisionLastError: null,
+      decisionFailed: 0,
       decisionNeedsKeyConfiguration: false,
+      ...(decisionStatus !== "running" && {
+        decisionStatus: "idle",
+        decisionTotal: 0,
+        decisionCompleted: 0,
+        decisionPassed: 0,
+      }),
     });
-  }, [apiKey, hasApiKey]);
+  }, [apiKey]);
 
   return (
     <AnalysisRunnerContext.Provider

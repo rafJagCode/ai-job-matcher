@@ -346,6 +346,51 @@ describe("useAnalysisRunner", () => {
     });
   });
 
+  it("clears failed decision screening immediately when replacing an invalid API key", async () => {
+    const error = "OpenRouter rejected the API key.";
+    mockLiveRequests(
+      (key) => successfulAnalysis(key),
+      (key) =>
+        key === firstKey
+          ? Response.json(liveDecision(key))
+          : Response.json({ error, code: "INVALID_API_KEY" }, { status: 401 }),
+    );
+    const store = useAnalysisStore.getState();
+    store.setMode("live");
+    store.setConcurrency(1);
+    const { result } = renderHook(useRunnerAndApiKey, createHarness());
+    await waitFor(() =>
+      expect(result.current.runner.isLoadingOffers).toBe(false),
+    );
+
+    act(() => result.current.key.setApiKey("sk-bad-key"));
+    await act(() =>
+      result.current.runner.runDecisionScreening([firstKey, secondKey]),
+    );
+    expect(result.current.runner).toMatchObject({
+      decisionStatus: "completed",
+      decisionTotal: 2,
+      decisionCompleted: 1,
+      decisionPassed: 1,
+      decisionFailed: 1,
+      decisionLastError: error,
+      decisionNeedsKeyConfiguration: true,
+    });
+
+    act(() => result.current.key.setApiKey("sk-new-key"));
+
+    expect(result.current.runner).toMatchObject({
+      decisionStatus: "idle",
+      decisionTotal: 0,
+      decisionCompleted: 0,
+      decisionPassed: 0,
+      decisionFailed: 0,
+      decisionLastError: null,
+      decisionNeedsKeyConfiguration: false,
+      activeDecisionsByKey: { [firstKey]: liveDecision(firstKey) },
+    });
+  });
+
   it("screens each uncached Live offer once and retries a rate-limited request", async () => {
     const decide = vi
       .fn()
