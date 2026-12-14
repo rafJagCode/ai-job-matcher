@@ -336,7 +336,9 @@ export function ByokKeyDialog({
           <DialogDescription className="leading-relaxed">
             Your OpenRouter API key stays in React memory for this tab. The app
             never stores it in localStorage, sessionStorage, the database, or
-            logs. It is sent only during live analysis requests.
+            logs. It is sent only during live execution requests. Prompts and AI
+            results are stored server-side under a shared SHA-256 cache key so
+            identical runs can reuse results without extra OpenRouter charges.
           </DialogDescription>
           {mode === "demo" && (
             <p className="rounded-lg bg-muted px-3 py-2 text-xs leading-relaxed text-muted-foreground">
