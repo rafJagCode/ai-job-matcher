@@ -24,5 +24,4 @@ jobs:
 
           curl --head --fail --silent --show-error --output /dev/null --max-time 15 \
             --header "apikey: $SUPABASE_SERVICE_ROLE_KEY" \
-            --header "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
             "${SUPABASE_URL%/}/rest/v1/offers?select=id&limit=1"
