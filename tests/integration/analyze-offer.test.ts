@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
+import { createHash } from "node:crypto";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ANALYSIS_SCHEMA_VERSION,
   DEFAULT_OPENROUTER_MODEL_ID,
@@ -143,6 +144,9 @@ function makeDeps(
     set: vi.fn<AnalysisCacheRepository["set"]>(async (entry) => {
       cacheByKey.set(entry.cacheKey, entry);
     }),
+    pin: vi
+      .fn<NonNullable<AnalysisCacheRepository["pin"]>>()
+      .mockResolvedValue(undefined),
   } satisfies AnalysisCacheRepository;
   const callModel = vi
     .fn<typeof callOpenRouterAnalysis>()
@@ -152,6 +156,14 @@ function makeDeps(
 }
 
 describe("analyzeSingleOffer", () => {
+  beforeEach(() => {
+    vi.stubEnv("OWNER_KEY_HASH", undefined);
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it.each(requestsWithoutAnApiKey)(
     "returns a Live cache hit with $label and skips the model",
     async ({ input }) => {
@@ -204,7 +216,43 @@ describe("analyzeSingleOffer", () => {
       userPrompt: request.userPrompt,
       result: modelResult,
       createdAt: analysis.analyzedAt,
+      isPinned: false,
     });
+  });
+
+  it("pins a cache miss for the owner API key", async () => {
+    const apiKey = "owner-api-key";
+    vi.stubEnv(
+      "OWNER_KEY_HASH",
+      createHash("sha256").update(apiKey).digest("hex"),
+    );
+    const deps = makeDeps([offer]);
+
+    await analyzeSingleOffer({ ...request, apiKey }, deps);
+
+    expect(deps.cacheRepository.set).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ cacheKey: expectedCacheKey(), isPinned: true }),
+    );
+  });
+
+  it("pins a previously unpinned cache hit for the owner API key", async () => {
+    const apiKey = "owner-api-key";
+    vi.stubEnv(
+      "OWNER_KEY_HASH",
+      createHash("sha256").update(apiKey).digest("hex"),
+    );
+    const entry = makeCacheEntry();
+    const deps = makeDeps([offer], [entry]);
+
+    await expect(
+      analyzeSingleOffer({ ...request, apiKey }, deps),
+    ).resolves.toMatchObject({
+      cached: true,
+    });
+    expect(deps.cacheRepository.pin).toHaveBeenCalledExactlyOnceWith(
+      entry.cacheKey,
+    );
+    expect(deps.callModel).not.toHaveBeenCalled();
   });
 
   it.each(requestsWithoutAnApiKey)(

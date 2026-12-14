@@ -10,6 +10,7 @@ import type {
 } from "@/features/analysis/types";
 import { OfferKeySchema } from "@/features/offers/schemas";
 import type { UnifiedOffer } from "@/features/offers/types";
+import { isOwnerApiKey } from "../db/client";
 import {
   getDecisionCacheRepository,
   type DecisionCacheEntry,
@@ -72,6 +73,7 @@ export async function decideSingleOffer(
   deps: DecideOfferDeps = {},
 ): Promise<OfferDecision> {
   const { decisionPrompt, modelId, signal } = input;
+  const owner = isOwnerApiKey(input.apiKey);
   const offerRepository = deps.offerRepository ?? getOfferRepository();
   const key = OfferKeySchema.safeParse(input.offerKey);
   const offer = key.success
@@ -90,6 +92,9 @@ export async function decideSingleOffer(
   const cacheKey = getCacheKey(offer, input);
   const cachedEntry = await cacheRepository.get(cacheKey);
   if (cachedEntry) {
+    if (owner && !cachedEntry.isPinned && cacheRepository.pin) {
+      await cacheRepository.pin(cacheKey);
+    }
     return toOfferDecision(offerKey, cachedEntry, true);
   }
 
@@ -119,6 +124,7 @@ export async function decideSingleOffer(
     decision,
     probability,
     createdAt: new Date().toISOString(),
+    isPinned: owner,
   };
 
   await cacheRepository.set(entry);

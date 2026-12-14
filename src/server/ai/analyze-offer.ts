@@ -10,6 +10,7 @@ import type {
   OpenRouterModelId,
 } from "@/features/analysis/types";
 import type { OfferKey, UnifiedOffer } from "@/features/offers/types";
+import { isOwnerApiKey } from "../db/client";
 import {
   getAnalysisCacheRepository,
   type AnalysisCacheEntry,
@@ -100,6 +101,7 @@ export async function analyzeSingleOffer(
   deps: AnalyzeOfferDeps = {},
 ): Promise<OfferAnalysis> {
   const { offerKey, userPrompt, modelId, signal } = input;
+  const owner = isOwnerApiKey(input.apiKey);
   const offerRepository = deps.offerRepository ?? getOfferRepository();
   const offer = await offerRepository.getOfferByKey(offerKey);
 
@@ -114,6 +116,9 @@ export async function analyzeSingleOffer(
   const cacheKey = getCacheKey(offer, input);
   const cachedEntry = await cacheRepository.get(cacheKey);
   if (cachedEntry) {
+    if (owner && !cachedEntry.isPinned && cacheRepository.pin) {
+      await cacheRepository.pin(cacheKey);
+    }
     return toOfferAnalysis(offerKey, cachedEntry, true, userPrompt);
   }
 
@@ -144,6 +149,7 @@ export async function analyzeSingleOffer(
     userPrompt,
     result,
     createdAt: new Date().toISOString(),
+    isPinned: owner,
   };
 
   await cacheRepository.set(entry);

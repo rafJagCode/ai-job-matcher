@@ -1,7 +1,8 @@
+import { createHash } from "node:crypto";
 import { mkdtemp, rm, rmdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   DECISION_SCHEMA_VERSION,
   DEFAULT_DECISION_MODEL_ID,
@@ -118,6 +119,9 @@ function makeDeps(
     set: vi.fn<DecisionCacheRepository["set"]>(async (entry) => {
       entriesByKey.set(entry.cacheKey, entry);
     }),
+    pin: vi
+      .fn<NonNullable<DecisionCacheRepository["pin"]>>()
+      .mockResolvedValue(undefined),
   } satisfies DecisionCacheRepository;
   const callDecisionModel = vi
     .fn<typeof callOpenRouterDecision>()
@@ -127,6 +131,14 @@ function makeDeps(
 }
 
 describe("decideSingleOffer", () => {
+  beforeEach(() => {
+    vi.stubEnv("OWNER_KEY_HASH", undefined);
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it("returns a cache hit without an API key", async () => {
     const entry = makeCacheEntry();
     const deps = makeDeps([offer], [entry]);
@@ -164,7 +176,46 @@ describe("decideSingleOffer", () => {
     expect(deps.cacheRepository.set).toHaveBeenCalledExactlyOnceWith({
       ...makeCacheEntry(),
       createdAt: result.decidedAt,
+      isPinned: false,
     });
+  });
+
+  it("pins a cache miss for the owner API key", async () => {
+    const apiKey = "owner-api-key";
+    vi.stubEnv(
+      "OWNER_KEY_HASH",
+      createHash("sha256").update(apiKey).digest("hex"),
+    );
+    const deps = makeDeps();
+
+    await decideSingleOffer({ ...request, apiKey }, deps);
+
+    expect(deps.cacheRepository.set).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        cacheKey: makeCacheEntry().cacheKey,
+        isPinned: true,
+      }),
+    );
+  });
+
+  it("pins a previously unpinned cache hit for the owner API key", async () => {
+    const apiKey = "owner-api-key";
+    vi.stubEnv(
+      "OWNER_KEY_HASH",
+      createHash("sha256").update(apiKey).digest("hex"),
+    );
+    const entry = { ...makeCacheEntry(), isPinned: false };
+    const deps = makeDeps([offer], [entry]);
+
+    await expect(
+      decideSingleOffer({ ...request, apiKey }, deps),
+    ).resolves.toMatchObject({
+      cached: true,
+    });
+    expect(deps.cacheRepository.pin).toHaveBeenCalledExactlyOnceWith(
+      entry.cacheKey,
+    );
+    expect(deps.callDecisionModel).not.toHaveBeenCalled();
   });
 
   it.each([
