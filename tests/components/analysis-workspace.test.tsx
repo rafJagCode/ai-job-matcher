@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
+  act,
   cleanup,
   render,
   screen,
@@ -244,10 +245,48 @@ describe("Analysis workspace", () => {
     expect(table.getByText(second.title)).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Clear all" }));
     expect(useAnalysisStore.getState().queuedKeys).toEqual([]);
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Browse offers" })).toHaveAttribute(
       "href",
       "/",
     );
+  });
+
+  it("displays current queue progress after clearing pending offers and removing a success", async () => {
+    const store = useAnalysisStore.getState();
+    const offers = MOCK_OFFERS.filter(
+      (offer) => !INITIAL_DEMO_ANALYZED_KEYS.includes(getOfferKey(offer)),
+    ).slice(0, 12);
+    const [firstOffer] = offers;
+    if (!firstOffer) throw new Error("Expected offer fixtures.");
+    const keys = offers.map(getOfferKey);
+    store.addToQueue(keys);
+    const items = store.startBatch(keys, []);
+    for (const item of items.slice(0, 7)) {
+      store.completeAnalysis(
+        { ...result, offerKey: item.offerKey },
+        item,
+        true,
+      );
+    }
+    store.setRunnerStatus("completed");
+    const user = renderWorkspace();
+    const table = within(
+      await screen.findByRole("table", { name: "Queued offers" }),
+    );
+    expect(screen.getByText("7 / 12 succeeded")).toBeVisible();
+
+    act(() => store.clearPending());
+    expect(screen.getByText("7 / 7 succeeded")).toBeVisible();
+    expect(screen.getByRole("progressbar")).toHaveAttribute(
+      "aria-valuenow",
+      "100",
+    );
+
+    await user.click(
+      table.getByRole("button", { name: `Remove ${firstOffer.title}` }),
+    );
+    expect(screen.getByText("6 / 6 succeeded")).toBeVisible();
   });
 
   it("opens the shared key dialog from a Live API alert even without individual failures", async () => {

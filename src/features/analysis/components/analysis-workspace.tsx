@@ -99,6 +99,9 @@ function AnalysisControls() {
     Done: completedCount - cached,
     Failed: failedCount,
   };
+  const progressTotal = running && batchTotal > 0 ? batchTotal : counts.Total;
+  const progressSucceeded =
+    running && batchTotal > 0 ? batchSucceeded : completedCount;
   const configureKey = (
     <Button variant="outline" size="sm" onClick={() => setConfigOpen(true)}>
       Configure key
@@ -263,17 +266,17 @@ function AnalysisControls() {
           </Button>
         </div>
       </div>
-      {(running || batchTotal > 0) && (
+      {counts.Total > 0 && (
         <div className="space-y-2">
           <p className="flex justify-between text-xs font-medium tabular-nums">
             <span>Progress</span>
             <span>
-              {batchSucceeded} / {batchTotal} succeeded
+              {progressSucceeded} / {progressTotal} succeeded
             </span>
           </p>
           <Progress
             aria-label="Analysis progress"
-            value={batchTotal ? (batchSucceeded / batchTotal) * 100 : 0}
+            value={(progressSucceeded / progressTotal) * 100}
           />
         </div>
       )}

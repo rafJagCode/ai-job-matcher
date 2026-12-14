@@ -48,6 +48,12 @@ const initialDecisionRunnerState: DecisionRunnerState = {
   decisionNeedsKeyConfiguration: false,
 };
 
+const emptyBatch = {
+  batchTotal: 0,
+  batchSucceeded: 0,
+  batchSucceededKeys: [] as OfferKey[],
+};
+
 export type AnalysisStoreState = DecisionRunnerState & {
   mode: AiMode;
   modelId: OpenRouterModelId;
@@ -68,6 +74,7 @@ export type AnalysisStoreState = DecisionRunnerState & {
   runnerStatus: AnalysisRunnerStatus;
   batchTotal: number;
   batchSucceeded: number;
+  batchSucceededKeys: OfferKey[];
   lastError: string | null;
 };
 
@@ -88,7 +95,10 @@ export type AnalysisStoreActions = {
   setLastOffersQuery: (query: string) => void;
   setConcurrency: (concurrency: number) => void;
   setConfigOpen: (open: boolean) => void;
-  startBatch: (keys: OfferKey[], succeeded: number) => AnalysisQueueItem[];
+  startBatch: (
+    keys: OfferKey[],
+    batchSucceededKeys: OfferKey[],
+  ) => AnalysisQueueItem[];
   setRunnerStatus: (status: AnalysisRunnerStatus) => void;
   setLastError: (message: string | null) => void;
   setQueueItemState: (key: OfferKey, item: AnalysisQueueItem) => void;
@@ -199,8 +209,7 @@ const createAnalysisState: StateCreator<AnalysisStore> = (set, get) => ({
   isConfigOpen: false,
   lastOffersQuery: "",
   runnerStatus: "idle",
-  batchTotal: 0,
-  batchSucceeded: 0,
+  ...emptyBatch,
   lastError: null,
   ...initialDecisionRunnerState,
 
@@ -211,8 +220,7 @@ const createAnalysisState: StateCreator<AnalysisStore> = (set, get) => ({
         : {
             mode,
             runnerStatus: "idle",
-            batchTotal: 0,
-            batchSucceeded: 0,
+            ...emptyBatch,
             lastError: null,
             ...initialDecisionRunnerState,
             queueItems: createQueueItems(state.queuedKeys),
@@ -268,15 +276,23 @@ const createAnalysisState: StateCreator<AnalysisStore> = (set, get) => ({
       if (!state.queuedKeys.includes(key)) return state;
 
       const queue = withoutQueueItem(state, key);
+      if (queue.queuedKeys.length === 0) {
+        return {
+          ...queue,
+          ...emptyBatch,
+          runnerStatus: "idle",
+          lastError: null,
+        };
+      }
+
+      const batchSucceededKeys = state.batchSucceededKeys.filter(
+        (succeededKey) => succeededKey !== key,
+      );
       return {
         ...queue,
-        ...(queue.queuedKeys.length === 0 &&
-          state.runnerStatus !== "running" && {
-            runnerStatus: "idle",
-            batchTotal: 0,
-            batchSucceeded: 0,
-            lastError: null,
-          }),
+        batchTotal: Math.max(batchSucceededKeys.length, state.batchTotal - 1),
+        batchSucceeded: batchSucceededKeys.length,
+        batchSucceededKeys,
       };
     }),
   toggleQueueKey: (key) => {
@@ -289,8 +305,7 @@ const createAnalysisState: StateCreator<AnalysisStore> = (set, get) => ({
       queuedKeys: [],
       queueItems: {},
       runnerStatus: "idle",
-      batchTotal: 0,
-      batchSucceeded: 0,
+      ...emptyBatch,
       lastError: null,
     }),
   clearCompleted: () =>
@@ -301,19 +316,39 @@ const createAnalysisState: StateCreator<AnalysisStore> = (set, get) => ({
         delete queueItems[key];
         return false;
       });
-      if (queuedKeys.length === state.queuedKeys.length) return state;
-      return { queuedKeys, queueItems };
+      return {
+        queuedKeys,
+        queueItems,
+        ...emptyBatch,
+        runnerStatus:
+          queuedKeys.length === 0 || state.runnerStatus !== "running"
+            ? "idle"
+            : "running",
+      };
     }),
   clearPending: () =>
     set((state) => {
       const pendingKeys = new Set(getPendingQueuedKeys(state));
-      if (pendingKeys.size === 0) return state;
-
       const queueItems = { ...state.queueItems };
       for (const key of pendingKeys) delete queueItems[key];
+      const queuedKeys = state.queuedKeys.filter(
+        (key) => !pendingKeys.has(key),
+      );
+      if (queuedKeys.length === 0) {
+        return { queuedKeys, queueItems, ...emptyBatch, runnerStatus: "idle" };
+      }
+
+      const batchSucceededKeys = state.batchSucceededKeys.filter(
+        (key) => !pendingKeys.has(key),
+      );
       return {
-        queuedKeys: state.queuedKeys.filter((key) => !pendingKeys.has(key)),
+        queuedKeys,
         queueItems,
+        ...(state.batchTotal > 0 && {
+          batchTotal: queuedKeys.length,
+          batchSucceeded: batchSucceededKeys.length,
+          batchSucceededKeys,
+        }),
       };
     }),
   setLastOffersQuery: (lastOffersQuery) => set({ lastOffersQuery }),
@@ -327,12 +362,13 @@ const createAnalysisState: StateCreator<AnalysisStore> = (set, get) => ({
           ),
     }),
   setConfigOpen: (isConfigOpen) => set({ isConfigOpen }),
-  startBatch: (keys, batchSucceeded) => {
+  startBatch: (keys, batchSucceededKeys) => {
     const items = createQueueItems(keys);
     set((state) => ({
       queueItems: { ...state.queueItems, ...items },
-      batchTotal: batchSucceeded + keys.length,
-      batchSucceeded,
+      batchTotal: batchSucceededKeys.length + keys.length,
+      batchSucceeded: batchSucceededKeys.length,
+      batchSucceededKeys,
       runnerStatus: "running",
       lastError: null,
     }));
@@ -406,10 +442,17 @@ const createAnalysisState: StateCreator<AnalysisStore> = (set, get) => ({
         item && state.queueItems[key] === item
           ? { offerKey: item.offerKey, status: "success", error: null }
           : undefined;
+      const batchSucceeded = state.batchSucceeded + 1;
       return {
         [results]: { ...state[results], [key]: analysis },
         ...(success && { queueItems: { ...state.queueItems, [key]: success } }),
-        ...(fromBatch && { batchSucceeded: state.batchSucceeded + 1 }),
+        ...(fromBatch &&
+          success &&
+          state.batchTotal > 0 && {
+            batchTotal: Math.max(state.batchTotal, batchSucceeded),
+            batchSucceeded,
+            batchSucceededKeys: [...state.batchSucceededKeys, success.offerKey],
+          }),
         ...(!fromBatch &&
           success &&
           state.queuedKeys.every(

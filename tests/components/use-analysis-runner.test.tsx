@@ -932,4 +932,39 @@ describe("useAnalysisRunner", () => {
       thirdKey,
     ]);
   });
+
+  it.each(["Clear pending", "Remove"])(
+    "skips unstarted Live requests after %s during a batch",
+    async (action) => {
+      const requestStarted = Promise.withResolvers<void>();
+      const firstResponse = Promise.withResolvers<Response>();
+      const analyze = vi.fn((key: OfferKey) => {
+        if (key !== firstKey) return successfulAnalysis(key);
+        requestStarted.resolve();
+        return firstResponse.promise;
+      });
+      mockLiveRequests(analyze);
+      const { result } = await renderLiveRunner(1);
+
+      await act(async () => {
+        const batch = result.current.run();
+        await requestStarted.promise;
+        const store = useAnalysisStore.getState();
+        if (action === "Clear pending") store.clearPending();
+        else store.removeFromQueue(secondKey);
+        firstResponse.resolve(successfulAnalysis(firstKey));
+        await batch;
+      });
+
+      const remainingKeys =
+        action === "Clear pending" ? [firstKey] : [firstKey, thirdKey];
+      expect(analyze.mock.calls.map(([key]) => key)).toEqual(remainingKeys);
+      expect(useAnalysisStore.getState()).toMatchObject({
+        queuedKeys: remainingKeys,
+        runnerStatus: "completed",
+        batchTotal: remainingKeys.length,
+        batchSucceeded: remainingKeys.length,
+      });
+    },
+  );
 });

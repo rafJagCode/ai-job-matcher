@@ -136,6 +136,8 @@ describe("clearCompleted", () => {
       const inactive = "justjoin:inactive";
       store.setMode(mode);
       store.addToQueue([success, ...remaining, analyzed, inactive]);
+      store.startBatch(remaining, [success]);
+      store.setRunnerStatus("completed");
       store.setQueueItemState(success, {
         offerKey: success,
         status: "success",
@@ -162,7 +164,12 @@ describe("clearCompleted", () => {
       store.clearCompleted();
 
       const kept = [...remaining, inactive];
-      expect(useAnalysisStore.getState().queuedKeys).toEqual(kept);
+      expect(useAnalysisStore.getState()).toMatchObject({
+        queuedKeys: kept,
+        batchTotal: 0,
+        batchSucceeded: 0,
+        runnerStatus: "idle",
+      });
       expect(useAnalysisStore.getState().queueItems).toEqual(
         Object.fromEntries(kept.map((key) => [key, before[key]])),
       );
@@ -171,6 +178,57 @@ describe("clearCompleted", () => {
 });
 
 describe("clearPending", () => {
+  it("keeps seven succeeded offers and synchronizes a twelve-offer batch", async () => {
+    const { useAnalysisStore } =
+      await import("@/features/analysis/store/analysis-store");
+    const fixture = DEMO_ANALYSES[offerKey];
+    if (!fixture) throw new Error("Expected a Demo fixture.");
+    const keys = Array.from(
+      { length: 12 },
+      (_, index): OfferKey => `justjoin:batch-${index}`,
+    );
+    const store = useAnalysisStore.getState();
+    store.addToQueue(keys);
+    const items = store.startBatch(keys, []);
+    for (const item of items.slice(0, 7)) {
+      store.completeAnalysis(
+        { ...fixture, offerKey: item.offerKey },
+        item,
+        true,
+      );
+    }
+    store.setRunnerStatus("completed");
+    expect(useAnalysisStore.getState()).toMatchObject({
+      batchTotal: 12,
+      batchSucceeded: 7,
+    });
+
+    store.clearPending();
+
+    expect(useAnalysisStore.getState()).toMatchObject({
+      queuedKeys: keys.slice(0, 7),
+      batchTotal: 7,
+      batchSucceeded: 7,
+    });
+  });
+
+  it("resets progress when clearing the last pending offer", async () => {
+    const { useAnalysisStore } =
+      await import("@/features/analysis/store/analysis-store");
+    const store = useAnalysisStore.getState();
+    store.addToQueue([secondKey]);
+    store.startBatch([secondKey], []);
+    store.clearPending();
+
+    expect(useAnalysisStore.getState()).toMatchObject({
+      queuedKeys: [],
+      queueItems: {},
+      batchTotal: 0,
+      batchSucceeded: 0,
+      runnerStatus: "idle",
+    });
+  });
+
   it.each(["demo", "live"] as const)(
     "keeps running items and offers analyzed in %s mode",
     async (mode) => {
@@ -237,4 +295,45 @@ describe("clearPending", () => {
       expect(getPendingQueuedKeys(after)).toEqual([]);
     },
   );
+});
+
+describe("removeFromQueue", () => {
+  it("updates the batch for pending and succeeded removals and resets after the last removal", async () => {
+    const { useAnalysisStore } =
+      await import("@/features/analysis/store/analysis-store");
+    const fixture = DEMO_ANALYSES[offerKey];
+    if (!fixture) throw new Error("Expected a Demo fixture.");
+    const cachedKey = "justjoin:cached";
+    const store = useAnalysisStore.getState();
+    store.addToQueue([offerKey, secondKey, cachedKey]);
+    store.setDemoAnalysis(cachedKey, { ...fixture, offerKey: cachedKey });
+    const [item] = store.startBatch([offerKey, secondKey], []);
+    store.completeAnalysis(fixture, item, true);
+
+    store.removeFromQueue(secondKey);
+    expect(useAnalysisStore.getState()).toMatchObject({
+      queuedKeys: [offerKey, cachedKey],
+      batchTotal: 1,
+      batchSucceeded: 1,
+    });
+
+    store.removeFromQueue(offerKey);
+    expect(useAnalysisStore.getState()).toMatchObject({
+      queuedKeys: [cachedKey],
+      batchTotal: 0,
+      batchSucceeded: 0,
+    });
+
+    store.removeFromQueue(cachedKey);
+    expect(useAnalysisStore.getState()).toMatchObject({
+      queuedKeys: [],
+      queueItems: {},
+      batchTotal: 0,
+      batchSucceeded: 0,
+      runnerStatus: "idle",
+    });
+    expect(useAnalysisStore.getState().demoAnalysesByKey[offerKey]).toBe(
+      fixture,
+    );
+  });
 });

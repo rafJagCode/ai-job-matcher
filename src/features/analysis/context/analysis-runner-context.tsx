@@ -395,13 +395,16 @@ function useRunnerController(activeOfferKeys: OfferKey[]) {
     const { signal } = controller;
     abortController.current = controller;
     userCancelledRef.current = false;
-    const succeeded =
+    const succeededKeys =
       wasCancelled && !onlyFailed
-        ? Math.min(state.batchSucceeded, state.queuedKeys.length - keys.length)
-        : 0;
-    const items = state.startBatch(keys, succeeded);
+        ? state.batchSucceededKeys.filter((key) => Boolean(results[key]))
+        : [];
+    const items = state.startBatch(keys, succeededKeys);
     try {
       await runWorkerPool(items, state.concurrency, signal, async (item) => {
+        if (!useAnalysisStore.getState().queuedKeys.includes(item.offerKey))
+          return;
+
         const runningItem = updateQueueItem(item, "running");
         if (!runningItem) return;
 
@@ -449,9 +452,8 @@ function useRunnerController(activeOfferKeys: OfferKey[]) {
         } else if (
           current.queuedKeys.every((key) => isCompleted(current, key))
         ) {
-          const allSucceeded = current.batchSucceeded === current.batchTotal;
-          current.setRunnerStatus(allSucceeded ? "completed" : "idle");
-          if (allSucceeded) {
+          current.setRunnerStatus("completed");
+          if (current.batchSucceeded > 0) {
             const count = current.batchSucceeded;
             toast.success(
               `Analyzed ${count} ${count === 1 ? "offer" : "offers"}. Queue complete!`,
