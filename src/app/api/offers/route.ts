@@ -9,12 +9,18 @@ import {
 } from "@/features/offers/filtering";
 import { OfferQuerySchema } from "@/features/offers/schemas";
 import { getOfferRepository } from "@/server/repositories/offer-repository";
+import { getRateLimitResponse } from "@/server/security/rate-limit";
 
 const OffersRequestSchema = OfferQuerySchema.extend({
   all: z.boolean().default(false),
 });
 
 export async function GET(request: Request) {
+  const rateLimitResponse = getRateLimitResponse(request, "/api/offers", 120);
+  if (rateLimitResponse) {
+    return rateLimitResponse;
+  }
+
   const { searchParams } = new URL(request.url);
   const getString = (name: string) => searchParams.get(name) ?? undefined;
   const getArray = (name: string) =>

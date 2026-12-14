@@ -10,6 +10,7 @@ import {
   OpenRouterError,
   type OpenRouterErrorCode,
 } from "@/server/ai/openrouter";
+import { getRateLimitResponse } from "@/server/security/rate-limit";
 
 const domainErrorStatus: Record<AnalyzeOfferDomainErrorCode, number> = {
   OFFER_NOT_FOUND: 404,
@@ -27,6 +28,11 @@ const openRouterErrorStatus: Record<OpenRouterErrorCode, number> = {
 };
 
 export async function POST(request: Request) {
+  const rateLimitResponse = getRateLimitResponse(request, "/api/analyze", 60);
+  if (rateLimitResponse) {
+    return rateLimitResponse;
+  }
+
   let body: unknown;
   try {
     body = await request.json();

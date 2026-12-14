@@ -1,8 +1,18 @@
 import { NextResponse } from "next/server";
 import { AnalyzeStatusRequestSchema } from "@/features/analysis/schemas";
 import { getAnalysisCacheStatus } from "@/server/ai/analyze-offer";
+import { getRateLimitResponse } from "@/server/security/rate-limit";
 
 export async function POST(request: Request) {
+  const rateLimitResponse = getRateLimitResponse(
+    request,
+    "/api/analyze/status",
+    120,
+  );
+  if (rateLimitResponse) {
+    return rateLimitResponse;
+  }
+
   let body: unknown;
   try {
     body = await request.json();

@@ -1,8 +1,18 @@
 import { NextResponse } from "next/server";
 import { DecideStatusRequestSchema } from "@/features/analysis/schemas";
 import { getDecisionCacheStatus } from "@/server/ai/decide-offer";
+import { getRateLimitResponse } from "@/server/security/rate-limit";
 
 export async function POST(request: Request) {
+  const rateLimitResponse = getRateLimitResponse(
+    request,
+    "/api/decide/status",
+    120,
+  );
+  if (rateLimitResponse) {
+    return rateLimitResponse;
+  }
+
   let body: unknown;
   try {
     body = await request.json();
