@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -302,6 +303,7 @@ export function OffersFilters({
 }: OffersFiltersProps) {
   const searchRef = useRef<HTMLInputElement>(null);
   const [areFiltersOpen, setAreFiltersOpen] = useState(false);
+  const [isClearPendingOpen, setIsClearPendingOpen] = useState(false);
   const filtersId = useId();
   const salaryId = useId();
   const screeningHeadingId = useId();
@@ -398,7 +400,8 @@ export function OffersFilters({
                 variant="outline"
                 size="lg"
                 className="grow text-xs sm:text-sm"
-                onClick={onClearPending}
+                aria-haspopup="dialog"
+                onClick={() => setIsClearPendingOpen(true)}
               >
                 Clear pending ({pendingQueuedCount})
               </Button>
@@ -752,6 +755,14 @@ export function OffersFilters({
           ))}
         </div>
       </section>
+      <ConfirmDialog
+        open={isClearPendingOpen}
+        onOpenChange={setIsClearPendingOpen}
+        title="Clear pending offers?"
+        description={`Remove ${pendingQueuedCount} queued, unanalyzed ${pendingQueuedCount === 1 ? "offer" : "offers"} from the analysis list? Already analyzed offers will stay on the list.`}
+        confirmLabel="Clear pending"
+        onConfirm={onClearPending}
+      />
     </div>
   );
 }
