@@ -13,8 +13,7 @@ const offer: UnifiedOffer = {
   company: "Example Studio",
   companyLogoUrl: null,
   url: "https://example.com/offers/frontend-engineer",
-  description:
-    "<p>Build <strong>accessible</strong> web apps &amp; components.</p>",
+  description: "",
   workMode: "remote",
   locations: ["Warsaw"],
   categories: [],
@@ -24,9 +23,13 @@ const offer: UnifiedOffer = {
   salaryMonthlyMin: 15000,
   salaryMonthlyMax: 20000,
   salaryCurrency: "PLN",
-  skills: [{ name: "React", requirement: "required", level: null }],
-  languages: [],
-  benefits: [],
+  skills: [
+    { name: "React", requirement: "required", level: "Advanced" },
+    { name: "TypeScript", requirement: "nice_to_have", level: null },
+    { name: "CSS", requirement: "unknown", level: null },
+  ],
+  languages: [{ name: "English", level: "B2" }],
+  benefits: ["Flexible hours", "Learning budget"],
   isActive: true,
   publishedAt: null,
   expiresAt: null,
@@ -49,10 +52,10 @@ const analysis: OfferAnalysis = {
   },
 };
 
-function renderDrawer(result: OfferAnalysis | null) {
+function renderDrawer(result: OfferAnalysis | null, selectedOffer = offer) {
   render(
     <OfferDetailDrawer
-      offer={offer}
+      offer={selectedOffer}
       analysis={result}
       isQueued={false}
       open
@@ -68,11 +71,24 @@ afterEach(() => {
 });
 
 describe("OfferDetailDrawer", () => {
-  it("copies plain-text offer details and analysis", async () => {
+  it("copies the full cleaned description and offer details", async () => {
     const user = userEvent.setup();
     const writeText = vi.spyOn(navigator.clipboard, "writeText");
     const successToast = vi.spyOn(toast, "success");
-    renderDrawer(analysis);
+    const responsibilities =
+      "Review code, document decisions, and test UI changes. "
+        .repeat(25)
+        .trimEnd();
+    const finalParagraph =
+      "Include an accessibility example in your application.";
+    renderDrawer(analysis, {
+      ...offer,
+      description: [
+        "<p>Build <strong>accessible</strong> web apps &amp; components.</p>",
+        `<p>${responsibilities}</p>`,
+        `<p>${finalParagraph}</p>`,
+      ].join("\n"),
+    });
 
     await user.click(screen.getByRole("button", { name: "Copy details" }));
 
@@ -86,13 +102,18 @@ describe("OfferDetailDrawer", () => {
         "Experience levels: mid",
         "Contract types: B2B",
         "Salary: 15,000–20,000 PLN per month",
-        "Tech skills: React",
+        "Required skills: React (Advanced)",
+        "Nice-to-have / other skills: TypeScript, CSS",
+        "Languages: English (B2)",
+        "Benefits: Flexible hours, Learning budget",
         `URL: ${offer.url}`,
         "",
-        "Match Score: 82 / 100",
-        "Reasoning: Relevant React experience.",
+        "Job description:",
+        "Build accessible web apps & components.",
         "",
-        "Job description: Build accessible web apps & components.",
+        responsibilities,
+        "",
+        finalParagraph,
       ].join("\n"),
     );
     expect(successToast).toHaveBeenCalledExactlyOnceWith(

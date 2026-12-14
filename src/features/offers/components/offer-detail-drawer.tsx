@@ -320,25 +320,23 @@ function descriptionParagraphs(description: string) {
     .filter(Boolean);
 }
 
-function formatOfferForClipboard(
-  offer: UnifiedOffer,
-  analysis: OfferAnalysis | null,
-) {
+function formatOfferForClipboard(offer: UnifiedOffer) {
   const salaries = formatOfferSalaries(offer).map(({ label, details }) =>
     details ? `${label} (${details})` : label,
   );
   const contracts = offer.employmentTypes.map((type) => contractLabels[type]);
-  const skills = offer.skills.map(({ name, level }) =>
+  const requiredSkills: string[] = [];
+  const otherSkills: string[] = [];
+  for (const { name, level, requirement } of offer.skills) {
+    const skills = requirement === "required" ? requiredSkills : otherSkills;
+    skills.push(level ? `${name} (${level})` : name);
+  }
+  const languages = offer.languages.map(({ name, level }) =>
     level ? `${name} (${level})` : name,
   );
-  const description = descriptionParagraphs(offer.description)
-    .join(" ")
-    .replace(/\s+/g, " ");
-  const excerpt =
-    description.length > 300
-      ? `${description.slice(0, 300).trimEnd()}…`
-      : description;
-  const lines = [
+  const description = descriptionParagraphs(offer.description).join("\n\n");
+
+  return [
     `Title: ${offer.title}`,
     `Company: ${offer.company}`,
     `Source: ${sourceNames[offer.source]}`,
@@ -347,29 +345,18 @@ function formatOfferForClipboard(
     `Experience levels: ${offer.experienceLevels.join(", ") || notSpecified}`,
     `Contract types: ${contracts.join(", ") || notSpecified}`,
     `Salary: ${salaries.join("; ")}`,
-    `Tech skills: ${skills.join(", ") || notSpecified}`,
+    `Required skills: ${requiredSkills.join(", ") || notSpecified}`,
+    `Nice-to-have / other skills: ${otherSkills.join(", ") || notSpecified}`,
+    `Languages: ${languages.join(", ") || notSpecified}`,
+    `Benefits: ${offer.benefits.join(", ") || notSpecified}`,
     `URL: ${offer.url}`,
-  ];
-
-  if (analysis) {
-    lines.push(
-      "",
-      `Match Score: ${analysis.result.matchScore} / 100`,
-      `Reasoning: ${analysis.result.reasoning}`,
-    );
-  }
-  if (excerpt) lines.push("", `Job description: ${excerpt}`);
-
-  return lines.join("\n");
+    "",
+    "Job description:",
+    description || notSpecified,
+  ].join("\n");
 }
 
-function CopyOfferDetailsButton({
-  offer,
-  analysis,
-}: {
-  offer: UnifiedOffer;
-  analysis: OfferAnalysis | null;
-}) {
+function CopyOfferDetailsButton({ offer }: { offer: UnifiedOffer }) {
   const [copiedAt, setCopiedAt] = useState<number | null>(null);
   const Icon = copiedAt === null ? Copy : Check;
 
@@ -382,9 +369,7 @@ function CopyOfferDetailsButton({
 
   async function copyDetails() {
     try {
-      await navigator.clipboard.writeText(
-        formatOfferForClipboard(offer, analysis),
-      );
+      await navigator.clipboard.writeText(formatOfferForClipboard(offer));
       setCopiedAt(Date.now());
       toast.success("Offer details copied.");
     } catch {
@@ -500,11 +485,7 @@ export function OfferDetailDrawer({
                   Analyze offer
                 </Button>
               )}
-              <CopyOfferDetailsButton
-                key={getOfferKey(offer)}
-                offer={offer}
-                analysis={analysis}
-              />
+              <CopyOfferDetailsButton key={getOfferKey(offer)} offer={offer} />
               <a
                 href={offer.url}
                 target="_blank"
