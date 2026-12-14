@@ -142,6 +142,10 @@ describe("Analysis workspace", () => {
         }),
       );
 
+      if (action !== "Remove") {
+        const dialog = within(await screen.findByRole("alertdialog"));
+        await user.click(dialog.getByRole("button", { name: action }));
+      }
       if (action === "Clear all") {
         expect(screen.getByText("No offers added for analysis")).toBeVisible();
         expect(screen.queryByRole("table")).not.toBeInTheDocument();
@@ -238,12 +242,65 @@ describe("Analysis workspace", () => {
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Clear completed" }));
+    const clearCompleted = screen.getByRole("button", {
+      name: "Clear completed",
+    });
+    await user.click(clearCompleted);
+    const completedDialog = await screen.findByRole("alertdialog", {
+      name: "Clear completed offers?",
+    });
+    expect(completedDialog).toHaveAccessibleDescription(
+      "Remove 1 completed offer from the analysis workspace list? Cached scores will remain saved.",
+    );
+    expect(useAnalysisStore.getState().queuedKeys).toEqual([
+      firstKey,
+      secondKey,
+    ]);
+    const cancel = within(completedDialog).getByRole("button", {
+      name: "Cancel",
+    });
+    expect(cancel).toHaveFocus();
+    await user.click(cancel);
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(clearCompleted).toHaveFocus();
+    expect(useAnalysisStore.getState().queuedKeys).toEqual([
+      firstKey,
+      secondKey,
+    ]);
+
+    await user.click(clearCompleted);
+    await user.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", {
+        name: "Clear completed",
+      }),
+    );
     expect(useAnalysisStore.getState().queuedKeys).toEqual([secondKey]);
+    expect(
+      useAnalysisStore.getState().demoAnalysesByKey[firstKey],
+    ).toBeDefined();
     const table = within(screen.getByRole("table", { name: "Queued offers" }));
     expect(table.queryByText(first.title)).not.toBeInTheDocument();
     expect(table.getByText(second.title)).toBeVisible();
-    await user.click(screen.getByRole("button", { name: "Clear all" }));
+    const clearAll = screen.getByRole("button", { name: "Clear all" });
+    await user.click(clearAll);
+    const allDialog = await screen.findByRole("alertdialog", {
+      name: "Clear all offers?",
+    });
+    expect(allDialog).toHaveAccessibleDescription(
+      "Remove 1 offer from the analysis workspace list?",
+    );
+    expect(useAnalysisStore.getState().queuedKeys).toEqual([secondKey]);
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(clearAll).toHaveFocus();
+    expect(useAnalysisStore.getState().queuedKeys).toEqual([secondKey]);
+
+    await user.click(clearAll);
+    await user.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", {
+        name: "Clear all",
+      }),
+    );
     expect(useAnalysisStore.getState().queuedKeys).toEqual([]);
     expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Browse offers" })).toHaveAttribute(

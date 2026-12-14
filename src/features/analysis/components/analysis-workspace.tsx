@@ -13,6 +13,7 @@ import {
 import Link from "next/link";
 import { parseAsInteger, useQueryState } from "nuqs";
 import { useEffect, useState } from "react";
+import { ConfirmDialog } from "@/components/shared/confirm-dialog";
 import { EmptyState } from "@/components/shared/empty-state";
 import { OffersTableSkeleton } from "@/components/shared/loading-skeleton";
 import { TablePagination } from "@/components/shared/table-pagination";
@@ -54,6 +55,10 @@ const warningClass =
   "flex flex-wrap items-center gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-amber-900 dark:text-amber-200";
 
 function AnalysisControls() {
+  const [clearDialog, setClearDialog] = useState<{
+    action: "completed" | "all";
+    open: boolean;
+  }>({ action: "completed", open: false });
   const {
     mode,
     modelId,
@@ -102,6 +107,10 @@ function AnalysisControls() {
   const progressTotal = running && batchTotal > 0 ? batchTotal : counts.Total;
   const progressSucceeded =
     running && batchTotal > 0 ? batchSucceeded : completedCount;
+  const clearingAll = clearDialog.action === "all";
+  const clearLabel = clearingAll ? "Clear all" : "Clear completed";
+  const clearCount = clearingAll ? counts.Total : completedCount;
+  const offerLabel = clearCount === 1 ? "offer" : "offers";
   const configureKey = (
     <Button variant="outline" size="sm" onClick={() => setConfigOpen(true)}>
       Configure key
@@ -251,7 +260,10 @@ function AnalysisControls() {
             <Button
               variant="outline"
               disabled={running}
-              onClick={clearCompleted}
+              aria-haspopup="dialog"
+              onClick={() =>
+                setClearDialog({ action: "completed", open: true })
+              }
             >
               Clear completed
             </Button>
@@ -260,7 +272,8 @@ function AnalysisControls() {
             variant="outline"
             className="hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive dark:hover:bg-destructive/10"
             disabled={running || !queuedKeys.length}
-            onClick={clearQueue}
+            aria-haspopup="dialog"
+            onClick={() => setClearDialog({ action: "all", open: true })}
           >
             Clear all
           </Button>
@@ -280,6 +293,19 @@ function AnalysisControls() {
           />
         </div>
       )}
+      <ConfirmDialog
+        open={clearDialog.open}
+        onOpenChange={(open) => setClearDialog({ ...clearDialog, open })}
+        title={`${clearLabel} offers?`}
+        description={
+          clearingAll
+            ? `Remove ${clearCount === 1 ? "1 offer" : `all ${clearCount} offers`} from the analysis workspace list?`
+            : `Remove ${clearCount} completed ${offerLabel} from the analysis workspace list? Cached scores will remain saved.`
+        }
+        confirmLabel={clearLabel}
+        destructive={clearingAll}
+        onConfirm={clearingAll ? clearQueue : clearCompleted}
+      />
     </Card>
   );
 }
