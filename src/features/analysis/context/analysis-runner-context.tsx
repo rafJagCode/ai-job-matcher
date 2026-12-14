@@ -65,7 +65,8 @@ export const AnalysisRunnerContext =
 export function AnalysisRunnerProvider({ children }: { children: ReactNode }) {
   const { apiKey } = useApiKey();
   const keyWasConfigured = useRef(false);
-  const { offersByKey, isLoadingOffers } = useOffersLookup();
+  const mode = useAnalysisStore((state) => state.mode);
+  const { offersByKey, isLoadingOffers } = useOffersLookup(mode);
   const activeOfferKeys = useMemo(
     () => Object.keys(offersByKey) as OfferKey[],
     [offersByKey],

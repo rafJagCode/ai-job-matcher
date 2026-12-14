@@ -1,12 +1,12 @@
 "use client";
 
-import {
-  keepPreviousData,
-  queryOptions,
-  useQuery,
-} from "@tanstack/react-query";
+import { queryOptions, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
-import type { OfferAnalysis, OfferDecision } from "@/features/analysis/types";
+import type {
+  AiMode,
+  OfferAnalysis,
+  OfferDecision,
+} from "@/features/analysis/types";
 import {
   computeAnalyticsStats,
   type AnalyticsStats,
@@ -28,6 +28,7 @@ import type {
 } from "../types";
 
 export type UseOffersParams = {
+  mode: AiMode;
   filters: OfferFilters;
   sortBy: OfferSortField;
   sortDir: SortDirection;
@@ -66,8 +67,8 @@ const defaultFilters = OfferFiltersSchema.parse({});
 const emptyOffers: UnifiedOffer[] = [];
 const emptyOptions: AvailableFilterOptions = { locations: [], skills: [] };
 
-function offersQueryOptions(filters?: ServerOfferFilters) {
-  const searchParams = new URLSearchParams({ all: "true" });
+function offersQueryOptions(mode: AiMode, filters?: ServerOfferFilters) {
+  const searchParams = new URLSearchParams({ all: "true", mode });
   for (const [name, value] of Object.entries(filters ?? {})) {
     if (Array.isArray(value)) {
       for (const item of value) searchParams.append(name, item);
@@ -76,9 +77,9 @@ function offersQueryOptions(filters?: ServerOfferFilters) {
     }
   }
 
-  const isLookup = searchParams.size === 1;
+  const isLookup = searchParams.size === 2;
   return queryOptions({
-    queryKey: ["offers", isLookup ? "lookup" : filters],
+    queryKey: isLookup ? ["offers", "lookup", mode] : ["offers", mode, filters],
     staleTime: isLookup ? 60_000 : 0,
     queryFn: async ({ signal }): Promise<OffersResponse> => {
       const response = await fetch(`/api/offers?${searchParams}`, { signal });
@@ -90,8 +91,8 @@ function offersQueryOptions(filters?: ServerOfferFilters) {
   });
 }
 
-export function useOffersLookup() {
-  const { data, isLoading } = useQuery(offersQueryOptions());
+export function useOffersLookup(mode: AiMode) {
+  const { data, isLoading } = useQuery(offersQueryOptions(mode));
   const offers = data?.items ?? emptyOffers;
   const offersByKey = useMemo(
     () =>
@@ -109,6 +110,7 @@ export function useOffers(params: UseOffersParams): UseOffersResult {
   const { onlyAnalyzed, queueFilter, decisionFilter, ...serverFilters } =
     params.filters;
   const {
+    mode,
     sortBy,
     sortDir,
     analysesByKey,
@@ -119,12 +121,16 @@ export function useOffers(params: UseOffersParams): UseOffersResult {
     selectedOfferKey,
   } = params;
   const query = useQuery({
-    ...offersQueryOptions(serverFilters),
-    placeholderData: keepPreviousData,
+    ...offersQueryOptions(mode, serverFilters),
+    placeholderData: (previousData, previousQuery) => {
+      const [, scope, lookupMode] = previousQuery?.queryKey ?? [];
+      const previousMode = scope === "lookup" ? lookupMode : scope;
+      return previousMode === mode ? previousData : undefined;
+    },
   });
 
   const offers = query.data?.items ?? emptyOffers;
-  const { offersByKey } = useOffersLookup();
+  const { offersByKey } = useOffersLookup(mode);
   const { sorted, stats, allFilteredKeys } = useMemo(() => {
     const filtered = filterOffers(
       offers,

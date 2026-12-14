@@ -34,6 +34,8 @@ const firstKey = "justjoin:first";
 const secondKey = "justjoin:second";
 const thirdKey = "justjoin:third";
 const offerKeys = [firstKey, secondKey, thirdKey] satisfies OfferKey[];
+const demoOffersUrl = "/api/offers?all=true&mode=demo";
+const liveOffersUrl = "/api/offers?all=true&mode=live";
 
 function offersResponse(keys: OfferKey[] = offerKeys) {
   const [offer] = MOCK_OFFERS;
@@ -94,7 +96,8 @@ function mockLiveRequests(
   return vi
     .spyOn(globalThis, "fetch")
     .mockImplementation(async (input, init) => {
-      if (input === "/api/offers?all=true") return offersResponse();
+      if (input === liveOffersUrl) return offersResponse();
+      if (input === demoOffersUrl) return Response.json({ items: MOCK_OFFERS });
       if (input === "/api/decide/status") {
         return Response.json({
           cached: cachedDecisions,
@@ -168,7 +171,8 @@ function mockAnalysisCacheRequests() {
   const fetch = vi
     .spyOn(globalThis, "fetch")
     .mockImplementation(async (input, init) => {
-      if (input === "/api/offers?all=true") return offers();
+      if (input === liveOffersUrl) return offers();
+      if (input === demoOffersUrl) return Response.json({ items: MOCK_OFFERS });
       if (input === "/api/analyze/status") return analysisStatus(init);
       if (input === "/api/decide/status") return Response.json({ cached: {} });
       if (input === "/api/analyze") return successfulAnalysis(firstKey);
@@ -203,7 +207,8 @@ describe("useAnalysisRunner", () => {
         Response.json({ cached: { [secondKey]: second } }),
       );
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-      if (input === "/api/offers?all=true") return offersResponse();
+      if (input === liveOffersUrl) return offersResponse();
+      if (input === demoOffersUrl) return Response.json({ items: MOCK_OFFERS });
       if (input === "/api/analyze/status") return Response.json({ cached: {} });
       if (input === "/api/decide/status") return status(init);
       throw new Error(`Unexpected request: ${String(input)}`);
@@ -274,7 +279,7 @@ describe("useAnalysisRunner", () => {
       .mockResolvedValueOnce(Response.json({ cached: { [firstKey]: first } }))
       .mockReturnValueOnce(pending.promise);
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
-      if (input === "/api/offers?all=true") return offersResponse(keys);
+      if (input === liveOffersUrl) return offersResponse(keys);
       if (input === "/api/analyze/status") return Response.json({ cached: {} });
       if (input === "/api/decide/status") return status(init);
       if (input === "/api/decide") return Response.json(fresh);
@@ -594,10 +599,12 @@ describe("useAnalysisRunner", () => {
     );
     expect(result.current.isLoadingOffers).toBe(true);
     await waitFor(() =>
-      expect(Object.keys(result.current.offersByKey)).toEqual(offerKeys),
+      expect(Object.keys(result.current.offersByKey)).toEqual(
+        MOCK_OFFERS.map(getOfferKey),
+      ),
     );
     expect(fetch).toHaveBeenCalledExactlyOnceWith(
-      "/api/offers?all=true",
+      demoOffersUrl,
       expect.anything(),
     );
 
@@ -607,6 +614,8 @@ describe("useAnalysisRunner", () => {
         [firstKey]: first,
       }),
     );
+    expect(fetch).toHaveBeenCalledWith(liveOffersUrl, expect.anything());
+    expect(Object.keys(result.current.offersByKey)).toEqual(offerKeys);
     expect(analysisStatus).toHaveBeenNthCalledWith(1, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -691,7 +700,9 @@ describe("useAnalysisRunner", () => {
         Response.json({ cached: { [secondKey]: second } }),
       );
     await act(() =>
-      harness.client.invalidateQueries({ queryKey: ["offers", "lookup"] }),
+      harness.client.invalidateQueries({
+        queryKey: ["offers", "lookup", "live"],
+      }),
     );
     await waitFor(() => expect(oldSignal?.aborted).toBe(true));
     await waitFor(() =>
@@ -754,7 +765,7 @@ describe("useAnalysisRunner", () => {
         .map(([url]) => url)
         .filter((url) => url !== "/api/decide/status"),
     ).toEqual([
-      "/api/offers?all=true",
+      liveOffersUrl,
       "/api/analyze/status",
       "/api/analyze",
       "/api/analyze/status",
@@ -793,7 +804,7 @@ describe("useAnalysisRunner", () => {
     });
     expect(result.current.completedCount).toBe(2);
     expect(fetch).toHaveBeenCalledExactlyOnceWith(
-      "/api/offers?all=true",
+      demoOffersUrl,
       expect.anything(),
     );
     act(() => useAnalysisStore.getState().clearCompleted());
@@ -927,7 +938,7 @@ describe("useAnalysisRunner", () => {
       fetch.mock.calls
         .map(([url]) => url)
         .filter((url) => url !== "/api/decide/status"),
-    ).toEqual(["/api/offers?all=true", "/api/analyze/status", "/api/analyze"]);
+    ).toEqual([liveOffersUrl, "/api/analyze/status", "/api/analyze"]);
   });
 
   it.each([

@@ -459,6 +459,15 @@ test("preserves the shortlist across routes and keeps completed scores until con
 test("switches to Live by keyboard, loads both caches without a key, and keeps BYOK in memory", async ({
   page,
 }) => {
+  await page.route(
+    (url) =>
+      url.pathname === "/api/offers" && url.searchParams.get("mode") === "live",
+    async (route) => {
+      const url = new URL(route.request().url());
+      url.searchParams.set("mode", "demo");
+      await route.fulfill({ response: await route.fetch({ url: url.href }) });
+    },
+  );
   await page.route("**/api/analyze/status", (route) => {
     if (route.request().method() !== "POST") return route.abort();
     const { offerKeys, modelId, userPrompt } = AnalyzeStatusRequestSchema.parse(

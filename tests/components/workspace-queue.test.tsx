@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
+  act,
   cleanup,
   render,
   screen,
@@ -63,6 +64,36 @@ afterEach(() => {
 });
 
 describe("Workspace queue", () => {
+  it("loads filtered offers for the active mode without displaying rows from the other mode", async () => {
+    const search = firstOffer.title;
+    const fetchOffers = renderWorkspace(new URLSearchParams({ search }));
+    const findTable = () => screen.findByRole("table", { name: "Job offers" });
+    expect(within(await findTable()).getByText(search)).toBeVisible();
+
+    const liveOffers = Promise.withResolvers<void>();
+    fetchOffers.mockImplementation(async (input) => {
+      const url = new URL(String(input), location.origin);
+      if (url.searchParams.get("mode") === "live") {
+        await liveOffers.promise;
+        return Response.json({ items: [] });
+      }
+      return getOffers(new Request(url));
+    });
+
+    const store = useAnalysisStore.getState();
+    act(() => store.setMode("live"));
+    expect(screen.queryAllByText(search)).toHaveLength(0);
+    expect(fetchOffers).toHaveBeenCalledWith(
+      `/api/offers?${new URLSearchParams({ all: "true", mode: "live", search })}`,
+      expect.anything(),
+    );
+    liveOffers.resolve();
+    expect(await screen.findByText("No job offers")).toBeVisible();
+
+    act(() => store.setMode("demo"));
+    expect(within(await findTable()).getByText(search)).toBeVisible();
+  });
+
   it("remembers the offers query for navigation back from analysis", async () => {
     const query = new URLSearchParams({
       search: "Developer",

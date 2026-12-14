@@ -39,7 +39,10 @@ function renderWorkspace() {
     defaultOptions: { queries: { retry: false } },
   });
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
-    if (input === "/api/offers?all=true")
+    if (
+      input === "/api/offers?all=true&mode=demo" ||
+      input === "/api/offers?all=true&mode=live"
+    )
       return Response.json({ items: MOCK_OFFERS });
     if (input === "/api/analyze/status" || input === "/api/decide/status")
       return Response.json({ cached: {}, uncachedKeys: [] });

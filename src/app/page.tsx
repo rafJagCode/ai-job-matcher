@@ -88,6 +88,7 @@ function Workspace() {
     error,
     refetch,
   } = useOffers({
+    mode,
     filters,
     sortBy,
     sortDir,
