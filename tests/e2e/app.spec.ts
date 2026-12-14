@@ -1,11 +1,17 @@
 import { expect, test } from "@playwright/test";
 import {
   DEFAULT_DECISION_MODEL_ID,
+  DEFAULT_DECISION_PROMPT,
   DEFAULT_OPENROUTER_MODEL_ID,
   DEFAULT_USER_PROMPT,
 } from "../../src/features/analysis/constants";
+import {
+  AnalyzeStatusRequestSchema,
+  DecideStatusRequestSchema,
+} from "../../src/features/analysis/schemas";
 import type {
   OfferAnalysis,
+  OfferDecision,
   OpenRouterModelsResponse,
 } from "../../src/features/analysis/types";
 import offers from "../../src/mocks/offers.json" with { type: "json" };
@@ -40,8 +46,32 @@ const modelCatalog: OpenRouterModelsResponse = {
   isFallback: false,
 };
 
-const dataScientistKey =
-  "justjoin:sii-senior-data-scientist---adtech-healthcare-f-m-x--wroclaw-ai";
+const cachedAnalysis: OfferAnalysis = {
+  offerKey: netguruKey,
+  result: {
+    matchScore: 91,
+    reasoning: "Strong alignment with TypeScript and backend tooling.",
+    strengths: [],
+    gaps: [],
+    uncertainties: [],
+  },
+  mode: "live",
+  modelId: DEFAULT_OPENROUTER_MODEL_ID,
+  userPrompt: DEFAULT_USER_PROMPT,
+  cached: true,
+  analyzedAt: "2026-01-01T12:00:00Z",
+};
+
+const cachedDecision: OfferDecision = {
+  offerKey: netguruKey,
+  decision: "pass",
+  probability: 0.96,
+  mode: "live",
+  modelId: DEFAULT_DECISION_MODEL_ID,
+  decisionPrompt: DEFAULT_DECISION_PROMPT,
+  cached: true,
+  decidedAt: "2026-01-01T12:00:00Z",
+};
 
 test.beforeEach(async ({ page }) => {
   await page.route("**/api/models", (route) =>
@@ -426,34 +456,53 @@ test("preserves the shortlist across routes and keeps completed scores until con
   await expect(javaRow.getByRole("cell", { name: "32 / 100" })).toBeVisible();
 });
 
-test("switches to Live by keyboard, loads only cached Live scores and keeps the key in memory", async ({
+test("switches to Live by keyboard, loads both caches without a key, and keeps BYOK in memory", async ({
   page,
 }) => {
-  const cached: OfferAnalysis = {
-    offerKey: netguruKey,
-    result: {
-      matchScore: 91,
-      reasoning: "Strong alignment with TypeScript and backend tooling.",
-      strengths: [],
-      gaps: [],
-      uncertainties: [],
-    },
-    mode: "live",
-    modelId: DEFAULT_OPENROUTER_MODEL_ID,
-    cached: true,
-    analyzedAt: "2026-01-01T12:00:00Z",
-  };
-  await page.route("**/api/analyze/status", (route) =>
-    route.fulfill({
-      json: { cached: { [netguruKey]: cached }, uncachedKeys: [] },
-    }),
-  );
-  await page.goto("/");
-  const netguru = page.getByRole("row", { name: /Senior Fullstack Engineer/ });
-  await expect(netguru.getByRole("cell", { name: "58 / 100" })).toBeVisible();
+  await page.route("**/api/analyze/status", (route) => {
+    if (route.request().method() !== "POST") return route.abort();
+    const { offerKeys, modelId, userPrompt } = AnalyzeStatusRequestSchema.parse(
+      route.request().postDataJSON(),
+    );
+    const cacheHit =
+      modelId === cachedAnalysis.modelId &&
+      userPrompt === cachedAnalysis.userPrompt &&
+      offerKeys.includes(netguruKey);
+    return route.fulfill({
+      json: {
+        cached: cacheHit ? { [netguruKey]: cachedAnalysis } : {},
+        uncachedKeys: cacheHit
+          ? offerKeys.filter((key) => key !== netguruKey)
+          : offerKeys,
+      },
+    });
+  });
+  await page.route("**/api/decide/status", (route) => {
+    if (route.request().method() !== "POST") return route.abort();
+    const { offerKeys, modelId, decisionPrompt } =
+      DecideStatusRequestSchema.parse(route.request().postDataJSON());
+    const cacheHit =
+      modelId === cachedDecision.modelId &&
+      decisionPrompt === cachedDecision.decisionPrompt &&
+      offerKeys.includes(netguruKey);
+    return route.fulfill({
+      json: {
+        cached: cacheHit ? { [netguruKey]: cachedDecision } : {},
+        uncachedKeys: cacheHit
+          ? offerKeys.filter((key) => key !== netguruKey)
+          : offerKeys,
+      },
+    });
+  });
+
+  await page.goto("/?search=Python");
+  const table = page.getByRole("table", { name: "Job offers" });
+  const netguruRow = table.getByRole("row", { name: netguru });
+  const hybridRow = table.getByRole("row", { name: hybrid });
   await expect(
-    page.getByRole("button", { name: "Configure AI & Key (No key)" }),
+    netguruRow.getByRole("cell", { name: "58 / 100" }),
   ).toBeVisible();
+  await expect(hybridRow.getByRole("cell", { name: "77 / 100" })).toBeVisible();
   const demo = page.getByRole("button", { name: "Demo Mode" });
   const live = page.getByRole("button", { name: "Live (BYOK)" });
   await page.keyboard.press("Tab");
@@ -461,51 +510,107 @@ test("switches to Live by keyboard, loads only cached Live scores and keeps the 
   await page.keyboard.press("Tab");
   await expect(live).toBeFocused();
 
-  const statusRequest = page.waitForRequest("**/api/analyze/status");
-  await page.keyboard.press("Enter");
+  const [analysisRequest, decisionRequest] = await Promise.all([
+    page.waitForRequest("**/api/analyze/status"),
+    page.waitForRequest("**/api/decide/status"),
+    page.keyboard.press("Enter"),
+  ]);
   await expect(live).toHaveAttribute("aria-pressed", "true");
   await expect(demo).toHaveAttribute("aria-pressed", "false");
-  const request = await statusRequest;
-  expect(request.method()).toBe("POST");
-  expect(request.headers()).not.toHaveProperty("x-openrouter-api-key");
-  expect(request.postDataJSON()).toEqual({
-    offerKeys: expect.arrayContaining([netguruKey, dataScientistKey]),
+
+  for (const request of [analysisRequest, decisionRequest]) {
+    expect(request.method()).toBe("POST");
+    expect(await request.allHeaders()).not.toHaveProperty(
+      "x-openrouter-api-key",
+    );
+    expect(request.postDataJSON()).toMatchObject({
+      offerKeys: expect.arrayContaining([netguruKey]),
+    });
+  }
+  expect(analysisRequest.postDataJSON()).toMatchObject({
     modelId: DEFAULT_OPENROUTER_MODEL_ID,
     userPrompt: DEFAULT_USER_PROMPT,
   });
-  await expect(netguru.getByRole("cell", { name: "91 / 100" })).toBeVisible();
-  const offers = page.getByRole("table", { name: "Job offers" });
-  await expect(offers.getByText("58 / 100")).toHaveCount(0);
-  await expect(offers.getByText("Not analyzed")).toHaveCount(5);
-  await expect(
-    page
-      .getByRole("region", { name: "Analytics overview" })
-      .getByText("91 /100", { exact: true }),
-  ).toBeVisible();
-
-  await netguru
-    .getByRole("button", { name: /^Senior Fullstack Engineer/ })
-    .click();
-  const drawer = page.getByRole("dialog", {
-    name: /Senior Fullstack Engineer/,
+  expect(decisionRequest.postDataJSON()).toMatchObject({
+    modelId: DEFAULT_DECISION_MODEL_ID,
+    decisionPrompt: DEFAULT_DECISION_PROMPT,
   });
-  await expect(drawer.getByText(cached.result.reasoning)).toBeVisible();
+
+  const screening = page.getByRole("region", { name: "AI Decision Filter" });
+  const screeningWarning = screening
+    .getByRole("status")
+    .filter({ hasText: "API key required." });
+  const runScreening = screening.getByRole("button", {
+    name: "Run decision filter",
+  });
+  await expect(screeningWarning).toBeVisible();
+  await expect(screeningWarning.locator("..")).toHaveClass(/bg-amber-/);
+  await expect(runScreening).toBeDisabled();
   await expect(
-    drawer.getByRole("button", { name: "Add to analysis", exact: true }),
+    netguruRow.getByRole("cell", { name: "91 / 100" }),
   ).toBeVisible();
-  await page.keyboard.press("Escape");
-  const noKey = page.getByRole("button", {
+  await expect(
+    netguruRow.getByRole("cell", { name: "Pass · 96%" }),
+  ).toBeVisible();
+  await expect(netguruRow.getByRole("cell", { name: "58 / 100" })).toHaveCount(
+    0,
+  );
+  await expect(hybridRow.getByText("Not analyzed")).toBeVisible();
+
+  await hybridRow.getByRole("button", { name: /^Add / }).click();
+  await page.getByRole("link", { name: goToAnalysis }).click();
+  await expect(page).toHaveURL("/analysis");
+  const analysisWarning = page.getByText(
+    "Live analysis requires an OpenRouter API key.",
+  );
+  const runAnalysis = page.getByRole("button", { name: "Run analysis" });
+  await expect(analysisWarning).toBeVisible();
+  await expect(runAnalysis).toBeDisabled();
+
+  const configure = page.getByRole("button", {
     name: "Configure AI & Key (No key)",
   });
-  await noKey.click();
-  const keyDialog = page.getByRole("dialog", { name: "Configure AI & Key" });
-  await keyDialog
+  await configure.click();
+  const config = page.getByRole("dialog", { name: "Configure AI & Key" });
+  for (const [label, query, model] of [
+    ["Analysis", analysisModel.name, analysisModel],
+    ["Decision", decisionModel.id, decisionModel],
+  ] as const) {
+    await config
+      .getByRole("button", { name: new RegExp(`^${label} model`) })
+      .click();
+    const search = config.getByRole("combobox", {
+      name: `Search ${label.toLowerCase()} models`,
+    });
+    await search.fill("no matching model");
+    await expect(
+      config.getByText("No models match your search."),
+    ).toBeVisible();
+    await search.fill(query);
+    await config.getByRole("option", { name: new RegExp(model.name) }).click();
+    await expect(
+      config.getByRole("button", { name: `${label} model ${model.name}` }),
+    ).toBeVisible();
+  }
+
+  await config
     .getByLabel("OpenRouter API key", { exact: true })
     .fill("sk-or-test-secret-123");
-  await keyDialog.getByRole("button", { name: "Save configuration" }).click();
+  await config.getByRole("button", { name: "Save configuration" }).click();
+  await expect(config).toBeHidden();
   await expect(
     page.getByRole("button", { name: "Configure AI & Key (Key set)" }),
   ).toBeVisible();
+  await expect(analysisWarning).toHaveCount(0);
+  await expect(runAnalysis).toBeEnabled();
+
+  await page
+    .getByRole("navigation", { name: "Main" })
+    .getByRole("link", { name: "Offers", exact: true })
+    .click();
+  await expect(screeningWarning).toHaveCount(0);
+  await expect(runScreening).toBeEnabled();
+
   const storage = await page.evaluate(() => ({
     sessionLength: sessionStorage.length,
     local: JSON.stringify(Object.entries(localStorage)),
@@ -514,7 +619,11 @@ test("switches to Live by keyboard, loads only cached Live scores and keeps the 
   expect(storage.local).not.toMatch(/sk-or-|apiKey/i);
 
   await demo.click();
-  await expect(netguru.getByRole("cell", { name: "58 / 100" })).toBeVisible();
+  await expect(
+    netguruRow.getByRole("cell", { name: "58 / 100" }),
+  ).toBeVisible();
+  await expect(hybridRow.getByRole("cell", { name: "77 / 100" })).toBeVisible();
+  await expect(table.getByRole("cell", { name: "Pass · 96%" })).toHaveCount(0);
   await page.reload();
-  await expect(noKey).toBeVisible();
+  await expect(configure).toBeVisible();
 });
