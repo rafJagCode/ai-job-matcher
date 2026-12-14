@@ -302,7 +302,7 @@ describe("useAnalysisRunner", () => {
     });
   });
 
-  it("skips Live screening without a key", async () => {
+  it("skips Live screening without a key and clears stale errors when one is saved", async () => {
     const decide = vi.fn((key: OfferKey) => Response.json(liveDecision(key)));
     mockLiveRequests((key) => successfulAnalysis(key), decide);
     const store = useAnalysisStore.getState();
@@ -317,6 +317,32 @@ describe("useAnalysisRunner", () => {
     expect(result.current.runner).toMatchObject({
       decisionStatus: "idle",
       decisionLastError: null,
+    });
+
+    const error = "OpenRouter rejected the API key.";
+    act(() => {
+      store.addToQueue(offerKeys);
+      store.setQueueItemState(firstKey, {
+        offerKey: firstKey,
+        status: "error",
+        error,
+      });
+      store.setLastError(error);
+      store.setDecisionRunnerState({
+        decisionLastError: error,
+        decisionNeedsKeyConfiguration: true,
+      });
+    });
+    act(() => result.current.key.setApiKey("test-api-key"));
+    expect(result.current.runner).toMatchObject({
+      lastError: null,
+      failedCount: 0,
+      decisionLastError: null,
+      decisionNeedsKeyConfiguration: false,
+    });
+    expect(useAnalysisStore.getState().queueItems[firstKey]).toMatchObject({
+      status: "idle",
+      error: null,
     });
   });
 
@@ -457,6 +483,11 @@ describe("useAnalysisRunner", () => {
           },
         }),
       );
+      act(() => result.current.key.setApiKey("replacement-api-key"));
+      expect(result.current.runner).toMatchObject({
+        decisionLastError: null,
+        decisionNeedsKeyConfiguration: false,
+      });
       act(() => store.setMode("demo"));
       expect(result.current.runner).toMatchObject({
         decisionStatus: "idle",
