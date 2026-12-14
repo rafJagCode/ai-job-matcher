@@ -1,3 +1,4 @@
+import type { AiMode } from "@/features/analysis/types";
 import {
   extractFilterOptions,
   getOfferKey,
@@ -137,7 +138,9 @@ export class SupabaseOfferRepository implements OfferRepository {
 const mockOfferRepository = new MockOfferRepository();
 const supabaseOfferRepository = new SupabaseOfferRepository();
 
-/** Returns the configured offer repository. Development uses offer fixtures. */
-export function getOfferRepository(): OfferRepository {
-  return isSupabaseConfigured() ? supabaseOfferRepository : mockOfferRepository;
+/** Demo always uses fixtures. Live uses Supabase when configured. */
+export function getOfferRepository(mode?: AiMode): OfferRepository {
+  return mode !== "demo" && isSupabaseConfigured()
+    ? supabaseOfferRepository
+    : mockOfferRepository;
 }

@@ -65,7 +65,8 @@ export async function GET(request: Request) {
   }
 
   const { all, ...query } = parsed.data;
-  const allOffers = await getOfferRepository().getAllActiveOffers();
+  const mode = getString("mode") === "demo" ? "demo" : undefined;
+  const allOffers = await getOfferRepository(mode).getAllActiveOffers();
   const availableOptions = extractFilterOptions(allOffers);
   // The client applies filters that depend on analysis, screening, and queue state.
   const filtered = filterOffers(allOffers, {
