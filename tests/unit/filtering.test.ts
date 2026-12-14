@@ -365,6 +365,36 @@ describe("sortOffers", () => {
       ).toEqual(expected);
     },
   );
+
+  it.each(sortCases)(
+    "sorts screening score $direction with unscreened offers last",
+    ({ direction, expected }) => {
+      const unknown = makeOffer("unknown");
+      const higher = makeOffer("higher");
+      const lower = makeOffer("lower");
+      const decisionsByKey = {
+        "solidjobs:unknown": makeDecision(
+          makeOffer("unknown", { source: "solidjobs" }),
+          "pass",
+        ),
+        [getOfferKey(higher)]: makeDecision(higher, "pass"),
+        [getOfferKey(lower)]: {
+          ...makeDecision(lower, "reject"),
+          probability: 0,
+        },
+      };
+
+      expect(
+        sortOffers(
+          [unknown, higher, lower],
+          "screeningScore",
+          direction,
+          undefined,
+          decisionsByKey,
+        ).map((offer) => offer.externalId),
+      ).toEqual(expected);
+    },
+  );
 });
 
 describe("paginateOffers", () => {

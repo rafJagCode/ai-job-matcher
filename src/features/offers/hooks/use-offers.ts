@@ -131,7 +131,13 @@ export function useOffers(params: UseOffersParams): UseOffersResult {
       { ...defaultFilters, onlyAnalyzed, queueFilter, decisionFilter },
       { analysesByKey, decisionsByKey, queuedKeys: new Set(queuedKeys) },
     );
-    const sorted = sortOffers(filtered, sortBy, sortDir, analysesByKey);
+    const sorted = sortOffers(
+      filtered,
+      sortBy,
+      sortDir,
+      analysesByKey,
+      decisionsByKey,
+    );
     return {
       sorted,
       stats: computeAnalyticsStats(sorted, analysesByKey),

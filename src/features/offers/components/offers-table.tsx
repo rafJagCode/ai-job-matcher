@@ -192,7 +192,7 @@ const columns: ColumnDef<typeof features, UnifiedOffer>[] = [
     cell: ({ row }) => <OfferSkills skills={row.original.skills} />,
   },
   {
-    id: "screening",
+    id: "screeningScore",
     header: "Screening",
     cell: ({ row, table }) => {
       const decision = table.options.meta?.decisionsByKey?.[row.id];
@@ -333,7 +333,10 @@ export function OffersTable({
               <tr key={group.id}>
                 {group.headers.map((header) => {
                   const id = header.column.id;
-                  const sortable = id === "salary" || id === "matchScore";
+                  const sortable =
+                    id === "salary" ||
+                    id === "matchScore" ||
+                    id === "screeningScore";
                   const active = sortable && sortBy === id;
                   const SortIcon = active
                     ? sortDir === "asc"

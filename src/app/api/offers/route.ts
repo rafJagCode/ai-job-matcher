@@ -68,6 +68,7 @@ export async function GET(request: Request) {
     queueFilter: "all",
     decisionFilter: "all",
   });
+  // The client supplies mode-specific scores when sorting by match or screening.
   const sorted = sortOffers(filtered, query.sortBy, query.sortDir);
   const allFilteredKeys = filtered.map(getOfferKey);
   const { page, pageSize } = query;

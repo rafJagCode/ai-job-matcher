@@ -126,6 +126,7 @@ const decisionOptions: FilterOption<DecisionFilter>[] = [
 const sortOptions: FilterOption<OfferSortField>[] = [
   { value: "publishedAt", label: "Published date" },
   { value: "matchScore", label: "Match score" },
+  { value: "screeningScore", label: "Screening score" },
   { value: "salary", label: "Salary" },
 ];
 

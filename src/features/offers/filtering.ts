@@ -147,6 +147,7 @@ function getSortValue(
   offer: UnifiedOffer,
   sortBy: OfferSortField,
   analysesByKey?: Record<string, OfferAnalysis>,
+  decisionsByKey?: Record<string, OfferDecision>,
 ): string | number | null {
   switch (sortBy) {
     case "salary": {
@@ -155,6 +156,8 @@ function getSortValue(
     }
     case "matchScore":
       return analysesByKey?.[getOfferKey(offer)]?.result.matchScore ?? null;
+    case "screeningScore":
+      return decisionsByKey?.[getOfferKey(offer)]?.probability ?? null;
     case "publishedAt": {
       const timestamp = Date.parse(offer.publishedAt ?? "");
       return Number.isNaN(timestamp) ? null : timestamp;
@@ -177,11 +180,12 @@ export function sortOffers(
   sortBy: OfferSortField,
   sortDir: SortDirection,
   analysesByKey?: Record<string, OfferAnalysis>,
+  decisionsByKey?: Record<string, OfferDecision>,
 ): UnifiedOffer[] {
   return offers
     .map((offer) => ({
       offer,
-      value: getSortValue(offer, sortBy, analysesByKey),
+      value: getSortValue(offer, sortBy, analysesByKey, decisionsByKey),
     }))
     .sort(({ value: left }, { value: right }) => {
       if (left === null) return right === null ? 0 : 1;

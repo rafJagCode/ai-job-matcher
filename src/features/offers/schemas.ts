@@ -91,6 +91,7 @@ export const OfferSortFieldSchema = z.enum([
   "title",
   "company",
   "matchScore",
+  "screeningScore",
 ]);
 export const SortDirectionSchema = z.enum(["asc", "desc"]);
 export const QueueFilterSchema = z.enum(["all", "added", "not_added"]);
