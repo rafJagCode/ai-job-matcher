@@ -38,6 +38,14 @@ export function isOwnerApiKey(apiKey?: string): boolean {
   return timingSafeEqual(keyHash, Buffer.from(ownerKeyHash, "hex"));
 }
 
+export function requireSupabaseServerClient(): SupabaseClient {
+  const client = getSupabaseServerClient();
+  if (!client) {
+    throw new Error("Supabase is not configured.");
+  }
+  return client;
+}
+
 /** The development cache file stores Live results indexed by cache key. */
 export type LocalAnalysisCacheFile = Record<string, AnalysisCacheEntry>;
 
