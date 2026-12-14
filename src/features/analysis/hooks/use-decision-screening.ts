@@ -15,24 +15,16 @@ import { OfferDecisionSchema } from "../schemas";
 import {
   activeDecisions,
   useAnalysisStore,
-  type AnalysisStoreState,
+  type DecisionRunnerState,
 } from "../store/analysis-store";
 import type {
+  AiMode,
   DecideOfferRequest,
   DecideStatusResponse,
   OfferDecision,
 } from "../types";
 
-export type DecisionScreeningResult = Pick<
-  AnalysisStoreState,
-  | "decisionStatus"
-  | "decisionTotal"
-  | "decisionCompleted"
-  | "decisionPassed"
-  | "decisionFailed"
-  | "decisionLastError"
-  | "decisionNeedsKeyConfiguration"
-> & {
+export type DecisionScreeningResult = DecisionRunnerState & {
   activeDecisionsByKey: Record<string, OfferDecision>;
   runDecisionScreening: (keys: OfferKey[]) => Promise<void>;
   cancelDecisionScreening: () => void;
@@ -105,16 +97,13 @@ export function useDecisionScreening(
         decisionModelId: state.decisionModelId,
         decisionPrompt: state.decisionPrompt,
         activeDecisionsByKey: activeDecisions(state),
-        decisionStatus: state.decisionStatus,
-        decisionTotal: state.decisionTotal,
-        decisionCompleted: state.decisionCompleted,
-        decisionPassed: state.decisionPassed,
-        decisionFailed: state.decisionFailed,
-        decisionLastError: state.decisionLastError,
-        decisionNeedsKeyConfiguration: state.decisionNeedsKeyConfiguration,
+        ...state.decisionRunners[state.mode],
       })),
     );
-  const screeningController = useRef<AbortController | null>(null);
+  const screeningRun = useRef<{
+    controller: AbortController;
+    mode: AiMode;
+  } | null>(null);
 
   useEffect(() => {
     if (mode !== "live" || activeOfferKeys.length === 0) return;
@@ -188,23 +177,28 @@ export function useDecisionScreening(
           (state.decisionModelId !== previous.decisionModelId ||
             state.decisionPrompt !== previous.decisionPrompt))
       ) {
-        screeningController.current?.abort();
+        screeningRun.current?.controller.abort();
       }
     });
     return () => {
       unsubscribe();
-      if (!screeningController.current) return;
-      screeningController.current.abort();
+      const run = screeningRun.current;
+      if (!run) return;
+      run.controller.abort();
       const state = useAnalysisStore.getState();
-      if (state.decisionStatus === "running")
-        state.setDecisionRunnerState({ decisionStatus: "idle" });
+      if (state.decisionRunners[run.mode].decisionStatus === "running")
+        state.setDecisionRunnerState({ decisionStatus: "idle" }, run.mode);
     };
   }, []);
 
   async function runDecisionScreening(keys: OfferKey[]) {
     const state = useAnalysisStore.getState();
-    if (state.mode === "live" && !hasApiKey) return;
-    if (screeningController.current || state.decisionStatus === "running")
+    const runMode = state.mode;
+    if (runMode === "live" && !hasApiKey) return;
+    if (
+      screeningRun.current ||
+      state.decisionRunners[runMode].decisionStatus === "running"
+    )
       return;
 
     const decisions = activeDecisions(state);
@@ -220,16 +214,19 @@ export function useDecisionScreening(
 
     const controller = new AbortController();
     const { signal } = controller;
-    screeningController.current = controller;
-    state.setDecisionRunnerState({
-      decisionStatus: "running",
-      decisionTotal: pending.length,
-      decisionCompleted: 0,
-      decisionPassed: 0,
-      decisionFailed: 0,
-      decisionLastError: null,
-      decisionNeedsKeyConfiguration: false,
-    });
+    screeningRun.current = { controller, mode: runMode };
+    state.setDecisionRunnerState(
+      {
+        decisionStatus: "running",
+        decisionTotal: pending.length,
+        decisionCompleted: 0,
+        decisionPassed: 0,
+        decisionFailed: 0,
+        decisionLastError: null,
+        decisionNeedsKeyConfiguration: false,
+      },
+      runMode,
+    );
 
     try {
       await runWorkerPool(
@@ -239,7 +236,7 @@ export function useDecisionScreening(
         async (offerKey) => {
           try {
             const decision =
-              state.mode === "demo"
+              runMode === "demo"
                 ? await runDemoOfferDecisionSimulation(offerKey, { signal })
                 : await requestLiveDecision(
                     {
@@ -252,31 +249,39 @@ export function useDecisionScreening(
                   );
             signal.throwIfAborted();
             const current = useAnalysisStore.getState();
-            if (state.mode === "demo")
-              current.setDemoDecision(offerKey, decision);
+            if (runMode === "demo") current.setDemoDecision(offerKey, decision);
             else current.setLiveDecision(offerKey, decision);
 
-            current.setDecisionRunnerState({
-              decisionCompleted: current.decisionCompleted + 1,
-              decisionPassed:
-                current.decisionPassed + Number(decision.decision === "pass"),
-            });
+            const progress = current.decisionRunners[runMode];
+            current.setDecisionRunnerState(
+              {
+                decisionCompleted: progress.decisionCompleted + 1,
+                decisionPassed:
+                  progress.decisionPassed +
+                  Number(decision.decision === "pass"),
+              },
+              runMode,
+            );
           } catch (error) {
             if (signal.aborted) return;
 
             const message =
               error instanceof DecisionRequestError
                 ? error.message
-                : `Could not complete the ${state.mode === "demo" ? "Demo" : "Live"} decision.`;
+                : `Could not complete the ${runMode === "demo" ? "Demo" : "Live"} decision.`;
             const current = useAnalysisStore.getState();
             const needsKeyConfiguration =
               error instanceof DecisionRequestError &&
               error.needsKeyConfiguration;
-            current.setDecisionRunnerState({
-              decisionFailed: current.decisionFailed + 1,
-              decisionLastError: message,
-              decisionNeedsKeyConfiguration: needsKeyConfiguration,
-            });
+            current.setDecisionRunnerState(
+              {
+                decisionFailed:
+                  current.decisionRunners[runMode].decisionFailed + 1,
+                decisionLastError: message,
+                decisionNeedsKeyConfiguration: needsKeyConfiguration,
+              },
+              runMode,
+            );
             if (needsKeyConfiguration) {
               controller.abort(error);
               toast.error(message);
@@ -285,21 +290,27 @@ export function useDecisionScreening(
         },
       );
     } finally {
-      screeningController.current = null;
+      screeningRun.current = null;
       const current = useAnalysisStore.getState();
-      if (current.decisionStatus === "running")
-        current.setDecisionRunnerState({ decisionStatus: "completed" });
+      if (current.decisionRunners[runMode].decisionStatus === "running") {
+        const interrupted =
+          signal.aborted && !(signal.reason instanceof DecisionRequestError);
+        current.setDecisionRunnerState(
+          { decisionStatus: interrupted ? "idle" : "completed" },
+          runMode,
+        );
+      }
     }
   }
 
   function cancelDecisionScreening() {
-    const controller = screeningController.current;
-    if (!controller || controller.signal.aborted) return;
+    const run = screeningRun.current;
+    if (!run || run.controller.signal.aborted) return;
 
-    controller.abort();
+    run.controller.abort();
     useAnalysisStore
       .getState()
-      .setDecisionRunnerState({ decisionStatus: "cancelled" });
+      .setDecisionRunnerState({ decisionStatus: "cancelled" }, run.mode);
   }
 
   return { ...progress, runDecisionScreening, cancelDecisionScreening };

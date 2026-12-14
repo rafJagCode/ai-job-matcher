@@ -903,6 +903,40 @@ describe("useAnalysisRunner", () => {
     ]);
   });
 
+  it("cleans up screening progress in the mode where screening started", async () => {
+    const requestStarted = Promise.withResolvers<AbortSignal>();
+    const response = Promise.withResolvers<Response>();
+    mockLiveRequests(
+      (key) => successfulAnalysis(key),
+      (_key, signal) => {
+        requestStarted.resolve(signal);
+        return response.promise;
+      },
+    );
+    const store = useAnalysisStore.getState();
+    store.setMode("live");
+    const { result } = renderHook(useRunnerAndApiKey, createHarness());
+    act(() => result.current.key.setApiKey("test-api-key"));
+    const demoProgress = useAnalysisStore.getState().decisionRunners.demo;
+
+    await act(async () => {
+      const run = result.current.runner.runDecisionScreening([firstKey]);
+      const signal = await requestStarted.promise;
+      store.setMode("demo");
+      expect(signal.aborted).toBe(true);
+      response.resolve(Response.json(liveDecision(firstKey)));
+      await run;
+    });
+
+    const state = useAnalysisStore.getState();
+    expect(state.decisionRunners.demo).toBe(demoProgress);
+    expect(state.decisionRunners.live).toMatchObject({
+      decisionStatus: "idle",
+      decisionCompleted: 0,
+    });
+    expect(state.liveDecisionsByKey).toEqual({});
+  });
+
   it("keeps a batch running when the page consuming the runner remounts", async () => {
     const pending = Promise.withResolvers<Response>();
     const fetch = mockLiveRequests(() => pending.promise);

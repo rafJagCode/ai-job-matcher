@@ -177,7 +177,9 @@ describe("Workspace screening", () => {
     ).toHaveAttribute("aria-valuemax", "3");
     expect(screening.getByRole("button", { name: "Cancel" })).toBeEnabled();
     await waitFor(() => expect(screenOffers()).toBeEnabled());
-    expect(useAnalysisStore.getState().decisionCompleted).toBe(3);
+    expect(
+      useAnalysisStore.getState().decisionRunners.demo.decisionCompleted,
+    ).toBe(3);
     const fetchCount = fetchOffers.mock.calls.length;
 
     const decisionFilter = within(

@@ -78,8 +78,9 @@ export function AnalysisRunnerProvider({ children }: { children: ReactNode }) {
     if (!apiKey && !keyWasConfigured.current) return;
     keyWasConfigured.current = Boolean(apiKey);
 
-    const { lastError, decisionStatus, queueItems } =
-      useAnalysisStore.getState();
+    const state = useAnalysisStore.getState();
+    const { lastError, queueItems } = state;
+    const { decisionStatus } = state.decisionRunners.live;
 
     let updatedItems = queueItems;
     if (lastError !== null) {
@@ -99,16 +100,22 @@ export function AnalysisRunnerProvider({ children }: { children: ReactNode }) {
     useAnalysisStore.setState({
       queueItems: updatedItems,
       lastError: null,
-      decisionLastError: null,
-      decisionFailed: 0,
-      decisionNeedsKeyConfiguration: false,
-      ...(decisionStatus !== "running" && {
-        decisionStatus: "idle",
-        decisionTotal: 0,
-        decisionCompleted: 0,
-        decisionPassed: 0,
-      }),
     });
+
+    state.setDecisionRunnerState(
+      {
+        decisionLastError: null,
+        decisionFailed: 0,
+        decisionNeedsKeyConfiguration: false,
+        ...(decisionStatus !== "running" && {
+          decisionStatus: "idle",
+          decisionTotal: 0,
+          decisionCompleted: 0,
+          decisionPassed: 0,
+        }),
+      },
+      "live",
+    );
   }, [apiKey]);
 
   return (

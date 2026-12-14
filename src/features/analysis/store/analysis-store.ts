@@ -28,7 +28,7 @@ import type {
 export type AnalysisRunnerStatus =
   "idle" | "running" | "completed" | "cancelled";
 
-type DecisionRunnerState = {
+export type DecisionRunnerState = {
   decisionStatus: AnalysisRunnerStatus;
   decisionTotal: number;
   decisionCompleted: number;
@@ -54,7 +54,7 @@ const emptyBatch = {
   batchSucceededKeys: [] as OfferKey[],
 };
 
-export type AnalysisStoreState = DecisionRunnerState & {
+export type AnalysisStoreState = {
   mode: AiMode;
   modelId: OpenRouterModelId;
   userPrompt: string;
@@ -62,6 +62,7 @@ export type AnalysisStoreState = DecisionRunnerState & {
   decisionPrompt: string;
   queuedKeys: OfferKey[];
   queueItems: Record<string, AnalysisQueueItem>;
+  decisionRunners: Record<AiMode, DecisionRunnerState>;
   /** Results from the static Demo fixtures. */
   demoAnalysesByKey: Record<string, OfferAnalysis>;
   /** Results from Live analysis and Live cache hits. */
@@ -109,7 +110,10 @@ export type AnalysisStoreActions = {
   setDemoDecision: (key: OfferKey, decision: OfferDecision) => void;
   setLiveDecision: (key: OfferKey, decision: OfferDecision) => void;
   replaceLiveDecisions: (decisions: Record<string, OfferDecision>) => void;
-  setDecisionRunnerState: (state: Partial<DecisionRunnerState>) => void;
+  setDecisionRunnerState: (
+    state: Partial<DecisionRunnerState>,
+    targetMode?: AiMode,
+  ) => void;
   completeAnalysis: (
     analysis: OfferAnalysis,
     item: AnalysisQueueItem | undefined,
@@ -175,7 +179,10 @@ function resetLiveResults(state: AnalysisStoreState) {
 function resetLiveDecisions(state: AnalysisStoreState) {
   return {
     liveDecisionsByKey: {},
-    ...(state.mode === "live" && initialDecisionRunnerState),
+    decisionRunners: {
+      ...state.decisionRunners,
+      live: initialDecisionRunnerState,
+    },
   };
 }
 
@@ -196,6 +203,10 @@ const createAnalysisState: StateCreator<AnalysisStore> = (set, get) => ({
   decisionPrompt: DEFAULT_DECISION_PROMPT,
   queuedKeys: [],
   queueItems: {},
+  decisionRunners: {
+    demo: initialDecisionRunnerState,
+    live: initialDecisionRunnerState,
+  },
   demoAnalysesByKey: Object.fromEntries<OfferAnalysis>(
     INITIAL_DEMO_ANALYZED_KEYS.flatMap((key) => {
       const analysis = DEMO_ANALYSES[key];
@@ -211,7 +222,6 @@ const createAnalysisState: StateCreator<AnalysisStore> = (set, get) => ({
   runnerStatus: "idle",
   ...emptyBatch,
   lastError: null,
-  ...initialDecisionRunnerState,
 
   setMode: (mode) =>
     set((state) =>
@@ -222,7 +232,6 @@ const createAnalysisState: StateCreator<AnalysisStore> = (set, get) => ({
             runnerStatus: "idle",
             ...emptyBatch,
             lastError: null,
-            ...initialDecisionRunnerState,
             queueItems: createQueueItems(state.queuedKeys),
           },
     ),
@@ -430,7 +439,16 @@ const createAnalysisState: StateCreator<AnalysisStore> = (set, get) => ({
         ),
       ),
     }),
-  setDecisionRunnerState: (state) => set(state),
+  setDecisionRunnerState: (patch, targetMode) =>
+    set((state) => {
+      const mode = targetMode ?? state.mode;
+      return {
+        decisionRunners: {
+          ...state.decisionRunners,
+          [mode]: { ...state.decisionRunners[mode], ...patch },
+        },
+      };
+    }),
   completeAnalysis: (analysis, item, fromBatch) =>
     set((state) => {
       if (state.mode !== analysis.mode) return state;
