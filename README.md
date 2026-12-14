@@ -41,4 +41,18 @@ pnpm test
 pnpm test:e2e
 ```
 
+## Supabase & Deployment
+
+1. Run [supabase/schema.sql](supabase/schema.sql) in the Supabase SQL Editor. The separate `job-offer-collector` project populates `offers`. AI Job Matcher reads `offers` and manages `analysis_cache` and `decision_cache`.
+2. Set `SUPABASE_URL` to the project URL and `SUPABASE_SERVICE_ROLE_KEY` to the service role key in your deployment's server environment. For local setup, copy [.env.example](.env.example) to `.env.local` and fill in both values. If either variable is missing, the app automatically uses mock offers and local JSON caches in `.cache/`.
+3. Optionally set `OWNER_KEY_HASH` to the SHA-256 hex digest of the owner's trimmed OpenRouter API key so the owner's Live cache entries stay pinned during pruning. With `OPENROUTER_API_KEY` set in your local shell, generate the hash with Node.js and add only the hash to the deployment environment.
+
+   ```bash
+   node -e "console.log(require('node:crypto').createHash('sha256').update(process.env.OPENROUTER_API_KEY.trim()).digest('hex'))"
+   ```
+
+After deploying, check `GET /api/health`. It reports whether Supabase is configured and returns HTTP `503` if the database probe fails.
+
+To help keep a Supabase Free Tier project active, add `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` as GitHub Actions repository secrets. The [keep-alive workflow](.github/workflows/supabase-keepalive.yml) sends a lightweight `HEAD` request every four days on the UTC calendar and supports manual runs. It skips the request if either secret is missing.
+
 See [PROJECT.md](PROJECT.md) for the technical blueprint and release status.

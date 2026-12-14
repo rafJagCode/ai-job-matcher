@@ -15,13 +15,13 @@ V1 excludes offer collection and normalization, authentication, user accounts, m
 
 ## Core Mechanics
 
-- **Offer data and deterministic filters.** The fixture repository preserves `UnifiedOffer` and identifies each offer by `source:externalId`. Pure TypeScript handles filtering, sorting, and salary normalization. Missing attributes remain eligible. Salary comparisons use an approximate monthly PLN baseline, and offers without salary sort last.
-- **Decision screening.** `POST /api/decide` sends the decision prompt and offer data to OpenRouter's `POST /api/alpha/decisions` endpoint. Pass or reject results and their probabilities drive the Screening column and global passed count. Live results use `.cache/decision-cache.json`, and Demo uses `src/mocks/demo-decisions.ts`.
+- **Offer data and deterministic filters.** The Supabase and fixture repositories preserve `UnifiedOffer` and identify each offer by `source:externalId`. Pure TypeScript handles filtering, sorting, and salary normalization. Missing attributes remain eligible. Salary comparisons use an approximate monthly PLN baseline, and offers without salary sort last.
+- **Decision screening.** `POST /api/decide` sends the decision prompt and offer data to OpenRouter's `POST /api/alpha/decisions` endpoint. Pass or reject results and their probabilities drive the Screening column and global passed count. Demo uses `src/mocks/demo-decisions.ts`.
 - **Match analysis.** `POST /api/analyze` combines a fixed evaluation system prompt with the editable `userPrompt`. Zod validates the structured result, which includes a 0–100 match score, reasoning, strengths, gaps, and uncertainties. The shared runner processes queued offers with configurable concurrency and cancellation.
-- **Live caches and run history.** Repository adapters store analysis in `.cache/analysis-cache.json` and decisions in the separate decision cache. SHA-256 keys bind the relevant offer data, prompts, model, and version. The analysis result retains its per-offer `userPrompt` in the Live cache, so the **Run info** popover and drawer's **Run details** show the original run configuration. Demo analyses come from fixtures and use simulated execution.
+- **Live caches and run history.** Repository adapters store Live results in `analysis_cache` and `decision_cache` when Supabase is configured and use local JSON caches in `.cache/` otherwise. SHA-256 keys bind the relevant offer data, prompts, model, and version. The analysis result retains its per-offer `userPrompt` in the Live cache, so the **Run info** popover and drawer's **Run details** show the original run configuration. Demo analyses come from fixtures and use simulated execution.
 - **Model catalog.** `GET /api/models` queries OpenRouter for `supported_parameters=structured_outputs` and `output_modalities=decisions`. The app provides searchable selectors for each catalog and uses bundled defaults if the upstream catalog is unavailable.
 
-Phase 8 will replace fixture and local cache adapters with Supabase (Postgres) repositories behind the existing interfaces. Client state ownership and BYOK boundaries are defined in [AGENTS.md](AGENTS.md).
+Run [supabase/schema.sql](supabase/schema.sql) to set up the Supabase tables. `job-offer-collector` populates `offers`, and the app falls back to fixtures and local JSON caches if Supabase credentials are missing. `GET /api/health` probes Supabase when configured. Client state ownership and BYOK boundaries are defined in [AGENTS.md](AGENTS.md).
 
 ## Source Layout
 
@@ -30,7 +30,7 @@ src/
   app/
     page.tsx                 # Offers dashboard
     analysis/page.tsx         # Analysis workspace
-    api/                     # offers, models, analyze, decide, and cache status routes
+    api/                     # offers, models, analyze, decide, cache status, and health routes
   components/
     layout/                  # App header
     providers/               # Shared providers
@@ -44,19 +44,20 @@ src/
   mocks/                     # Offer, analysis, and screening fixtures
   server/
     ai/                      # OpenRouter calls, prompts, and cache keys
-    db/                      # Local JSON storage
+    db/                      # Supabase client and local JSON storage
     repositories/            # Offer and cache interfaces and adapters
+    security/rate-limit.ts   # Per-IP rate limiting for API routes
 ```
 
 ## Implementation Phases
 
-| Phase | Deliverable                          | Status    |
-| ----- | ------------------------------------ | --------- |
-| 1     | Documentation                        | Complete  |
-| 2     | Project Scaffold                     | Complete  |
-| 3     | Models & Mocks                       | Complete  |
-| 4     | Mock-Driven UI Shell                 | Complete  |
-| 5     | Interfaces & Signatures              | Complete  |
-| 6     | Core Tests                           | Complete  |
-| 7     | Incremental Feature Implementation   | Complete  |
-| 8     | Supabase Integration & Final Release | Remaining |
+| Phase | Deliverable                          | Status   |
+| ----- | ------------------------------------ | -------- |
+| 1     | Documentation                        | Complete |
+| 2     | Project Scaffold                     | Complete |
+| 3     | Models & Mocks                       | Complete |
+| 4     | Mock-Driven UI Shell                 | Complete |
+| 5     | Interfaces & Signatures              | Complete |
+| 6     | Core Tests                           | Complete |
+| 7     | Incremental Feature Implementation   | Complete |
+| 8     | Supabase Integration & Final Release | Complete |
