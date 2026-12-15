@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_PROMPT_LENGTH } from "./constants";
 
 export const AiModeSchema = z.enum(["demo", "live"]);
 export const OpenRouterModelIdSchema = z.string().trim().min(1).max(200);
@@ -55,30 +56,28 @@ export const DecisionFilterSchema = z.enum([
   "unscreened",
 ]);
 
-const UserPromptSchema = z.string().trim().min(1).max(4000);
+const PromptSchema = z.string().trim().min(1).max(MAX_PROMPT_LENGTH);
 
 export const AnalyzeOfferRequestSchema = z.object({
   offerKey: z.string().min(1),
-  userPrompt: UserPromptSchema,
+  userPrompt: PromptSchema,
   modelId: OpenRouterModelIdSchema,
 });
 
 export const AnalyzeStatusRequestSchema = z.object({
   offerKeys: z.array(z.string().min(1)).min(1).max(200),
-  userPrompt: UserPromptSchema,
+  userPrompt: PromptSchema,
   modelId: OpenRouterModelIdSchema,
 });
 
-const DecisionPromptSchema = z.string().trim().min(1).max(4000);
-
 export const DecideOfferRequestSchema = z.object({
   offerKey: z.string().min(1),
-  decisionPrompt: DecisionPromptSchema,
+  decisionPrompt: PromptSchema,
   modelId: OpenRouterModelIdSchema,
 });
 
 export const DecideStatusRequestSchema = z.object({
   offerKeys: z.array(z.string().min(1)).min(1).max(200),
-  decisionPrompt: DecisionPromptSchema,
+  decisionPrompt: PromptSchema,
   modelId: OpenRouterModelIdSchema,
 });

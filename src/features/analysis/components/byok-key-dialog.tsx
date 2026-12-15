@@ -20,6 +20,7 @@ import {
   DEFAULT_DECISION_MODELS,
   DEFAULT_DECISION_PROMPT,
   DEFAULT_USER_PROMPT,
+  MAX_PROMPT_LENGTH,
 } from "@/features/analysis/constants";
 import type { AiMode, OpenRouterModelId } from "@/features/analysis/types";
 import { useApiKey } from "../context/api-key-context";
@@ -51,6 +52,18 @@ type PromptFieldProps = {
   error?: string;
   onChange: (value: string) => void;
 };
+
+function formatCharacterCount(count: number) {
+  return count.toLocaleString("en-US").replaceAll(",", " ");
+}
+
+const promptLimit = formatCharacterCount(MAX_PROMPT_LENGTH);
+
+function getPromptError(value: string, emptyMessage: string) {
+  if (value.length > MAX_PROMPT_LENGTH)
+    return `Use ${promptLimit} characters or fewer.`;
+  if (!value.trim()) return emptyMessage;
+}
 
 function PromptField({
   label,
@@ -84,9 +97,15 @@ function PromptField({
         onChange={(event) => onChange(event.target.value)}
         required
         aria-invalid={Boolean(error)}
-        aria-describedby={error ? `${id}-error` : undefined}
+        aria-describedby={error ? `${id}-count ${id}-error` : `${id}-count`}
         className="max-h-52 min-h-24 resize-y"
       />
+      <p
+        id={`${id}-count`}
+        className="text-right text-xs text-muted-foreground tabular-nums"
+      >
+        {formatCharacterCount(value.length)} / {promptLimit}
+      </p>
       {error && (
         <p id={`${id}-error`} className="text-sm text-destructive" role="alert">
           {error}
@@ -113,7 +132,14 @@ function ConfigurationForm({
   const [draftDecisionPrompt, setDraftDecisionPrompt] =
     useState(decisionPrompt);
   const [showKey, setShowKey] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
+  const decisionPromptError = getPromptError(
+    draftDecisionPrompt,
+    "Enter your screening criteria.",
+  );
+  const userPromptError = getPromptError(
+    draftUserPrompt,
+    "Enter your developer profile and preferences.",
+  );
   const id = useId();
   const keyInput = useRef<HTMLInputElement>(null);
   const userPromptInput = useRef<HTMLTextAreaElement>(null);
@@ -135,13 +161,10 @@ function ConfigurationForm({
 
   function submitConfiguration(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setSubmitted(true);
-    const screeningCriteria = draftDecisionPrompt.trim();
-    const developerProfile = draftUserPrompt.trim();
-    if (!screeningCriteria || !developerProfile) {
-      const invalidInput = screeningCriteria
-        ? userPromptInput
-        : decisionPromptInput;
+    if (decisionPromptError || userPromptError) {
+      const invalidInput = decisionPromptError
+        ? decisionPromptInput
+        : userPromptInput;
       invalidInput.current?.focus();
       return;
     }
@@ -149,9 +172,9 @@ function ConfigurationForm({
     onSave({
       apiKey: draftApiKey.trim(),
       modelId: draftModelId,
-      userPrompt: developerProfile,
+      userPrompt: draftUserPrompt.trim(),
       decisionModelId: draftDecisionModelId,
-      decisionPrompt: screeningCriteria,
+      decisionPrompt: draftDecisionPrompt.trim(),
     });
   }
 
@@ -239,11 +262,7 @@ function ConfigurationForm({
         defaultValue={DEFAULT_DECISION_PROMPT}
         inputRef={decisionPromptInput}
         onChange={setDraftDecisionPrompt}
-        error={
-          submitted && !draftDecisionPrompt.trim()
-            ? "Enter your screening criteria."
-            : undefined
-        }
+        error={decisionPromptError}
       />
       <PromptField
         label="Developer profile (Analysis prompt)"
@@ -251,11 +270,7 @@ function ConfigurationForm({
         defaultValue={DEFAULT_USER_PROMPT}
         inputRef={userPromptInput}
         onChange={setDraftUserPrompt}
-        error={
-          submitted && !draftUserPrompt.trim()
-            ? "Enter your developer profile and preferences."
-            : undefined
-        }
+        error={userPromptError}
       />
 
       <Button type="submit" size="lg" className="px-3.5">

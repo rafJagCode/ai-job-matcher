@@ -5,6 +5,7 @@ export const DECISION_SCHEMA_VERSION = "v1";
 
 export const DEFAULT_ANALYSIS_CONCURRENCY = 3;
 export const MAX_ANALYSIS_CONCURRENCY = 5;
+export const MAX_PROMPT_LENGTH = 16_000;
 
 export const DEFAULT_OPENROUTER_MODEL_ID = "openai/gpt-4o-mini";
 export const DEFAULT_DECISION_MODEL_ID = "google/gemini-decision-1";

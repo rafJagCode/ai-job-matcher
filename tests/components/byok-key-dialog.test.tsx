@@ -1,5 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentProps } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -228,6 +234,36 @@ describe("ByokKeyDialog", () => {
 
     await user.click(profile.getByRole("button", { name: "Reset to default" }));
     expect(profile.getByRole("textbox")).toHaveValue(DEFAULT_USER_PROMPT);
+  });
+
+  it("counts both prompts and prevents saving empty or oversized values", async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    const { dialog } = renderDialog({ onSave });
+    const decisionPrompt = dialog.getByRole("textbox", {
+      name: screeningLabel,
+    });
+    const userPrompt = dialog.getByRole("textbox", { name: profileLabel });
+    const save = dialog.getByRole("button", { name: "Save configuration" });
+
+    fireEvent.change(decisionPrompt, { target: { value: "d".repeat(16_001) } });
+    fireEvent.change(userPrompt, { target: { value: "" } });
+    expect(decisionPrompt).toHaveAccessibleDescription(
+      "16 001 / 16 000 Use 16 000 characters or fewer.",
+    );
+    expect(userPrompt).toHaveAccessibleDescription(
+      "0 / 16 000 Enter your developer profile and preferences.",
+    );
+    await user.click(save);
+    expect(onSave).not.toHaveBeenCalled();
+    expect(decisionPrompt).toHaveFocus();
+
+    fireEvent.change(decisionPrompt, { target: { value: "d".repeat(16_000) } });
+    fireEvent.change(userPrompt, { target: { value: "a".repeat(5_000) } });
+    expect(decisionPrompt).toHaveAccessibleDescription("16 000 / 16 000");
+    expect(userPrompt).toHaveAccessibleDescription("5 000 / 16 000");
+    await user.click(save);
+    expect(onSave).toHaveBeenCalledTimes(1);
   });
 
   it("shows default models if loading fails and closes the picker on Escape", async () => {
