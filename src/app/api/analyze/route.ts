@@ -28,7 +28,7 @@ const openRouterErrorStatus: Record<OpenRouterErrorCode, number> = {
 };
 
 export async function POST(request: Request) {
-  const rateLimitResponse = getRateLimitResponse(request, "/api/analyze", 60);
+  const rateLimitResponse = getRateLimitResponse(request, "/api/analyze", 240);
   if (rateLimitResponse) {
     return rateLimitResponse;
   }
