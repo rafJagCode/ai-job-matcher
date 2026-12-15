@@ -1,17 +1,18 @@
 import { MAX_ANALYSIS_CONCURRENCY } from "./constants";
 
 export const MAX_CACHE_STATUS_KEYS = 200;
-const RATE_LIMIT_RETRY_DELAY_MS = 1000;
+const RATE_LIMIT_RETRY_DELAYS_MS = [2_000, 4_000, 8_000];
+const MAX_RETRY_AFTER_MS = 60_000;
 
-function retryDelay(retryAfter: string | null): number {
-  if (!retryAfter) return RATE_LIMIT_RETRY_DELAY_MS;
+function retryDelay(retryAfter: string | null, fallback: number): number {
+  if (!retryAfter) return fallback;
 
   const delay = /^\d+$/.test(retryAfter)
     ? Number(retryAfter) * 1000
     : Date.parse(retryAfter) - Date.now();
-  return Number.isFinite(delay)
-    ? Math.max(0, delay)
-    : RATE_LIMIT_RETRY_DELAY_MS;
+  return Number.isNaN(delay)
+    ? fallback
+    : Math.min(MAX_RETRY_AFTER_MS, Math.max(0, delay));
 }
 
 function waitForRetry(delay: number, signal: AbortSignal): Promise<void> {
@@ -37,12 +38,17 @@ export async function fetchWithRateLimitRetry(
 ) {
   const { signal } = request;
   signal.throwIfAborted();
-  const response = await fetch(url, request);
-  if (response.status !== 429) return response;
-
-  await waitForRetry(retryDelay(response.headers.get("Retry-After")), signal);
-  signal.throwIfAborted();
-  return fetch(url, request);
+  let response = await fetch(url, request);
+  for (const fallback of RATE_LIMIT_RETRY_DELAYS_MS) {
+    if (response.status !== 429) break;
+    await waitForRetry(
+      retryDelay(response.headers.get("Retry-After"), fallback),
+      signal,
+    );
+    signal.throwIfAborted();
+    response = await fetch(url, request);
+  }
+  return response;
 }
 
 export async function runWorkerPool<T>(

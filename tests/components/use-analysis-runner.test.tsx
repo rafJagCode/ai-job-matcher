@@ -183,6 +183,7 @@ function mockAnalysisCacheRequests() {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.restoreAllMocks();
   useAnalysisStore.setState(useAnalysisStore.getInitialState(), true);
   window.localStorage.clear();
@@ -399,12 +400,14 @@ describe("useAnalysisRunner", () => {
     });
   });
 
-  it("screens each uncached Live offer once and retries a rate-limited request", async () => {
+  it("clears decision errors on resume and retries rate limits without reporting a failure", async () => {
     const decide = vi
       .fn()
       .mockReturnValueOnce(
-        new Response(null, { status: 429, headers: { "Retry-After": "0" } }),
+        new Response(null, { status: 429, headers: { "Retry-After": "1" } }),
       )
+      .mockReturnValueOnce(new Response(null, { status: 429 }))
+      .mockReturnValueOnce(new Response(null, { status: 429 }))
       .mockImplementation((key: OfferKey) => Response.json(liveDecision(key)));
     const cached = liveDecision(firstKey, true);
     const fetch = mockLiveRequests((key) => successfulAnalysis(key), decide, {
@@ -420,17 +423,50 @@ describe("useAnalysisRunner", () => {
       }),
     );
     act(() => result.current.key.setApiKey("test-api-key"));
+    act(() =>
+      store.setDecisionRunnerState({
+        decisionStatus: "cancelled",
+        decisionFailed: 1,
+        decisionLastError: "Previous rate limit",
+        decisionLastErrorCode: "RATE_LIMITED",
+      }),
+    );
 
-    await act(() =>
-      result.current.runner.runDecisionScreening([
+    vi.useFakeTimers();
+    let run: Promise<void> | undefined;
+    await act(async () => {
+      run = result.current.runner.runDecisionScreening([
         firstKey,
         secondKey,
         secondKey,
-      ]),
-    );
+      ]);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    const noError = {
+      decisionFailed: 0,
+      decisionLastError: null,
+      decisionLastErrorCode: null,
+    };
+    for (const [attempt, delay] of [
+      [1, 1_000],
+      [2, 4_000],
+      [3, 8_000],
+    ] as const) {
+      expect(result.current.runner).toMatchObject({
+        decisionStatus: "running",
+        ...noError,
+      });
+      await act(() => vi.advanceTimersByTimeAsync(delay - 1));
+      expect(decide).toHaveBeenCalledTimes(attempt);
+      await act(() => vi.advanceTimersByTimeAsync(1));
+    }
+    await act(async () => {
+      await run;
+    });
+
     const requests = fetch.mock.calls.filter(([url]) => url === "/api/decide");
     expect(requests).toEqual(
-      Array.from({ length: 2 }, () => [
+      Array.from({ length: 4 }, () => [
         "/api/decide",
         {
           method: "POST",
@@ -452,8 +488,7 @@ describe("useAnalysisRunner", () => {
       decisionTotal: 1,
       decisionCompleted: 1,
       decisionPassed: 1,
-      decisionFailed: 0,
-      decisionLastError: null,
+      ...noError,
       activeDecisionsByKey: {
         [firstKey]: cached,
         [secondKey]: liveDecision(secondKey),
@@ -462,7 +497,7 @@ describe("useAnalysisRunner", () => {
     await act(() =>
       result.current.runner.runDecisionScreening([firstKey, secondKey]),
     );
-    expect(decide).toHaveBeenCalledTimes(2);
+    expect(decide).toHaveBeenCalledTimes(4);
     expect(info).toHaveBeenCalledWith(
       "These offers have already been screened.",
     );
@@ -1155,6 +1190,66 @@ describe("useAnalysisRunner", () => {
       secondKey,
       thirdKey,
     ]);
+  });
+
+  it("reports an analysis rate limit only after all three retries and caps Retry-After at one minute", async () => {
+    const message = "Too many requests. Please wait and try again.";
+    const limit = () =>
+      Response.json({ code: "RATE_LIMITED", error: message }, { status: 429 });
+    const analyze = vi
+      .fn((key: OfferKey) => successfulAnalysis(key))
+      .mockImplementationOnce(limit)
+      .mockReturnValueOnce(
+        new Response(null, { status: 429, headers: { "Retry-After": "600" } }),
+      )
+      .mockImplementationOnce(limit)
+      .mockImplementationOnce(limit);
+    mockLiveRequests(analyze);
+    const { result } = await renderLiveRunner(1);
+
+    vi.useFakeTimers();
+    let run: Promise<void> | undefined;
+    await act(async () => {
+      run = result.current.run();
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    for (const [attempt, delay] of [
+      [1, 2_000],
+      [2, 60_000],
+      [3, 8_000],
+    ] as const) {
+      await act(() => vi.advanceTimersByTimeAsync(delay - 1));
+      expect(analyze).toHaveBeenCalledTimes(attempt);
+      expect(result.current).toMatchObject({
+        failedCount: 0,
+        lastErrorCode: null,
+      });
+      await act(() => vi.advanceTimersByTimeAsync(1));
+    }
+    await act(async () => {
+      await run;
+    });
+
+    expect(analyze.mock.calls.map(([key]) => key)).toEqual([
+      firstKey,
+      firstKey,
+      firstKey,
+      firstKey,
+      secondKey,
+      thirdKey,
+    ]);
+    expect(result.current).toMatchObject({
+      failedCount: 1,
+      batchSucceeded: 2,
+      lastError: message,
+      lastErrorCode: "RATE_LIMITED",
+    });
+    act(() => useAnalysisStore.getState().removeFromQueue(firstKey));
+    expect(result.current).toMatchObject({
+      failedCount: 0,
+      lastError: null,
+      lastErrorCode: null,
+    });
   });
 
   it.each(["Clear pending", "Remove"])(
