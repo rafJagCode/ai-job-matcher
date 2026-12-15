@@ -58,6 +58,12 @@ export const DecisionFilterSchema = z.enum([
 
 const PromptSchema = z.string().trim().min(1).max(MAX_PROMPT_LENGTH);
 
+export function formatRequestValidationError(error: z.ZodError): string {
+  return error.issues
+    .map((issue) => `${issue.path.join(".") || "request"}: ${issue.message}`)
+    .join("; ");
+}
+
 export const AnalyzeOfferRequestSchema = z.object({
   offerKey: z.string().min(1),
   userPrompt: PromptSchema,

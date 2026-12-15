@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
-import { DecideStatusRequestSchema } from "@/features/analysis/schemas";
+import {
+  DecideStatusRequestSchema,
+  formatRequestValidationError,
+} from "@/features/analysis/schemas";
 import { getDecisionCacheStatus } from "@/server/ai/decide-offer";
 import { getRateLimitResponse } from "@/server/security/rate-limit";
 
@@ -23,7 +26,11 @@ export async function POST(request: Request) {
   const parsed = DecideStatusRequestSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: "Invalid cache status request.", details: parsed.error.issues },
+      {
+        error: formatRequestValidationError(parsed.error),
+        code: "INVALID_REQUEST",
+        details: parsed.error.issues,
+      },
       { status: 400 },
     );
   }

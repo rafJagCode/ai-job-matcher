@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
-import { AnalyzeStatusRequestSchema } from "@/features/analysis/schemas";
+import {
+  AnalyzeStatusRequestSchema,
+  formatRequestValidationError,
+} from "@/features/analysis/schemas";
 import { getAnalysisCacheStatus } from "@/server/ai/analyze-offer";
 import { getRateLimitResponse } from "@/server/security/rate-limit";
 
@@ -23,7 +26,11 @@ export async function POST(request: Request) {
   const parsed = AnalyzeStatusRequestSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: "Invalid cache status request.", details: parsed.error.issues },
+      {
+        error: formatRequestValidationError(parsed.error),
+        code: "INVALID_REQUEST",
+        details: parsed.error.issues,
+      },
       { status: 400 },
     );
   }

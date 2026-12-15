@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
-import { DecideOfferRequestSchema } from "@/features/analysis/schemas";
+import {
+  DecideOfferRequestSchema,
+  formatRequestValidationError,
+} from "@/features/analysis/schemas";
 import {
   AnalyzeOfferDomainError,
   type AnalyzeOfferDomainErrorCode,
@@ -45,7 +48,10 @@ export async function POST(request: Request) {
   const parsed = DecideOfferRequestSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: "Invalid decision request.", code: "INVALID_REQUEST" },
+      {
+        error: formatRequestValidationError(parsed.error),
+        code: "INVALID_REQUEST",
+      },
       { status: 400 },
     );
   }

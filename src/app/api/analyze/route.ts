@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
-import { AnalyzeOfferRequestSchema } from "@/features/analysis/schemas";
+import {
+  AnalyzeOfferRequestSchema,
+  formatRequestValidationError,
+} from "@/features/analysis/schemas";
 import type { OfferKey } from "@/features/offers/types";
 import {
   analyzeSingleOffer,
@@ -46,7 +49,10 @@ export async function POST(request: Request) {
   const parsed = AnalyzeOfferRequestSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: "Invalid analysis request.", code: "INVALID_REQUEST" },
+      {
+        error: formatRequestValidationError(parsed.error),
+        code: "INVALID_REQUEST",
+      },
       { status: 400 },
     );
   }
