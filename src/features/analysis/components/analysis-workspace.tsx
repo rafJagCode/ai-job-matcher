@@ -428,8 +428,13 @@ export function AnalysisWorkspace() {
   } = state;
   const { queuedKeys, queueItems } = selectActiveQueue(state);
   const activeAnalysesByKey = activeAnalyses(state);
-  const { offersByKey, isLoadingOffers, analyzeSingle, status } =
-    useAnalysisRunner();
+  const {
+    offersByKey,
+    isLoadingOffers,
+    analyzeSingle,
+    isAnalyzingOffer,
+    status,
+  } = useAnalysisRunner();
   const selectedOffer = selectedOfferKey
     ? (offersByKey[selectedOfferKey] ?? null)
     : null;
@@ -642,6 +647,9 @@ export function AnalysisWorkspace() {
       )}
       <OfferDetailDrawer
         offer={selectedOffer}
+        isAnalyzing={
+          selectedOffer ? isAnalyzingOffer(getOfferKey(selectedOffer)) : false
+        }
         analysis={
           selectedOfferKey
             ? (activeAnalysesByKey[selectedOfferKey] ?? null)

@@ -71,6 +71,37 @@ afterEach(() => {
 });
 
 describe("OfferDetailDrawer", () => {
+  it("disables both analysis buttons and shows progress while analyzing", async () => {
+    const user = userEvent.setup();
+    const onAnalyzeOffer = vi.fn();
+    render(
+      <OfferDetailDrawer
+        offer={offer}
+        analysis={null}
+        isAnalyzing
+        isQueued={false}
+        open
+        onOpenChange={vi.fn()}
+        onToggleQueue={vi.fn()}
+        onAnalyzeOffer={onAnalyzeOffer}
+      />,
+    );
+
+    expect(screen.getByText("Analyzing", { exact: true })).toBeVisible();
+    expect(screen.queryByText(/Not analyzed/)).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Evaluating offer fit against your profile...",
+    );
+    const buttons = screen.getAllByRole("button", { name: "Analyzing..." });
+    expect(buttons).toHaveLength(2);
+    for (const button of buttons) {
+      expect(button).toBeDisabled();
+      expect(button.querySelector("svg")).toHaveClass("animate-spin");
+      await user.click(button);
+    }
+    expect(onAnalyzeOffer).not.toHaveBeenCalled();
+  });
+
   it("copies the full cleaned description and offer details", async () => {
     const user = userEvent.setup();
     const writeText = vi.spyOn(navigator.clipboard, "writeText");

@@ -39,6 +39,7 @@ function Workspace() {
   const { queuedKeys, queueItems } = selectActiveQueue(state);
   const {
     analyzeSingle,
+    isAnalyzingOffer,
     offersByKey,
     isLoadingOffers,
     activeDecisionsByKey,
@@ -244,6 +245,11 @@ function Workspace() {
           </section>
           <OfferDetailDrawer
             offer={selectedOffer}
+            isAnalyzing={
+              selectedOffer
+                ? isAnalyzingOffer(getOfferKey(selectedOffer))
+                : false
+            }
             analysis={
               selectedOfferKey
                 ? (activeAnalysesByKey[selectedOfferKey] ?? null)

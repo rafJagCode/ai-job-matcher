@@ -1,6 +1,13 @@
 "use client";
 
-import { ArrowUpRight, Check, Copy, ListPlus, Sparkles } from "lucide-react";
+import {
+  ArrowUpRight,
+  Check,
+  Copy,
+  ListPlus,
+  Loader2,
+  Sparkles,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -32,6 +39,7 @@ import {
 type OfferDetailDrawerProps = {
   offer: UnifiedOffer | null;
   analysis: OfferAnalysis | null;
+  isAnalyzing?: boolean;
   decision?: OfferDecision | null;
   isQueued: boolean;
   open: boolean;
@@ -241,9 +249,11 @@ function AssessmentList({
 
 function MatchAssessment({
   analysis,
+  isAnalyzing,
   promptAction,
 }: {
   analysis: OfferAnalysis | null;
+  isAnalyzing: boolean;
   promptAction: ReactNode;
 }) {
   return (
@@ -252,7 +262,11 @@ function MatchAssessment({
         <h3 className="text-base font-semibold tracking-tight">
           Match assessment
         </h3>
-        <MatchScoreBadge score={analysis?.result.matchScore ?? null} />
+        <MatchScoreBadge
+          score={analysis?.result.matchScore ?? null}
+          status={isAnalyzing ? "running" : undefined}
+          showEmptyScore={!isAnalyzing}
+        />
       </div>
       {analysis ? (
         <>
@@ -288,9 +302,10 @@ function MatchAssessment({
         </>
       ) : (
         <div className="space-y-3">
-          <p className="text-muted-foreground">
-            Analyze this offer to see how it matches your profile, including
-            relevant strengths and skill gaps.
+          <p role="status" className="text-muted-foreground">
+            {isAnalyzing
+              ? "Evaluating offer fit against your profile..."
+              : "Analyze this offer to see how it matches your profile, including relevant strengths and skill gaps."}
           </p>
           {promptAction}
         </div>
@@ -408,6 +423,7 @@ function JobDescription({ description }: { description: string }) {
 export function OfferDetailDrawer({
   offer,
   analysis,
+  isAnalyzing = false,
   decision,
   isQueued,
   open,
@@ -430,6 +446,17 @@ export function OfferDetailDrawer({
     </Button>
   );
   const analyze = offer && onAnalyzeOffer ? () => onAnalyzeOffer(offer) : null;
+  const isAnalysisPending = isAnalyzing && analysis === null;
+  const pendingAction = (
+    <>
+      <Loader2
+        aria-hidden="true"
+        data-icon="inline-start"
+        className="animate-spin motion-reduce:animate-none"
+      />
+      Analyzing...
+    </>
+  );
 
   return (
     <Sheet open={open && offer !== null} onOpenChange={onOpenChange}>
@@ -480,9 +507,19 @@ export function OfferDetailDrawer({
                 </Link>
               )}
               {!analysis && analyze && (
-                <Button type="button" onClick={analyze}>
-                  <Sparkles aria-hidden="true" data-icon="inline-start" />
-                  Analyze offer
+                <Button
+                  type="button"
+                  disabled={isAnalysisPending}
+                  onClick={analyze}
+                >
+                  {isAnalysisPending ? (
+                    pendingAction
+                  ) : (
+                    <>
+                      <Sparkles aria-hidden="true" data-icon="inline-start" />
+                      Analyze offer
+                    </>
+                  )}
                 </Button>
               )}
               <CopyOfferDetailsButton key={getOfferKey(offer)} offer={offer} />
@@ -501,10 +538,16 @@ export function OfferDetailDrawer({
             {offer.skills.length > 0 && <OfferSkills skills={offer.skills} />}
             <MatchAssessment
               analysis={analysis}
+              isAnalyzing={isAnalysisPending}
               promptAction={
                 analyze ? (
-                  <Button type="button" variant="outline" onClick={analyze}>
-                    Analyze offer
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={isAnalysisPending}
+                    onClick={analyze}
+                  >
+                    {isAnalysisPending ? pendingAction : "Analyze offer"}
                   </Button>
                 ) : (
                   queueButton
