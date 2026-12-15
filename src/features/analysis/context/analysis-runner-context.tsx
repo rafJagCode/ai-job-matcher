@@ -20,6 +20,11 @@ import {
   type DecisionScreeningResult,
 } from "../hooks/use-decision-screening";
 import {
+  ApiRequestError,
+  isKeyConfigurationError,
+  readApiError,
+} from "../request-error";
+import {
   fetchWithRateLimitRetry,
   MAX_CACHE_STATUS_KEYS,
   runWorkerPool,
@@ -58,6 +63,7 @@ export type UseAnalysisRunnerResult = DecisionScreeningResult & {
   failedCount: number;
   status: AnalysisRunnerStatus;
   lastError: string | null;
+  lastErrorCode: string | null;
 };
 
 export const AnalysisRunnerContext =
@@ -81,9 +87,9 @@ export function AnalysisRunnerProvider({ children }: { children: ReactNode }) {
 
     const state = useAnalysisStore.getState();
     const live = state.queues.live;
-    const { lastError, queueItems } = live;
+    const { lastError, lastErrorCode, queueItems } = live;
     const { decisionStatus } = state.decisionRunners.live;
-    if (lastError !== null) {
+    if (lastError !== null && isKeyConfigurationError(lastErrorCode)) {
       // Return offers blocked by the previous key to the pending queue.
       const updatedItems = { ...queueItems };
       for (const item of Object.values(queueItems)) {
@@ -98,7 +104,12 @@ export function AnalysisRunnerProvider({ children }: { children: ReactNode }) {
       useAnalysisStore.setState({
         queues: {
           ...state.queues,
-          live: { ...live, queueItems: updatedItems, lastError: null },
+          live: {
+            ...live,
+            queueItems: updatedItems,
+            lastError: null,
+            lastErrorCode: null,
+          },
         },
       });
     }
@@ -106,8 +117,8 @@ export function AnalysisRunnerProvider({ children }: { children: ReactNode }) {
     state.setDecisionRunnerState(
       {
         decisionLastError: null,
+        decisionLastErrorCode: null,
         decisionFailed: 0,
-        decisionNeedsKeyConfiguration: false,
         ...(decisionStatus !== "running" && {
           decisionStatus: "idle",
           decisionTotal: 0,
@@ -134,15 +145,6 @@ type CachePreview = CacheStatusInput & {
   isCheckingCache: boolean;
 };
 
-class AnalysisRequestError extends Error {
-  constructor(
-    message: string,
-    readonly stopsBatch = false,
-  ) {
-    super(message);
-  }
-}
-
 async function requestLiveAnalysis(
   input: AnalyzeOfferRequest,
   apiKey: string | undefined,
@@ -158,60 +160,31 @@ async function requestLiveAnalysis(
     signal,
   });
 
-  switch (response.status) {
-    case 401:
-    case 402: {
-      const error: unknown = await response.json().catch(() => null);
-      if (response.status === 401) {
-        const code =
-          error && typeof error === "object" && "code" in error
-            ? error.code
-            : null;
-        if (
-          code === "MISSING_API_KEY" ||
-          (code !== "INVALID_API_KEY" && apiKey === undefined)
-        ) {
-          throw new AnalysisRequestError(
-            "Add an OpenRouter API key to analyze this offer.",
-          );
-        }
-      }
-
-      const message =
-        error &&
-        typeof error === "object" &&
-        "error" in error &&
-        typeof error.error === "string"
-          ? error.error.trim()
-          : null;
-      const fallback =
-        response.status === 401
-          ? "OpenRouter rejected the API key. Check your AI configuration."
-          : "The OpenRouter account has insufficient credits.";
-      throw new AnalysisRequestError(message || fallback, true);
-    }
-    case 404:
-      throw new AnalysisRequestError("The requested offer was not found.");
-    case 429:
-      throw new AnalysisRequestError(
-        "OpenRouter rate limit reached. Try again shortly.",
-      );
+  if (!response.ok) {
+    throw await readApiError(
+      response,
+      "Could not complete the Live analysis.",
+      response.status === 401 && apiKey === undefined
+        ? {
+            code: "MISSING_API_KEY",
+            message: "Add an OpenRouter API key to analyze this offer.",
+          }
+        : undefined,
+    );
   }
-
-  if (!response.ok)
-    throw new AnalysisRequestError("Could not complete the Live analysis.");
 
   const analysis = OfferAnalysisSchema.parse(await response.json());
   if (analysis.mode !== "live" || analysis.offerKey !== input.offerKey) {
-    throw new AnalysisRequestError(
+    throw new ApiRequestError(
       "Received an invalid Live analysis response.",
+      "INVALID_RESPONSE",
     );
   }
   return analysis;
 }
 
 function analysisErrorMessage(error: unknown, mode: AiMode): string {
-  if (error instanceof AnalysisRequestError) return error.message;
+  if (error instanceof ApiRequestError) return error.message;
   return mode === "demo"
     ? "Could not complete the Demo analysis."
     : "Could not complete the Live analysis.";
@@ -267,7 +240,10 @@ async function requestCacheStatus(
       signal,
     });
     if (!response.ok)
-      throw new Error("Could not check the Live analysis cache.");
+      throw await readApiError(
+        response,
+        "Could not check the Live analysis cache.",
+      );
 
     const result: AnalyzeStatusResponse = await response.json();
     Object.assign(cached, result.cached);
@@ -301,6 +277,7 @@ function useRunnerController(activeOfferKeys: OfferKey[]) {
     queueItems,
     runnerStatus,
     lastError,
+    lastErrorCode,
     batchTotal,
     batchSucceeded,
   } = queue;
@@ -347,10 +324,14 @@ function useRunnerController(activeOfferKeys: OfferKey[]) {
 
       state.replaceLiveAnalyses(cached);
       setCachePreview({ ...input, isCheckingCache: false });
-    } catch {
+    } catch (error) {
       if (!isCurrent()) return;
       setCachePreview({ ...input, isCheckingCache: false });
-      toast.error("Could not check the Live analysis cache.");
+      toast.error(
+        error instanceof ApiRequestError
+          ? error.message
+          : "Could not check the Live analysis cache.",
+      );
     } finally {
       if (cacheController.current === controller)
         cacheController.current = null;
@@ -458,10 +439,12 @@ function useRunnerController(activeOfferKeys: OfferKey[]) {
           if (signal.aborted) return;
 
           const message = analysisErrorMessage(error, runMode);
-          updateQueueItem(runMode, runningItem, "error", message);
-          if (error instanceof AnalysisRequestError && error.stopsBatch) {
+          const code = error instanceof ApiRequestError ? error.code : null;
+          if (updateQueueItem(runMode, runningItem, "error", message)) {
+            state.setLastError(message, runMode, code);
+          }
+          if (isKeyConfigurationError(code) && code !== "MISSING_API_KEY") {
             controller.abort(error);
-            state.setLastError(message, runMode);
             toast.error(message);
           }
         }
@@ -492,7 +475,7 @@ function useRunnerController(activeOfferKeys: OfferKey[]) {
                 queueItems,
                 runnerStatus: userCancelled
                   ? "cancelled"
-                  : signal.reason instanceof AnalysisRequestError
+                  : signal.reason instanceof ApiRequestError
                     ? "completed"
                     : "idle",
               },
@@ -567,8 +550,16 @@ function useRunnerController(activeOfferKeys: OfferKey[]) {
           );
       } else {
         const message = analysisErrorMessage(error, runMode);
-        if (runningItem)
-          updateQueueItem(runMode, runningItem, "error", message);
+        if (
+          runningItem &&
+          updateQueueItem(runMode, runningItem, "error", message)
+        ) {
+          state.setLastError(
+            message,
+            runMode,
+            error instanceof ApiRequestError ? error.code : null,
+          );
+        }
         toast.error(message);
       }
     } finally {
@@ -606,5 +597,6 @@ function useRunnerController(activeOfferKeys: OfferKey[]) {
     failedCount,
     status: runnerStatus,
     lastError,
+    lastErrorCode,
   };
 }

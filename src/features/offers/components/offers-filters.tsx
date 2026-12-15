@@ -35,6 +35,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { DecisionScreeningResult } from "@/features/analysis/hooks/use-decision-screening";
+import { isKeyConfigurationError } from "@/features/analysis/request-error";
 import type { AiMode, OpenRouterModelId } from "@/features/analysis/types";
 import { cn } from "@/lib/utils";
 import type {
@@ -77,7 +78,7 @@ type OffersFiltersProps = {
   | "decisionPassed"
   | "decisionFailed"
   | "decisionLastError"
-  | "decisionNeedsKeyConfiguration"
+  | "decisionLastErrorCode"
 >;
 
 type FilterOption<Value extends string> = { value: Value; label: string };
@@ -304,6 +305,7 @@ export function OffersFilters({
   decisionPassed,
   decisionFailed,
   decisionLastError,
+  decisionLastErrorCode,
 }: OffersFiltersProps) {
   const searchRef = useRef<HTMLInputElement>(null);
   const [areFiltersOpen, setAreFiltersOpen] = useState(false);
@@ -725,16 +727,18 @@ export function OffersFilters({
                   />
                   <span className="wrap-anywhere">{decisionNotice}</span>
                 </p>
-                {mode === "live" && (
-                  <Button
-                    type="button"
-                    size="xs"
-                    variant="outline"
-                    onClick={onOpenConfig}
-                  >
-                    Configure key
-                  </Button>
-                )}
+                {mode === "live" &&
+                  (needsKey ||
+                    isKeyConfigurationError(decisionLastErrorCode)) && (
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant="outline"
+                      onClick={onOpenConfig}
+                    >
+                      Configure key
+                    </Button>
+                  )}
               </div>
             )}
             {isScreening && (

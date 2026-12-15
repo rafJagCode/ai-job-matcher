@@ -332,18 +332,19 @@ describe("useAnalysisRunner", () => {
         status: "error",
         error,
       });
-      store.setLastError(error);
+      store.setLastError(error, "live", "INVALID_API_KEY");
       store.setDecisionRunnerState({
         decisionLastError: error,
-        decisionNeedsKeyConfiguration: true,
+        decisionLastErrorCode: "INVALID_API_KEY",
       });
     });
     act(() => result.current.key.setApiKey("test-api-key"));
     expect(result.current.runner).toMatchObject({
       lastError: null,
+      lastErrorCode: null,
       failedCount: 0,
       decisionLastError: null,
-      decisionNeedsKeyConfiguration: false,
+      decisionLastErrorCode: null,
     });
     expect(
       useAnalysisStore.getState().queues.live.queueItems[firstKey],
@@ -381,7 +382,7 @@ describe("useAnalysisRunner", () => {
       decisionPassed: 1,
       decisionFailed: 1,
       decisionLastError: error,
-      decisionNeedsKeyConfiguration: true,
+      decisionLastErrorCode: "INVALID_API_KEY",
     });
 
     act(() => result.current.key.setApiKey("sk-new-key"));
@@ -393,7 +394,7 @@ describe("useAnalysisRunner", () => {
       decisionPassed: 0,
       decisionFailed: 0,
       decisionLastError: null,
-      decisionNeedsKeyConfiguration: false,
+      decisionLastErrorCode: null,
       activeDecisionsByKey: { [firstKey]: liveDecision(firstKey) },
     });
   });
@@ -516,6 +517,7 @@ describe("useAnalysisRunner", () => {
         decisionCompleted: 0,
         decisionFailed: 1,
         decisionLastError: error,
+        decisionLastErrorCode: code,
         activeDecisionsByKey: {},
         completedCount: 1,
         lastError: null,
@@ -538,7 +540,7 @@ describe("useAnalysisRunner", () => {
       act(() => result.current.key.setApiKey("replacement-api-key"));
       expect(result.current.runner).toMatchObject({
         decisionLastError: null,
-        decisionNeedsKeyConfiguration: false,
+        decisionLastErrorCode: null,
       });
       act(() => store.setMode("demo"));
       expect(result.current.runner).toMatchObject({
@@ -1063,6 +1065,7 @@ describe("useAnalysisRunner", () => {
         batchSucceeded: 0,
         status: "completed",
         lastError: error,
+        lastErrorCode: code,
       });
       expect(analyze.mock.calls.map(([key]) => key)).toEqual([
         firstKey,
@@ -1085,6 +1088,7 @@ describe("useAnalysisRunner", () => {
         failedCount: 0,
         batchSucceeded: 1,
         lastError: null,
+        lastErrorCode: null,
       });
       expect(analyze.mock.calls.map(([key]) => key)).toEqual([
         firstKey,

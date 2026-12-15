@@ -387,7 +387,11 @@ describe("Analysis workspace", () => {
   it("opens the shared key dialog from a Live API alert even without individual failures", async () => {
     const store = useAnalysisStore.getState();
     store.setMode("live");
-    store.setLastError("OpenRouter rejected the API key.");
+    store.setLastError(
+      "OpenRouter rejected the API key.",
+      "live",
+      "INVALID_API_KEY",
+    );
     const user = renderWorkspace();
     const alert = screen.getByRole("alert");
     expect(alert).toHaveTextContent("OpenRouter rejected the API key.");
@@ -401,6 +405,23 @@ describe("Analysis workspace", () => {
     expect(useAnalysisStore.getState().isConfigOpen).toBe(true);
     await user.keyboard("{Escape}");
     expect(useAnalysisStore.getState().isConfigOpen).toBe(false);
+  });
+
+  it("shows a rate-limit alert without a key action", () => {
+    const store = useAnalysisStore.getState();
+    store.setMode("live");
+    store.setLastError(
+      "OpenRouter rate limit reached.",
+      "live",
+      "RATE_LIMITED",
+    );
+    renderWorkspace();
+
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("OpenRouter rate limit reached.");
+    expect(
+      within(alert).queryByRole("button", { name: "Configure key" }),
+    ).not.toBeInTheDocument();
   });
 
   it("warns before ten uncached Live requests and blocks a run without a key", async () => {

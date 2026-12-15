@@ -7,6 +7,11 @@ import type { OfferKey } from "@/features/offers/types";
 import { useApiKey } from "../context/api-key-context";
 import { runDemoOfferDecisionSimulation } from "../demo-runner";
 import {
+  ApiRequestError,
+  isKeyConfigurationError,
+  readApiError,
+} from "../request-error";
+import {
   fetchWithRateLimitRetry,
   MAX_CACHE_STATUS_KEYS,
   runWorkerPool,
@@ -30,15 +35,6 @@ export type DecisionScreeningResult = DecisionRunnerState & {
   cancelDecisionScreening: () => void;
 };
 
-class DecisionRequestError extends Error {
-  constructor(
-    message: string,
-    readonly needsKeyConfiguration = false,
-  ) {
-    super(message);
-  }
-}
-
 async function requestLiveDecision(
   input: DecideOfferRequest,
   apiKey: string,
@@ -54,34 +50,14 @@ async function requestLiveDecision(
     signal,
   });
 
-  if (response.status === 401 || response.status === 402) {
-    const error: unknown = await response.json().catch(() => null);
-    const message =
-      error &&
-      typeof error === "object" &&
-      "error" in error &&
-      typeof error.error === "string"
-        ? error.error.trim()
-        : null;
-    const fallback =
-      response.status === 402
-        ? "The OpenRouter account has insufficient credits."
-        : "OpenRouter rejected the API key. Check your AI configuration.";
-    throw new DecisionRequestError(message || fallback, true);
-  }
-  if (response.status === 404)
-    throw new DecisionRequestError("The requested offer was not found.");
-  if (response.status === 429)
-    throw new DecisionRequestError(
-      "OpenRouter rate limit reached. Try again shortly.",
-    );
   if (!response.ok)
-    throw new DecisionRequestError("Could not complete the Live decision.");
+    throw await readApiError(response, "Could not complete the Live decision.");
 
   const decision = OfferDecisionSchema.parse(await response.json());
   if (decision.mode !== "live" || decision.offerKey !== input.offerKey)
-    throw new DecisionRequestError(
+    throw new ApiRequestError(
       "Received an invalid Live decision response.",
+      "INVALID_RESPONSE",
     );
   return decision;
 }
@@ -145,7 +121,10 @@ export function useDecisionScreening(
             signal,
           });
           if (!response.ok)
-            throw new Error("Could not check the Live decision cache.");
+            throw await readApiError(
+              response,
+              "Could not check the Live decision cache.",
+            );
           const result: DecideStatusResponse = await response.json();
           Object.assign(cached, result.cached);
         }
@@ -159,9 +138,13 @@ export function useDecisionScreening(
           if (decision !== initialDecisions[key]) cached[key] = decision;
         }
         state.replaceLiveDecisions(cached);
-      } catch {
+      } catch (error) {
         if (isCurrent())
-          toast.error("Could not check the Live decision cache.");
+          toast.error(
+            error instanceof ApiRequestError
+              ? error.message
+              : "Could not check the Live decision cache.",
+          );
       }
     }
 
@@ -194,12 +177,21 @@ export function useDecisionScreening(
   async function runDecisionScreening(keys: OfferKey[]) {
     const state = useAnalysisStore.getState();
     const runMode = state.mode;
-    if (runMode === "live" && !hasApiKey) return;
     if (
       screeningRun.current ||
       state.decisionRunners[runMode].decisionStatus === "running"
     )
       return;
+
+    state.setDecisionRunnerState(
+      {
+        decisionFailed: 0,
+        decisionLastError: null,
+        decisionLastErrorCode: null,
+      },
+      runMode,
+    );
+    if (runMode === "live" && !hasApiKey) return;
 
     const decisions = activeDecisions(state);
     const pending = [...new Set(keys)].filter((key) => !decisions[key]);
@@ -221,9 +213,6 @@ export function useDecisionScreening(
         decisionTotal: pending.length,
         decisionCompleted: 0,
         decisionPassed: 0,
-        decisionFailed: 0,
-        decisionLastError: null,
-        decisionNeedsKeyConfiguration: false,
       },
       runMode,
     );
@@ -266,23 +255,21 @@ export function useDecisionScreening(
             if (signal.aborted) return;
 
             const message =
-              error instanceof DecisionRequestError
+              error instanceof ApiRequestError
                 ? error.message
                 : `Could not complete the ${runMode === "demo" ? "Demo" : "Live"} decision.`;
+            const code = error instanceof ApiRequestError ? error.code : null;
             const current = useAnalysisStore.getState();
-            const needsKeyConfiguration =
-              error instanceof DecisionRequestError &&
-              error.needsKeyConfiguration;
             current.setDecisionRunnerState(
               {
                 decisionFailed:
                   current.decisionRunners[runMode].decisionFailed + 1,
                 decisionLastError: message,
-                decisionNeedsKeyConfiguration: needsKeyConfiguration,
+                decisionLastErrorCode: code,
               },
               runMode,
             );
-            if (needsKeyConfiguration) {
+            if (isKeyConfigurationError(code)) {
               controller.abort(error);
               toast.error(message);
             }
@@ -292,14 +279,22 @@ export function useDecisionScreening(
     } finally {
       screeningRun.current = null;
       const current = useAnalysisStore.getState();
-      if (current.decisionRunners[runMode].decisionStatus === "running") {
-        const interrupted =
-          signal.aborted && !(signal.reason instanceof DecisionRequestError);
-        current.setDecisionRunnerState(
-          { decisionStatus: interrupted ? "idle" : "completed" },
-          runMode,
-        );
-      }
+      const { decisionStatus, decisionFailed } =
+        current.decisionRunners[runMode];
+      const interrupted =
+        signal.aborted && !(signal.reason instanceof ApiRequestError);
+      current.setDecisionRunnerState(
+        {
+          ...(decisionStatus === "running" && {
+            decisionStatus: interrupted ? "idle" : "completed",
+          }),
+          ...(decisionFailed === 0 && {
+            decisionLastError: null,
+            decisionLastErrorCode: null,
+          }),
+        },
+        runMode,
+      );
     }
   }
 

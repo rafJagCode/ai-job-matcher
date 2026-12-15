@@ -37,7 +37,7 @@ function renderFilters(
       decisionPassed={0}
       decisionFailed={0}
       decisionLastError={null}
-      decisionNeedsKeyConfiguration={false}
+      decisionLastErrorCode={null}
       {...overrides}
     />,
   );
@@ -110,6 +110,7 @@ it("shows a runtime alert if OpenRouter rejects a configured key", () => {
     hasApiKey: true,
     decisionFailed: 1,
     decisionLastError: "OpenRouter rejected the API key.",
+    decisionLastErrorCode: "INVALID_API_KEY",
   });
 
   const runButton = screen.getByRole("button", { name: "Run decision filter" });
@@ -123,6 +124,26 @@ it("shows a runtime alert if OpenRouter rejects a configured key", () => {
     "bg-destructive/10",
   );
   expect(screen.getByRole("button", { name: "Configure key" })).toBeVisible();
+});
+
+it.each([
+  ["RATE_LIMITED", "Too many requests. Please wait and try again."],
+  ["NETWORK_ERROR", "Could not connect to OpenRouter."],
+])("shows a runtime alert without a key action for %s", (code, message) => {
+  renderFilters({
+    mode: "live",
+    hasApiKey: true,
+    decisionFailed: 1,
+    decisionLastError: message,
+    decisionLastErrorCode: code,
+  });
+
+  const alert = screen.getByRole("alert");
+  expect(alert).toHaveTextContent(message);
+  expect(alert.parentElement).toHaveClass("bg-destructive/10");
+  expect(
+    screen.queryByRole("button", { name: "Configure key" }),
+  ).not.toBeInTheDocument();
 });
 
 it("keeps a failure with no error message beside Cancel during screening", () => {

@@ -35,7 +35,7 @@ export type DecisionRunnerState = {
   decisionPassed: number;
   decisionFailed: number;
   decisionLastError: string | null;
-  decisionNeedsKeyConfiguration: boolean;
+  decisionLastErrorCode: string | null;
 };
 
 const initialDecisionRunnerState: DecisionRunnerState = {
@@ -45,7 +45,7 @@ const initialDecisionRunnerState: DecisionRunnerState = {
   decisionPassed: 0,
   decisionFailed: 0,
   decisionLastError: null,
-  decisionNeedsKeyConfiguration: false,
+  decisionLastErrorCode: null,
 };
 
 const emptyBatch = {
@@ -54,11 +54,14 @@ const emptyBatch = {
   batchSucceededKeys: [] as OfferKey[],
 };
 
+const noAnalysisError = { lastError: null, lastErrorCode: null };
+
 export type ModeQueueState = typeof emptyBatch & {
   queuedKeys: OfferKey[];
   queueItems: Record<string, AnalysisQueueItem>;
   runnerStatus: AnalysisRunnerStatus;
   lastError: string | null;
+  lastErrorCode: string | null;
 };
 
 function createQueue(queuedKeys: OfferKey[] = []): ModeQueueState {
@@ -67,7 +70,7 @@ function createQueue(queuedKeys: OfferKey[] = []): ModeQueueState {
     queueItems: createQueueItems(queuedKeys),
     ...emptyBatch,
     runnerStatus: "idle",
-    lastError: null,
+    ...noAnalysisError,
   };
 }
 
@@ -113,7 +116,11 @@ export type AnalysisStoreActions = {
     targetMode?: AiMode,
   ) => AnalysisQueueItem[];
   setRunnerStatus: (status: AnalysisRunnerStatus, targetMode?: AiMode) => void;
-  setLastError: (message: string | null, targetMode?: AiMode) => void;
+  setLastError: (
+    message: string | null,
+    targetMode?: AiMode,
+    code?: string | null,
+  ) => void;
   setQueueItemState: (
     key: OfferKey,
     item: AnalysisQueueItem,
@@ -226,6 +233,20 @@ function withoutQueueItem(queue: ModeQueueState, key: OfferKey) {
   };
 }
 
+function clearResolvedAnalysisError(
+  queue: ModeQueueState,
+  queueItems: ModeQueueState["queueItems"],
+) {
+  if (
+    queue.lastError !== null &&
+    !Object.values(queueItems).some(
+      (item) => item.status === "error" && item.error === queue.lastError,
+    )
+  ) {
+    return noAnalysisError;
+  }
+}
+
 function updateQueue(
   set: StoreApi<AnalysisStore>["setState"],
   targetMode: AiMode | undefined,
@@ -325,6 +346,7 @@ const createAnalysisState: StateCreator<AnalysisStore> = (set, get) => ({
       );
       return {
         ...remaining,
+        ...clearResolvedAnalysisError(queue, remaining.queueItems),
         batchTotal: Math.max(batchSucceededKeys.length, queue.batchTotal - 1),
         batchSucceeded: batchSucceededKeys.length,
         batchSucceededKeys,
@@ -370,6 +392,7 @@ const createAnalysisState: StateCreator<AnalysisStore> = (set, get) => ({
           queueItems,
           ...emptyBatch,
           runnerStatus: "idle",
+          ...noAnalysisError,
         };
       }
 
@@ -379,6 +402,7 @@ const createAnalysisState: StateCreator<AnalysisStore> = (set, get) => ({
       return {
         queuedKeys,
         queueItems,
+        ...clearResolvedAnalysisError(queue, queueItems),
         ...(queue.batchTotal > 0 && {
           batchTotal: queuedKeys.length,
           batchSucceeded: batchSucceededKeys.length,
@@ -405,14 +429,17 @@ const createAnalysisState: StateCreator<AnalysisStore> = (set, get) => ({
       batchSucceeded: batchSucceededKeys.length,
       batchSucceededKeys,
       runnerStatus: "running",
-      lastError: null,
+      ...noAnalysisError,
     }));
     return Object.values(items);
   },
   setRunnerStatus: (runnerStatus, targetMode) =>
     updateQueue(set, targetMode, () => ({ runnerStatus })),
-  setLastError: (lastError, targetMode) =>
-    updateQueue(set, targetMode, () => ({ lastError })),
+  setLastError: (lastError, targetMode, code = null) =>
+    updateQueue(set, targetMode, () => ({
+      lastError,
+      lastErrorCode: lastError === null ? null : code,
+    })),
   setQueueItemState: (key, item, targetMode) =>
     updateQueue(set, targetMode, (queue) => {
       if (!Object.hasOwn(queue.queueItems, key)) return;
@@ -497,9 +524,11 @@ const createAnalysisState: StateCreator<AnalysisStore> = (set, get) => ({
         error: null,
       };
       const batchSucceeded = queue.batchSucceeded + 1;
+      const queueItems = { ...queue.queueItems, [key]: success };
       const updatedQueue: ModeQueueState = {
         ...queue,
-        queueItems: { ...queue.queueItems, [key]: success },
+        queueItems,
+        ...(!fromBatch && clearResolvedAnalysisError(queue, queueItems)),
         ...(fromBatch &&
           queue.batchTotal > 0 && {
             batchTotal: Math.max(queue.batchTotal, batchSucceeded),
@@ -511,7 +540,7 @@ const createAnalysisState: StateCreator<AnalysisStore> = (set, get) => ({
             (other) => other === key || isCompleted(state, other, mode),
           ) && {
             runnerStatus: "completed",
-            lastError: null,
+            ...noAnalysisError,
           }),
       };
       return {

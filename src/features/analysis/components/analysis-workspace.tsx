@@ -46,6 +46,7 @@ import { cn } from "@/lib/utils";
 import { DEFAULT_USER_PROMPT, MAX_ANALYSIS_CONCURRENCY } from "../constants";
 import { useApiKey } from "../context/api-key-context";
 import { useAnalysisRunner } from "../hooks/use-analysis-runner";
+import { isKeyConfigurationError } from "../request-error";
 import {
   activeAnalyses,
   selectActiveQueue,
@@ -83,6 +84,7 @@ function AnalysisControls() {
     completedCount,
     failedCount,
     lastError,
+    lastErrorCode,
     batchTotal,
     batchSucceeded,
     isCheckingCache,
@@ -95,6 +97,7 @@ function AnalysisControls() {
   const running = status === "running";
   const hasError = failedCount > 0 || Boolean(lastError);
   const needsKey = mode === "live" && !hasApiKey && toAnalyzeCount > 0;
+  const hasKeyError = mode === "live" && isKeyConfigurationError(lastErrorCode);
   const cannotRun = needsKey || isLoadingOffers || isCheckingCache;
   // The runner includes newly finished analyses in cachedKeys. Count each offer once.
   const cached = queuedKeys.filter(
@@ -188,7 +191,7 @@ function AnalysisControls() {
             </p>
             {lastError && <p>{lastError}</p>}
           </div>
-          {mode === "live" && configureKey}
+          {hasKeyError && configureKey}
         </div>
       )}
       {needsKey && (
@@ -197,7 +200,7 @@ function AnalysisControls() {
           <p className="min-w-36 flex-1">
             Live analysis requires an OpenRouter API key.
           </p>
-          {!hasError && configureKey}
+          {!hasKeyError && configureKey}
         </div>
       )}
       {mode === "live" && toAnalyzeCount >= 10 && (
