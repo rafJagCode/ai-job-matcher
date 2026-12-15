@@ -811,6 +811,48 @@ describe("useAnalysisRunner", () => {
     ]);
   });
 
+  it.each(["success", "failure"] as const)(
+    "tracks an unqueued single analysis until %s and ignores duplicate calls",
+    async (outcome) => {
+      const response = Promise.withResolvers<Response>();
+      const analyze = vi.fn(() => response.promise);
+      mockLiveRequests(analyze);
+      const errorToast = vi.spyOn(toast, "error");
+      useAnalysisStore.getState().setMode("live");
+      const { result } = renderHook(useAnalysisRunner, createHarness());
+      await waitFor(() => {
+        expect(result.current.isLoadingOffers).toBe(false);
+        expect(result.current.isCheckingCache).toBe(false);
+      });
+
+      expect(result.current.isAnalyzingOffer(firstKey)).toBe(false);
+      const { analyzeSingle } = result.current;
+      let run: Promise<void> | undefined;
+      await act(async () => {
+        run = analyzeSingle(firstKey);
+        await analyzeSingle(firstKey);
+      });
+      expect(
+        useAnalysisStore.getState().queues.live.queueItems[firstKey],
+      ).toBeUndefined();
+      expect(result.current.isAnalyzingOffer(firstKey)).toBe(true);
+      expect(result.current.isAnalyzingOffer(secondKey)).toBe(false);
+      expect(analyze).toHaveBeenCalledTimes(1);
+      expect(errorToast).not.toHaveBeenCalled();
+
+      await act(async () => {
+        response.resolve(
+          outcome === "success"
+            ? successfulAnalysis(firstKey)
+            : new Response(null, { status: 500 }),
+        );
+        await run;
+      });
+
+      expect(result.current.isAnalyzingOffer(firstKey)).toBe(false);
+    },
+  );
+
   it("skips existing Demo results and retains simulated successes until cleared", async () => {
     const fetch = mockLiveRequests((key) => successfulAnalysis(key));
     const [cachedKey] = INITIAL_DEMO_ANALYZED_KEYS;
@@ -1149,18 +1191,25 @@ describe("useAnalysisRunner", () => {
     mockLiveRequests(analyze);
     const { result } = await renderLiveRunner(1);
 
+    let batch: Promise<void> | undefined;
     await act(async () => {
-      const batch = result.current.run();
+      batch = result.current.run();
       await secondRequestStarted.promise;
-      expect(useAnalysisStore.getState().queues.live).toMatchObject({
-        queuedKeys: offerKeys,
-        batchSucceeded: 1,
-        batchTotal: 3,
-      });
+    });
+    expect(useAnalysisStore.getState().queues.live).toMatchObject({
+      queuedKeys: offerKeys,
+      batchSucceeded: 1,
+      batchTotal: 3,
+    });
+    expect(result.current.isAnalyzingOffer(firstKey)).toBe(false);
+    expect(result.current.isAnalyzingOffer(secondKey)).toBe(true);
+    expect(result.current.isAnalyzingOffer(thirdKey)).toBe(false);
+    await act(async () => {
       result.current.cancel();
       await batch;
     });
 
+    expect(result.current.isAnalyzingOffer(secondKey)).toBe(false);
     expect(result.current).toMatchObject({
       status: "cancelled",
       batchSucceeded: 1,

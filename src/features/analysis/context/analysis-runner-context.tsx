@@ -53,6 +53,7 @@ export type UseAnalysisRunnerResult = DecisionScreeningResult & {
   retryFailed: () => Promise<void>;
   refreshCacheStatus: () => Promise<void>;
   analyzeSingle: (offerKey: OfferKey) => Promise<void>;
+  isAnalyzingOffer: (offerKey: OfferKey) => boolean;
   isCheckingCache: boolean;
   cachedKeys: ReadonlySet<string>;
   cachedCount: number;
@@ -281,7 +282,14 @@ function useRunnerController(activeOfferKeys: OfferKey[]) {
     batchTotal,
     batchSucceeded,
   } = queue;
-  const abortController = useRef<AbortController | null>(null);
+  const activeRun = useRef<{
+    controller: AbortController;
+    offerKey?: OfferKey;
+  } | null>(null);
+  const [singleAnalysis, setSingleAnalysis] = useState<{
+    offerKey: OfferKey;
+    mode: AiMode;
+  } | null>(null);
   const userCancelledRef = useRef(false);
   const cacheController = useRef<AbortController | null>(null);
   const cacheTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -351,7 +359,7 @@ function useRunnerController(activeOfferKeys: OfferKey[]) {
   }, [modelId, userPrompt, refreshCacheStatus, shouldCheckCache]);
 
   const cancel = useCallback(() => {
-    const controller = abortController.current;
+    const controller = activeRun.current?.controller;
     if (!controller || controller.signal.aborted) return;
 
     userCancelledRef.current = true;
@@ -366,12 +374,12 @@ function useRunnerController(activeOfferKeys: OfferKey[]) {
         (selectActiveQueue(state).runnerStatus === "idle" &&
           selectActiveQueue(previous).runnerStatus === "running")
       ) {
-        abortController.current?.abort();
+        activeRun.current?.controller.abort();
       }
     });
     return () => {
       unsubscribe();
-      abortController.current?.abort();
+      activeRun.current?.controller.abort();
     };
   }, []);
 
@@ -406,7 +414,7 @@ function useRunnerController(activeOfferKeys: OfferKey[]) {
     const state = useAnalysisStore.getState();
     const runMode = state.mode;
     const queue = state.queues[runMode];
-    if (abortController.current || queue.runnerStatus === "running") return;
+    if (activeRun.current || queue.runnerStatus === "running") return;
 
     const wasCancelled = queue.runnerStatus === "cancelled";
     const results = activeAnalyses(state, runMode);
@@ -419,7 +427,7 @@ function useRunnerController(activeOfferKeys: OfferKey[]) {
 
     const controller = new AbortController();
     const { signal } = controller;
-    abortController.current = controller;
+    activeRun.current = { controller };
     userCancelledRef.current = false;
     const succeededKeys =
       wasCancelled && !onlyFailed
@@ -450,7 +458,7 @@ function useRunnerController(activeOfferKeys: OfferKey[]) {
         }
       });
     } finally {
-      abortController.current = null;
+      activeRun.current = null;
       const current = useAnalysisStore.getState();
       const queue = current.queues[runMode];
       if (queue.runnerStatus === "running") {
@@ -513,10 +521,12 @@ function useRunnerController(activeOfferKeys: OfferKey[]) {
   }
 
   async function analyzeSingle(offerKey: OfferKey) {
+    if (activeRun.current?.offerKey === offerKey) return;
+
     const state = useAnalysisStore.getState();
     const runMode = state.mode;
     const queue = state.queues[runMode];
-    if (abortController.current || queue.runnerStatus === "running") {
+    if (activeRun.current || queue.runnerStatus === "running") {
       toast.error(
         "Wait for the current analysis to finish or cancel it first.",
       );
@@ -524,11 +534,15 @@ function useRunnerController(activeOfferKeys: OfferKey[]) {
     }
 
     const controller = new AbortController();
-    abortController.current = controller;
+    activeRun.current = { controller, offerKey };
     const queuedItem = queue.queueItems[offerKey];
-    const runningItem =
-      queuedItem && updateQueueItem(runMode, queuedItem, "running");
+    let runningItem: AnalysisQueueItem | undefined;
     try {
+      setSingleAnalysis({ offerKey, mode: runMode });
+      if (queuedItem) {
+        runningItem = updateQueueItem(runMode, queuedItem, "running");
+      }
+
       const analysis = await analyzeOffer(offerKey, state, controller.signal);
       controller.signal.throwIfAborted();
       state.completeAnalysis(analysis, runningItem, false, runMode);
@@ -563,7 +577,8 @@ function useRunnerController(activeOfferKeys: OfferKey[]) {
         toast.error(message);
       }
     } finally {
-      abortController.current = null;
+      activeRun.current = null;
+      setSingleAnalysis(null);
     }
   }
 
@@ -579,6 +594,9 @@ function useRunnerController(activeOfferKeys: OfferKey[]) {
     retryFailed: () => runBatch(true),
     refreshCacheStatus,
     analyzeSingle,
+    isAnalyzingOffer: (offerKey: OfferKey) =>
+      (singleAnalysis?.mode === mode && singleAnalysis.offerKey === offerKey) ||
+      queueItems[offerKey]?.status === "running",
     isCheckingCache:
       shouldCheckCache &&
       (!cachePreview ||
