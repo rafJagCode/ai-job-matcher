@@ -289,7 +289,7 @@ describe("Analysis workspace", () => {
     const cancel = within(completedDialog).getByRole("button", {
       name: "Cancel",
     });
-    expect(cancel).toHaveFocus();
+    await waitFor(() => expect(cancel).toHaveFocus());
     await user.click(cancel);
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(clearCompleted).toHaveFocus();
