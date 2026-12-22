@@ -4,6 +4,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -131,7 +132,7 @@ describe("ByokKeyDialog", () => {
     const analysisSearch = dialog.getByRole("combobox", {
       name: "Search analysis models",
     });
-    expect(analysisSearch).toHaveFocus();
+    await waitFor(() => expect(analysisSearch).toHaveFocus());
     await user.type(analysisSearch, "Structured Analysis");
     const analysisOption = await dialog.findByRole("option", {
       name: /Example: Structured Analysis/,
