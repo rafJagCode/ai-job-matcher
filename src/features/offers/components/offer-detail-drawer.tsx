@@ -25,7 +25,12 @@ import { AnalysisRunDetails } from "@/features/analysis/components/analysis-run-
 import { MatchScoreBadge } from "@/features/analysis/components/match-score-badge";
 import type { OfferAnalysis, OfferDecision } from "@/features/analysis/types";
 import { cn } from "@/lib/utils";
-import type { EmploymentType, OfferKey, UnifiedOffer } from "../types";
+import type {
+  EmploymentType,
+  OfferKey,
+  StoredOffer,
+  UnifiedOffer,
+} from "../types";
 import { CompanyAvatar } from "./company-avatar";
 import { OfferDecisionBadge } from "./offer-decision-badge";
 import {
@@ -37,7 +42,7 @@ import {
 } from "./offer-display";
 
 type OfferDetailDrawerProps = {
-  offer: UnifiedOffer | null;
+  offer: StoredOffer | null;
   analysis: OfferAnalysis | null;
   isAnalyzing?: boolean;
   decision?: OfferDecision | null;
@@ -371,9 +376,10 @@ function formatOfferForClipboard(offer: UnifiedOffer) {
   ].join("\n");
 }
 
-function CopyOfferDetailsButton({ offer }: { offer: UnifiedOffer }) {
+function CopyOfferButton(props: { offer: UnifiedOffer } | { dbId: number }) {
   const [copiedAt, setCopiedAt] = useState<number | null>(null);
   const Icon = copiedAt === null ? Copy : Check;
+  const isId = "dbId" in props;
 
   useEffect(() => {
     if (copiedAt === null) return;
@@ -382,21 +388,32 @@ function CopyOfferDetailsButton({ offer }: { offer: UnifiedOffer }) {
     return () => window.clearTimeout(timeout);
   }, [copiedAt]);
 
-  async function copyDetails() {
+  async function copy() {
     try {
-      await navigator.clipboard.writeText(formatOfferForClipboard(offer));
+      await navigator.clipboard.writeText(
+        isId ? String(props.dbId) : formatOfferForClipboard(props.offer),
+      );
       setCopiedAt(Date.now());
-      toast.success("Offer details copied.");
+      toast.success(
+        isId ? "Offer ID copied to clipboard" : "Offer details copied.",
+      );
     } catch {
       setCopiedAt(null);
-      toast.error("Could not copy offer details.");
+      toast.error(
+        isId ? "Could not copy offer ID." : "Could not copy offer details.",
+      );
     }
   }
 
   return (
-    <Button type="button" variant="outline" onClick={copyDetails}>
+    <Button
+      type="button"
+      variant={isId ? "ghost" : "outline"}
+      size={isId ? "sm" : "default"}
+      onClick={copy}
+    >
       <Icon aria-hidden="true" data-icon="inline-start" />
-      Copy details
+      {isId ? (copiedAt === null ? "Copy ID" : "Copied ID") : "Copy details"}
     </Button>
   );
 }
@@ -522,7 +539,10 @@ export function OfferDetailDrawer({
                   )}
                 </Button>
               )}
-              <CopyOfferDetailsButton key={getOfferKey(offer)} offer={offer} />
+              <CopyOfferButton key={getOfferKey(offer)} offer={offer} />
+              {offer.dbId != null && (
+                <CopyOfferButton key={offer.dbId} dbId={offer.dbId} />
+              )}
               <a
                 href={offer.url}
                 target="_blank"

@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { OfferAnalysis } from "@/features/analysis/types";
 import { OfferDetailDrawer } from "@/features/offers/components/offer-detail-drawer";
-import type { UnifiedOffer } from "@/features/offers/types";
+import type { StoredOffer, UnifiedOffer } from "@/features/offers/types";
 
 const offer: UnifiedOffer = {
   externalId: "frontend-engineer",
@@ -52,7 +52,10 @@ const analysis: OfferAnalysis = {
   },
 };
 
-function renderDrawer(result: OfferAnalysis | null, selectedOffer = offer) {
+function renderDrawer(
+  result: OfferAnalysis | null,
+  selectedOffer: StoredOffer = offer,
+) {
   render(
     <OfferDetailDrawer
       offer={selectedOffer}
@@ -166,4 +169,33 @@ describe("OfferDetailDrawer", () => {
       "Could not copy offer details.",
     );
   });
+
+  it("copies the database ID and confirms the copy", async () => {
+    const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, "writeText");
+    const successToast = vi.spyOn(toast, "success");
+    renderDrawer(null, { ...offer, dbId: 42 });
+
+    await user.click(screen.getByRole("button", { name: "Copy ID" }));
+
+    expect(writeText).toHaveBeenCalledExactlyOnceWith("42");
+    expect(screen.getByRole("button", { name: "Copied ID" })).toBeVisible();
+    expect(successToast).toHaveBeenCalledExactlyOnceWith(
+      "Offer ID copied to clipboard",
+    );
+  });
+
+  it.each([offer, { ...offer, dbId: null }])(
+    "hides Copy ID when the offer has no database ID",
+    (selectedOffer) => {
+      renderDrawer(null, selectedOffer);
+
+      expect(
+        screen.queryByRole("button", { name: "Copy ID" }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "Copy details" }),
+      ).toBeVisible();
+    },
+  );
 });
