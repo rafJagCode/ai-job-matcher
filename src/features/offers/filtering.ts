@@ -6,6 +6,7 @@ import type {
   OfferSortField,
   PaginatedOffersResponse,
   SortDirection,
+  StoredOffer,
   UnifiedOffer,
 } from "./types";
 
@@ -175,13 +176,13 @@ function getSortValue(
  * normalized monthly PLN maximum, falling back to the minimum. Missing or
  * unknown values for the active field always sort last in either direction.
  */
-export function sortOffers(
-  offers: UnifiedOffer[],
+export function sortOffers<T extends StoredOffer>(
+  offers: T[],
   sortBy: OfferSortField,
   sortDir: SortDirection,
   analysesByKey?: Record<string, OfferAnalysis>,
   decisionsByKey?: Record<string, OfferDecision>,
-): UnifiedOffer[] {
+): T[] {
   return offers
     .map((offer) => ({
       offer,
@@ -208,7 +209,7 @@ export function sortOffers(
  * yields an empty items array.
  */
 export function paginateOffers(
-  offers: UnifiedOffer[],
+  offers: StoredOffer[],
   page: number,
   pageSize: number,
 ): PaginatedOffersResponse {

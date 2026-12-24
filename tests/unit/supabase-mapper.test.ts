@@ -1,6 +1,9 @@
 import { createClient } from "@supabase/supabase-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { UnifiedOfferSchema } from "@/features/offers/schemas";
+import {
+  StoredOfferSchema,
+  UnifiedOfferSchema,
+} from "@/features/offers/schemas";
 import { requireSupabaseServerClient } from "@/server/db/client";
 import { SupabaseOfferRepository } from "@/server/repositories/offer-repository";
 import {
@@ -77,7 +80,8 @@ describe("SupabaseOfferRepository", () => {
     ]);
 
     expect(offers).toHaveLength(1001);
-    expect(lastOffer?.externalId).toBe("offer-1001");
+    expect(offers[0]?.dbId).toBe(1);
+    expect(lastOffer).toMatchObject({ externalId: "offer-1001", dbId: 1001 });
     expect(fetch).toHaveBeenCalledTimes(2);
     vi.advanceTimersByTime(299_999);
     expect(await repository.getAllActiveOffers()).toBe(offers);
@@ -100,9 +104,10 @@ describe("toIsoStringOrNull", () => {
 
 describe("mapSupabaseOffer", () => {
   it("maps and validates a Postgres row with timezone-qualified timestamps", () => {
-    const offer = UnifiedOfferSchema.parse(mapSupabaseOffer(row));
+    const offer = StoredOfferSchema.parse(mapSupabaseOffer(row));
 
     expect(offer).toMatchObject({
+      dbId: row.id,
       externalId: row.external_id,
       workMode: row.work_mode,
       description: row.description,
@@ -111,7 +116,21 @@ describe("mapSupabaseOffer", () => {
       updatedAt: "2026-01-02T12:00:00.123Z",
       scrapedAt: "2026-01-03T12:00:00.000Z",
     });
+    expect(UnifiedOfferSchema.parse(offer)).not.toHaveProperty("dbId");
   });
+
+  it("converts a numeric Postgres ID string into a number", () => {
+    expect(mapSupabaseOffer({ ...row, id: "42" })?.dbId).toBe(42);
+  });
+
+  it.each([undefined, null, "invalid", 0, -42, 4.2, "9007199254740993"])(
+    "keeps a valid offer without a database ID when row.id is %s",
+    (id) => {
+      expect(mapSupabaseOffer({ ...row, id })).toEqual(
+        UnifiedOfferSchema.parse(mapSupabaseOffer(row)),
+      );
+    },
+  );
 
   it("preserves null timestamp fields", () => {
     expect(

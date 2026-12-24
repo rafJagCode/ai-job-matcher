@@ -5,7 +5,7 @@ import {
   type AvailableFilterOptions,
 } from "@/features/offers/filtering";
 import { OfferKeySchema } from "@/features/offers/schemas";
-import type { OfferKey, UnifiedOffer } from "@/features/offers/types";
+import type { OfferKey, StoredOffer } from "@/features/offers/types";
 import { MOCK_OFFERS } from "@/mocks/offers";
 import {
   isSupabaseConfigured,
@@ -16,10 +16,10 @@ import { mapSupabaseOffer } from "./supabase-offer-mapper";
 /** Async offer access shared by the fixture and database adapters. */
 export interface OfferRepository {
   /** Returns all active offers, or an empty array when none are active. */
-  getAllActiveOffers(): Promise<UnifiedOffer[]>;
+  getAllActiveOffers(): Promise<StoredOffer[]>;
 
   /** Looks up a stored offer by its composite key and returns null if absent. */
-  getOfferByKey(offerKey: OfferKey): Promise<UnifiedOffer | null>;
+  getOfferByKey(offerKey: OfferKey): Promise<StoredOffer | null>;
 
   /** Returns the distinct location and skill options from active offers. */
   getFilterOptions(): Promise<AvailableFilterOptions>;
@@ -30,11 +30,11 @@ export class MockOfferRepository implements OfferRepository {
     MOCK_OFFERS.map((offer) => [getOfferKey(offer), offer]),
   );
 
-  async getAllActiveOffers(): Promise<UnifiedOffer[]> {
+  async getAllActiveOffers(): Promise<StoredOffer[]> {
     return MOCK_OFFERS.filter((offer) => offer.isActive);
   }
 
-  async getOfferByKey(offerKey: OfferKey): Promise<UnifiedOffer | null> {
+  async getOfferByKey(offerKey: OfferKey): Promise<StoredOffer | null> {
     return this.offersByKey.get(offerKey) ?? null;
   }
 
@@ -47,8 +47,8 @@ const OFFER_PAGE_SIZE = 1000;
 const OFFER_CACHE_TTL_MS = 5 * 60 * 1000;
 
 type ActiveOffers = {
-  offers: UnifiedOffer[];
-  byKey: Map<OfferKey, UnifiedOffer>;
+  offers: StoredOffer[];
+  byKey: Map<OfferKey, StoredOffer>;
   expiresAt: number;
 };
 
@@ -58,8 +58,8 @@ export class SupabaseOfferRepository implements OfferRepository {
 
   private async fetchActiveOffers(): Promise<ActiveOffers> {
     const supabase = requireSupabaseServerClient();
-    const offers: UnifiedOffer[] = [];
-    const byKey = new Map<OfferKey, UnifiedOffer>();
+    const offers: StoredOffer[] = [];
+    const byKey = new Map<OfferKey, StoredOffer>();
 
     for (let from = 0; ; from += OFFER_PAGE_SIZE) {
       const { data, error } = await supabase
@@ -102,11 +102,11 @@ export class SupabaseOfferRepository implements OfferRepository {
     return this.pendingFetch;
   }
 
-  async getAllActiveOffers(): Promise<UnifiedOffer[]> {
+  async getAllActiveOffers(): Promise<StoredOffer[]> {
     return (await this.getActiveOffers()).offers;
   }
 
-  async getOfferByKey(offerKey: OfferKey): Promise<UnifiedOffer | null> {
+  async getOfferByKey(offerKey: OfferKey): Promise<StoredOffer | null> {
     if (!OfferKeySchema.safeParse(offerKey).success) {
       return null;
     }

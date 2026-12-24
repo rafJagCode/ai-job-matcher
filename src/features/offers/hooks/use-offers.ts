@@ -24,7 +24,7 @@ import type {
   OfferKey,
   OfferSortField,
   SortDirection,
-  UnifiedOffer,
+  StoredOffer,
 } from "../types";
 
 export type UseOffersParams = {
@@ -41,8 +41,8 @@ export type UseOffersParams = {
 };
 
 export type UseOffersResult = {
-  items: UnifiedOffer[];
-  offersByKey: Record<string, UnifiedOffer>;
+  items: StoredOffer[];
+  offersByKey: Record<string, StoredOffer>;
   /** Keys from all filtered pages, for adding the entire result to the queue. */
   allFilteredKeys: OfferKey[];
   totalCount: number;
@@ -50,7 +50,7 @@ export type UseOffersResult = {
   pageSize: number;
   availableOptions: AvailableFilterOptions;
   stats: AnalyticsStats;
-  selectedOffer: UnifiedOffer | null;
+  selectedOffer: StoredOffer | null;
   isLoading: boolean;
   isFetching: boolean;
   error: string | null;
@@ -64,7 +64,7 @@ type ServerOfferFilters = Omit<
 type OffersResponse = Pick<UseOffersResult, "items" | "availableOptions">;
 
 const defaultFilters = OfferFiltersSchema.parse({});
-const emptyOffers: UnifiedOffer[] = [];
+const emptyOffers: StoredOffer[] = [];
 const emptyOptions: AvailableFilterOptions = { locations: [], skills: [] };
 
 function offersQueryOptions(mode: AiMode, filters?: ServerOfferFilters) {

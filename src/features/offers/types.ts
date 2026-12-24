@@ -11,6 +11,7 @@ import type {
   SalaryTaxTypeSchema,
   SkillRequirementSchema,
   SortDirectionSchema,
+  StoredOfferSchema,
   UnifiedLanguageSchema,
   UnifiedOfferSchema,
   UnifiedSalarySchema,
@@ -30,6 +31,7 @@ export type UnifiedSalary = z.infer<typeof UnifiedSalarySchema>;
 export type UnifiedSkill = z.infer<typeof UnifiedSkillSchema>;
 export type UnifiedLanguage = z.infer<typeof UnifiedLanguageSchema>;
 export type UnifiedOffer = z.infer<typeof UnifiedOfferSchema>;
+export type StoredOffer = z.infer<typeof StoredOfferSchema>;
 
 export type OfferSortField = z.infer<typeof OfferSortFieldSchema>;
 export type SortDirection = z.infer<typeof SortDirectionSchema>;
@@ -41,7 +43,7 @@ export type OfferQuery = z.infer<typeof OfferQuerySchema>;
 export type OfferKey = `${JobSource}:${string}`;
 
 export type PaginatedOffersResponse = {
-  items: UnifiedOffer[];
+  items: StoredOffer[];
   totalCount: number;
   page: number;
   pageSize: number;

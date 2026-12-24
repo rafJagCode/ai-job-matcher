@@ -12,7 +12,7 @@ import {
 import { toast } from "sonner";
 import { useShallow } from "zustand/react/shallow";
 import { useOffersLookup } from "@/features/offers/hooks/use-offers";
-import type { OfferKey, UnifiedOffer } from "@/features/offers/types";
+import type { OfferKey, StoredOffer } from "@/features/offers/types";
 import { useApiKey } from "./api-key-context";
 import { runDemoOfferSimulation } from "../demo-runner";
 import {
@@ -46,7 +46,7 @@ import type {
 } from "../types";
 
 export type UseAnalysisRunnerResult = DecisionScreeningResult & {
-  offersByKey: Record<string, UnifiedOffer>;
+  offersByKey: Record<string, StoredOffer>;
   isLoadingOffers: boolean;
   run: () => Promise<void>;
   cancel: () => void;

@@ -1,5 +1,8 @@
-import { UnifiedOfferSchema } from "@/features/offers/schemas";
-import type { UnifiedOffer } from "@/features/offers/types";
+import {
+  StoredOfferSchema,
+  UnifiedOfferSchema,
+} from "@/features/offers/schemas";
+import type { StoredOffer } from "@/features/offers/types";
 
 export function toIsoStringOrNull(value: unknown): string | null {
   if (typeof value !== "string") {
@@ -12,7 +15,7 @@ export function toIsoStringOrNull(value: unknown): string | null {
 
 export function mapSupabaseOffer(
   row: Record<string, unknown>,
-): UnifiedOffer | null {
+): StoredOffer | null {
   const parsed = UnifiedOfferSchema.safeParse({
     externalId: row.external_id,
     source: row.source,
@@ -48,5 +51,12 @@ export function mapSupabaseOffer(
     return null;
   }
 
-  return parsed.data;
+  const id =
+    typeof row.id === "string" && /^\d+$/.test(row.id)
+      ? Number(row.id)
+      : row.id;
+  const dbId = StoredOfferSchema.shape.dbId.safeParse(id);
+  return dbId.success && dbId.data != null
+    ? { ...parsed.data, dbId: dbId.data }
+    : parsed.data;
 }

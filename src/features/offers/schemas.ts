@@ -85,6 +85,10 @@ export const UnifiedOfferSchema = z.object({
   scrapedAt: z.iso.datetime(),
 });
 
+export const StoredOfferSchema = UnifiedOfferSchema.extend({
+  dbId: z.number().int().positive().nullable().optional(),
+});
+
 export const OfferSortFieldSchema = z.enum([
   "publishedAt",
   "salary",
