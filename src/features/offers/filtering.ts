@@ -81,8 +81,9 @@ function matchesSalary(offer: UnifiedOffer, filters: OfferFilters): boolean {
 /**
  * Applies deterministic filters without mutating offers or changing their input
  * order. Trims search and matches a case-insensitive substring in the title,
- * company, or skill names. Empty search and option lists are inactive. Active
- * filters combine with AND, and any selected option can match within a list.
+ * company, or skill names. Digits-only searches also match an exact database ID.
+ * Empty search and option lists are inactive. Active filters combine with AND,
+ * and any selected option can match within a list.
  * Salary limits are inclusive and exclude a range only when a known normalized
  * bound proves it falls outside the requested interval.
  *
@@ -91,22 +92,23 @@ function matchesSalary(offer: UnifiedOffer, filters: OfferFilters): boolean {
  * requires that the pay can be normalized. Analysis, screening, and queue
  * filters use composite keys. Missing decisions are treated as unscreened.
  */
-export function filterOffers(
-  offers: UnifiedOffer[],
+export function filterOffers<T extends StoredOffer>(
+  offers: T[],
   filters: OfferFilters,
   context?: OfferFilterContext,
-): UnifiedOffer[] {
+): T[] {
   const search = filters.search.trim().toLowerCase();
+  const isNumericSearch = /^\d+$/.test(search);
 
   return offers.filter((offer) => {
     const skills = offer.skills.map((skill) => skill.name);
-    if (
-      search &&
-      ![offer.title, offer.company, ...skills].some((value) =>
-        value.toLowerCase().includes(search),
-      )
-    ) {
-      return false;
+    if (search) {
+      const matchesText = [offer.title, offer.company, ...skills].some(
+        (value) => value.toLowerCase().includes(search),
+      );
+      const matchesDbId =
+        isNumericSearch && offer.dbId != null && String(offer.dbId) === search;
+      if (!matchesText && !matchesDbId) return false;
     }
 
     const workModes = offer.workMode === "unknown" ? [] : [offer.workMode];

@@ -11,14 +11,15 @@ import {
 import type {
   OfferFilters,
   SortDirection,
+  StoredOffer,
   UnifiedOffer,
   UnifiedSkill,
 } from "@/features/offers/types";
 
 function makeOffer(
   externalId: string,
-  overrides: Partial<UnifiedOffer> = {},
-): UnifiedOffer {
+  overrides: Partial<StoredOffer> = {},
+): StoredOffer {
   return {
     externalId,
     source: "justjoin",
@@ -149,6 +150,27 @@ describe("filterOffers", () => {
       expect(filterOffers(offers, makeFilters({ search }))).toEqual([match]);
     },
   );
+
+  it("matches an exact numeric database ID alongside text matches", () => {
+    const idMatch = makeOffer("id-match", { dbId: 42 });
+    const titleMatch = makeOffer("title-match", {
+      title: "Project 42 Engineer",
+    });
+    const companyMatch = makeOffer("company-match", { company: "Studio 42" });
+    const skillMatch = makeOffer("skill-match", {
+      skills: [makeSkill("Tool42")],
+    });
+    const partialId = makeOffer("partial-id", { dbId: 142 });
+    const offers = [idMatch, partialId, titleMatch, companyMatch, skillMatch];
+
+    expect(filterOffers(offers, makeFilters({ search: " 42 " }))).toEqual([
+      idMatch,
+      titleMatch,
+      companyMatch,
+      skillMatch,
+    ]);
+    expect(filterOffers(offers, makeFilters({ search: "042" }))).toEqual([]);
+  });
 
   it("matches any selection within each multi-select filter and requires all active filters", () => {
     const remote = makeOffer("remote", {
